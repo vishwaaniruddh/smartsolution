@@ -17,6 +17,8 @@ import TenantReports from './features/superadmin/pages/TenantReports';
 import Apps from './features/superadmin/pages/Apps';
 import Comparison from './features/superadmin/pages/Comparison';
 import GlobalChatPage from './pages/GlobalChatPage';
+import MeetingsPage from './pages/MeetingsPage';
+import MeetingRoom from './pages/MeetingRoom';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
 import SADashboard from './features/leads/pages/SADashboard';
@@ -484,6 +486,16 @@ function App() {
             <Route path="chat" element={
               <ProtectedRoute>
                 <GlobalChatPage />
+              </ProtectedRoute>
+            } />
+            <Route path="meetings" element={
+              <ProtectedRoute>
+                <MeetingsPage />
+              </ProtectedRoute>
+            } />
+            <Route path="meetings/:meetingCode" element={
+              <ProtectedRoute>
+                <MeetingRoom />
               </ProtectedRoute>
             } />
           </Route>

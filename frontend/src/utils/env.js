@@ -56,6 +56,7 @@ export function getAppBasePath() {
     '/help',
     '/login',
     '/login2',
+    '/meetings',
     '/reset-password'
   ];
   

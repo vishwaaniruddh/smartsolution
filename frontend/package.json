@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "lucide-react": "^1.18.0",
+    "mediasoup-client": "^3.21.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.17.0",

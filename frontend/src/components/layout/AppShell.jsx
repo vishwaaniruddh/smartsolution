@@ -8,7 +8,7 @@ import {
   LayoutDashboard, Users, GitBranch, UserCircle, BarChart3,
   Settings, UserCheck, CheckSquare, IndianRupee, Building, LogOut, Menu, ChevronDown, ChevronRight, Shield, LayoutGrid,
   Clock, CalendarDays, Wallet, CalendarHeart, Warehouse, Truck, Package, ClipboardList, History, Upload, UserPlus, ShoppingBag,
-  Receipt, Headphones, Ticket, MessageSquare, MessageCircle, Scale
+  Receipt, Headphones, Ticket, MessageSquare, MessageCircle, Scale, Video
 } from 'lucide-react';
 import { useSettings } from '../SettingsContext';
 import ImpersonationBanner from './ImpersonationBanner';
@@ -27,6 +27,7 @@ const adminNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/leads', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'Sales & Relations' },
   { to: '/feature/leads/leads', icon: Users, label: 'Leads' },
   { to: '/feature/leads/pipeline', icon: GitBranch, label: 'Sales Pipeline' },
@@ -41,6 +42,7 @@ const saNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/leads/sa/dashboard', icon: LayoutDashboard, label: 'SA Dashboard' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'My Workspace' },
   { to: '/feature/leads/sa/leads', icon: Users, label: 'My Leads' },
   { to: '/feature/leads/sa/pipeline', icon: GitBranch, label: 'My Pipeline' },
@@ -54,6 +56,7 @@ const superadminNavItems = [
   { to: '/superadmin/analytics', icon: BarChart3, label: 'Tenant Reports' },
   { to: '/superadmin/comparison', icon: Scale, label: 'CRM Comparison' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { to: '/superadmin/contacts', icon: Users, label: 'Contacts' },
   { to: '/superadmin/apps', icon: LayoutGrid, label: 'Apps' },
   { isHeader: true, label: 'System' },
@@ -75,6 +78,7 @@ const hrmsNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/hrms', icon: LayoutDashboard, label: 'HR Dashboard' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'Personnel & Payroll' },
   { to: '/feature/hrms/employees', icon: Users, label: 'Employees' },
   { to: '/feature/hrms/attendance', icon: Clock, label: 'Attendance' },
@@ -91,6 +95,7 @@ const hrmsEmployeeNavItems = [
   { isHeader: true, label: 'My HR Workspace' },
   { to: '/feature/hrms', icon: LayoutDashboard, label: 'My Dashboard' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'Self-Service' },
   { to: '/feature/hrms/attendance', icon: Clock, label: 'My Attendance' },
   { to: '/feature/hrms/leaves', icon: CalendarDays, label: 'My Leaves' },
@@ -113,6 +118,7 @@ const inventoryNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/inventory', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'Product & Stock' },
   { to: '/feature/inventory/products', icon: Package, label: 'Product Catalog' },
   { to: '/feature/inventory/warehouses', icon: Warehouse, label: 'Warehouses' },
@@ -141,6 +147,7 @@ const accountingNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/accounting', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'Transactions & Ledger' },
   { to: '/feature/accounting/accounts', icon: Building, label: 'Chart of Accounts' },
   { to: '/feature/accounting/journals', icon: ClipboardList, label: 'Journal Ledger' },
@@ -168,6 +175,7 @@ const servicedeskNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/servicedesk', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
+  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'Tickets' },
   { to: '/feature/servicedesk/tickets', icon: Ticket, label: 'All Tickets' },
   { to: '/feature/servicedesk/my-tickets', icon: MessageSquare, label: 'My Tickets' },

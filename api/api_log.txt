@@ -11,3 +11,7 @@ Response (200): {"success":true,"message":"Login successful","token":"eyJ0eXAiOi
 Payload: {"email":"vishwaaniruddh@gmail.com","password":"rootroot"}
 Response (200): {"success":true,"message":"Login successful","token":"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo2LCJ0ZW5hbnRfaWQiOm51bGwsInJvbGUiOiJTdXBlcmFkbWluIiwiZXhwIjoxNzgyNDU4NzU1LCJpYXQiOjE3ODIzNzIzNTV9.K-HFFFFdGz9yfIq0rv_hztDKVdJ-SO_FnEGmW3rrvYU","user":{"id":6,"first_name":"System","last_name":"Superadmin","email":"vishwaaniruddh@gmail.com","contact":"","gender":"Other","address":"","profile_photo":null,"role":"Superadmin","created_at":"2026-06-13 13:14:52","tenant_id":null,"is_first_login":0,"tenant_name":null,"currency_name":null,"currency_symbol":null,"tenant_deleted":null}}
 
+[2026-06-25 10:24:46] AUTH REQUEST
+Payload: {"email":"vishwaaniruddh@gmail.com","password":"rootroot"}
+Response (200): {"success":true,"message":"Login successful","token":"eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjo2LCJ0ZW5hbnRfaWQiOm51bGwsInJvbGUiOiJTdXBlcmFkbWluIiwiZXhwIjoxNzgyNDYyMjg3LCJpYXQiOjE3ODIzNzU4ODd9.TMXTSP6Er-W02fX8hY8d64DaSZdu0e98H6sXo_2t230","user":{"id":6,"first_name":"System","last_name":"Superadmin","email":"vishwaaniruddh@gmail.com","contact":"","gender":"Other","address":"","profile_photo":null,"role":"Superadmin","created_at":"2026-06-13 13:14:52","tenant_id":null,"is_first_login":0,"tenant_name":null,"currency_name":null,"currency_symbol":null,"tenant_deleted":null}}
+
