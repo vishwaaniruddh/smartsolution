@@ -6,64 +6,32 @@ export function getAppBasePath() {
   if (path.endsWith('/') && path !== '/') {
     path = path.slice(0, -1);
   }
-  const routerPaths = [
-    '/superadmin/tenants',
-    '/superadmin/analytics',
-    '/superadmin/apps',
-    '/chat',
-    '/superadmin/contacts',
-    '/feature/leads/lead-sources',
-    '/feature/leads/sa/dashboard',
-    '/feature/leads/sa/leads',
-    '/feature/leads/sa/pipeline',
-    '/feature/leads/sa/tasks',
-    '/feature/leads/sa/sales',
-    '/feature/leads/leads',
-    '/feature/leads/pipeline',
-    '/feature/leads/sales',
-    '/feature/leads/reports',
-    '/feature/leads',
-    '/feature/hrms/employees',
-    '/feature/hrms/departments',
-    '/feature/hrms/attendance',
-    '/feature/hrms/leaves',
-    '/feature/hrms/payroll',
-    '/feature/hrms/holidays',
-    '/feature/hrms/bulk-operations',
-    '/feature/hrms/recruitment',
-    '/feature/hrms',
-    '/feature/inventory/products',
-    '/feature/inventory/warehouses',
-    '/feature/inventory/orders',
-    '/feature/inventory/logs',
-    '/feature/inventory/suppliers',
-    '/feature/inventory/couriers',
-    '/feature/inventory/sales-orders',
-    '/feature/inventory/bulk-operations',
-    '/feature/inventory',
-    '/feature/accounting/suppliers',
-    '/feature/accounting/accounts',
-    '/feature/accounting/journals',
-    '/feature/accounting/invoices',
-    '/feature/accounting/bills',
-    '/feature/accounting/transactions',
-    '/feature/accounting/reports',
-    '/feature/accounting',
-    '/select-app',
-    '/contacts',
-    '/users',
-    '/settings',
-    '/help',
-    '/login',
-    '/login2',
-    '/meetings',
-    '/reset-password'
+  
+  // We detect the base path (e.g. /lead or empty string) in the presence of dynamic routes.
+  // All top-level React Router paths begin with one of these segment names.
+  const topLevelSegments = [
+    'login',
+    'login2',
+    'reset-password',
+    'select-app',
+    'contacts',
+    'users',
+    'settings',
+    'help',
+    'chat',
+    'meetings',
+    'superadmin',
+    'feature',
+    'print',
+    'payslip'
   ];
   
-  for (const rPath of routerPaths) {
-    if (path.endsWith(rPath)) {
-      return path.slice(0, -rPath.length);
-    }
+  const segments = path.split('/');
+  const matchedIndex = segments.findIndex(seg => topLevelSegments.includes(seg));
+  
+  if (matchedIndex !== -1) {
+    const baseSegments = segments.slice(0, matchedIndex);
+    return baseSegments.join('/');
   }
   
   if (path === '/') {
@@ -76,13 +44,11 @@ export const basePath = getAppBasePath();
 export const isProd = window.location.hostname !== 'localhost' || window.location.port !== '5173';
 
 export function getApiBaseUrl() {
+  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+    return 'http://localhost/lead/api';
+  }
   if (import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL;
-  }
-  
-  // Dynamic fallback for testing/production environments if env variable is missing
-  if (window.location.port === '5173') {
-    return 'http://localhost/lead/api';
   }
   return window.location.origin + basePath + '/api';
 }
@@ -90,15 +56,39 @@ export function getApiBaseUrl() {
 export const apiBaseUrl = getApiBaseUrl();
 
 export function getSocketUrl() {
-  if (import.meta.env.VITE_SOCKET_URL) {
-    return import.meta.env.VITE_SOCKET_URL;
-  }
-  
   if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
     return 'http://localhost:3001';
   }
-  
+  if (import.meta.env.VITE_SOCKET_URL) {
+    return import.meta.env.VITE_SOCKET_URL;
+  }
   return window.location.origin;
 }
 
 export const socketUrl = getSocketUrl();
+
+export function getAuthHeaders(customHeaders = {}) {
+  const token = localStorage.getItem('crm_token');
+  const tenantId = localStorage.getItem('crm_tenant_id') || '1';
+  const sessionId = localStorage.getItem('crm_session_id');
+  const headers = {
+    'X-Tenant-ID': tenantId,
+    ...customHeaders,
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (sessionId) {
+    headers['X-Session-ID'] = sessionId;
+  }
+  return headers;
+}
+
+export function crmFetch(url, options = {}) {
+  const headers = getAuthHeaders(options.headers || {});
+  return fetch(url, {
+    ...options,
+    headers,
+  });
+}
+

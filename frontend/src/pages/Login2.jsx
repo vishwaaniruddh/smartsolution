@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Mail, Lock, LogIn, Zap, Globe, Fingerprint, ArrowRight } from 'lucide-react';
 import { basePath } from '../utils/env.js';
+import { useI18n } from '../i18n/I18nContext';
 
 const Login2 = () => {
+  const { t: _t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [hovered, setHovered] = useState(false);
@@ -13,8 +15,8 @@ const Login2 = () => {
 
   return (
     <div style={{
-      minHeight: '100vh',
-      width: '100vw',
+      minHeight: 'calc(100vh / 0.80)',
+      width: '100%',
       display: 'flex',
       fontFamily: '"Outfit", "Inter", sans-serif',
       background: '#09090b', // Zinc 950
@@ -98,7 +100,7 @@ const Login2 = () => {
                 textTransform: 'uppercase',
                 border: '1px solid rgba(99,102,241,0.2)'
               }}>
-                Enterprise Portal
+                {_t("Enterprise Portal")}
               </span>
             </div>
             
@@ -109,7 +111,7 @@ const Login2 = () => {
               marginBottom: '24px',
               letterSpacing: '-0.03em',
             }}>
-              Dhurandhar Setu
+              {_t("Dhurandhar Setu")}
             </h1>
             <p style={{ 
               fontSize: '18px', 
@@ -119,7 +121,7 @@ const Login2 = () => {
               lineHeight: 1.7,
               marginBottom: '48px'
             }}>
-              Unified operations for the modern enterprise. Secure, seamless, and built for scale.
+              {_t("Unified operations for the modern enterprise. Secure, seamless, and built for scale.")}
             </p>
 
             <div style={{ display: 'flex', gap: '40px' }}>
@@ -128,8 +130,8 @@ const Login2 = () => {
                   <Zap size={22} style={{ color: '#38bdf8' }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '15px', fontWeight: 600 }}>High Performance</div>
-                  <div style={{ fontSize: '13px', color: '#71717a' }}>Zero latency operations</div>
+                  <div style={{ fontSize: '15px', fontWeight: 600 }}>{_t("High Performance")}</div>
+                  <div style={{ fontSize: '13px', color: '#71717a' }}>{_t("Zero latency operations")}</div>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', color: '#e4e4e7' }}>
@@ -137,15 +139,15 @@ const Login2 = () => {
                   <Globe size={22} style={{ color: '#c084fc' }} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '15px', fontWeight: 600 }}>Global Access</div>
-                  <div style={{ fontSize: '13px', color: '#71717a' }}>Scale anywhere seamlessly</div>
+                  <div style={{ fontSize: '15px', fontWeight: 600 }}>{_t("Global Access")}</div>
+                  <div style={{ fontSize: '13px', color: '#71717a' }}>{_t("Scale anywhere seamlessly")}</div>
                 </div>
               </div>
             </div>
           </div>
 
           <div style={{ marginTop: 'auto', color: '#52525b', fontSize: '13px', animation: 'fadeInUp 0.8s ease-out 0.2s' }}>
-            &copy; {new Date().getFullYear()} SAR Software Solutions. All rights reserved.
+            {_t("&copy;")} {new Date().getFullYear()} {_t("SAR Software Solutions. All rights reserved.")}
           </div>
         </div>
       </div>
@@ -198,24 +200,24 @@ const Login2 = () => {
               <Fingerprint size={30} color="#e4e4e7" />
             </div>
             <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#f4f4f5', marginBottom: '8px' }}>
-              Welcome Back
+              {_t("Welcome Back")}
             </h2>
             <p style={{ color: '#a1a1aa', fontSize: '14px', margin: 0 }}>
-              Sign in to your unified workspace
+              {_t("Sign in to your unified workspace")}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             <div style={{ position: 'relative' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#a1a1aa', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Email Address
+                {_t("Email Address")}
               </label>
               <div style={{ position: 'relative' }}>
                 <Mail size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#71717a' }} />
                 <input
                   type="email"
                   required
-                  placeholder="name@company.com"
+                  placeholder={_t("name@company.com")}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   style={{
@@ -246,10 +248,10 @@ const Login2 = () => {
             <div style={{ position: 'relative' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Password
+                  {_t("Password")}
                 </label>
                 <a href="#" onClick={(e) => e.preventDefault()} style={{ color: '#818cf8', fontSize: '13px', textDecoration: 'none', fontWeight: 500, transition: 'color 0.2s' }}>
-                  Forgot Password?
+                  {_t("Forgot Password?")}
                 </a>
               </div>
               <div style={{ position: 'relative' }}>
@@ -322,14 +324,14 @@ const Login2 = () => {
                 transition: hovered ? 'left 0.7s ease' : 'none'
               }}></div>
               
-              <span style={{ position: 'relative', zIndex: 1 }}>Authenticate</span>
+              <span style={{ position: 'relative', zIndex: 1 }}>{_t("Authenticate")}</span>
               <ArrowRight size={18} style={{ position: 'relative', zIndex: 1, transform: hovered ? 'translateX(4px)' : 'none', transition: 'transform 0.3s' }} />
             </button>
           </form>
 
           <div style={{ marginTop: '36px', textAlign: 'center' }}>
             <p style={{ fontSize: '13px', color: '#52525b', fontWeight: 500 }}>
-              Powered by SAR Cryptographic Engine
+              {_t("Powered by SAR Cryptographic Engine")}
             </p>
           </div>
         </div>

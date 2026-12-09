@@ -4,8 +4,10 @@ import { useAccounting } from '../context/AccountingContext';
 import { useConfirm } from '../../../components/NotificationContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { Plus, Trash2, ArrowUpRight, ArrowDownLeft, Landmark, Wallet, HelpCircle, X } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const Transactions = () => {
+  const { t: _t } = useI18n();
   const { tenantId, currencySymbol, toast } = useAccounting();
   const confirm = useConfirm();
 
@@ -126,7 +128,7 @@ const Transactions = () => {
   if (loading && transactions.length === 0) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-        Loading Cashbook transactions...
+        {_t("Loading Cashbook transactions...")}
       </div>
     );
   }
@@ -138,7 +140,7 @@ const Transactions = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Track deposits, disbursements and match cash transactions.
+            {_t("Track deposits, disbursements and match cash transactions.")}
           </p>
         </div>
         
@@ -148,7 +150,7 @@ const Transactions = () => {
           style={{ gap: '8px' }}
         >
           <Landmark size={16} />
-          Log Cash Transaction
+          {_t("Log Cash Transaction")}
         </button>
       </div>
 
@@ -181,7 +183,7 @@ const Transactions = () => {
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>
               {currencySymbol}{totalInflow.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Total Cash Inflows</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{_t("Total Cash Inflows")}</span>
           </div>
         </div>
 
@@ -211,7 +213,7 @@ const Transactions = () => {
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }}>
               {currencySymbol}{totalOutflow.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Total Cash Outflows</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{_t("Total Cash Outflows")}</span>
           </div>
         </div>
 
@@ -241,7 +243,7 @@ const Transactions = () => {
             <div style={{ fontSize: '20px', fontWeight: 800, color: netCashflow >= 0 ? 'var(--accent-cyan)' : 'var(--accent-red)' }}>
               {currencySymbol}{netCashflow.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </div>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Net Cashbook Flow</span>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{_t("Net Cashbook Flow")}</span>
           </div>
         </div>
 
@@ -253,7 +255,7 @@ const Transactions = () => {
           <input 
             type="text" 
             className="form-control" 
-            placeholder="Search ref, method, or doc..." 
+            placeholder={_t("Search ref, method, or doc...")} 
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => {
@@ -272,12 +274,12 @@ const Transactions = () => {
             }}
             style={{ height: '36px', padding: '0 16px', minHeight: 0 }}
           >
-            Search
+            {_t("Search")}
           </button>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <label style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Type:</label>
+          <label style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{_t("Type:")}</label>
           <select
             className="form-control"
             value={typeFilter}
@@ -289,9 +291,9 @@ const Transactions = () => {
             }}
             style={{ fontSize: '13px', height: '36px', padding: '0 12px', width: '130px' }}
           >
-            <option value="">All Types</option>
-            <option value="Receipt">Receipt</option>
-            <option value="Payment">Payment</option>
+            <option value="">{_t("All Types")}</option>
+            <option value="Receipt">{_t("Receipt")}</option>
+            <option value="Payment">{_t("Payment")}</option>
           </select>
 
           {(searchQuery || typeFilter) && (
@@ -305,7 +307,7 @@ const Transactions = () => {
               }}
               style={{ height: '36px', padding: '0 12px', minHeight: 0 }}
             >
-              Reset
+              {_t("Reset")}
             </button>
           )}
         </div>
@@ -316,20 +318,20 @@ const Transactions = () => {
         <table className="leads-table">
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Transaction ID / Reference</th>
-              <th>Type</th>
-              <th>Payment Method</th>
-              <th style={{ textAlign: 'right' }}>Amount</th>
-              <th>Ledger Matching Link</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
+              <th>{_t("Date")}</th>
+              <th>{_t("Transaction ID / Reference")}</th>
+              <th>{_t("Type")}</th>
+              <th>{_t("Payment Method")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Amount")}</th>
+              <th>{_t("Ledger Matching Link")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {transactions.length === 0 ? (
               <tr>
                 <td colSpan="7" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                  No cashbook transactions found.
+                  {_t("No cashbook transactions found.")}
                 </td>
               </tr>
             ) : transactions.map((tx) => {
@@ -368,14 +370,14 @@ const Transactions = () => {
                   </td>
                   <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                     {tx.invoice_number && (
-                      <span style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>Invoice: {tx.invoice_number}</span>
+                      <span style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}>{_t("Invoice:")} {tx.invoice_number}</span>
                     )}
                     {tx.bill_number && (
-                      <span style={{ color: 'var(--accent-orange)', fontWeight: 600 }}>Bill: {tx.bill_number}</span>
+                      <span style={{ color: 'var(--accent-orange)', fontWeight: 600 }}>{_t("Bill:")} {tx.bill_number}</span>
                     )}
                     {!tx.invoice_number && !tx.bill_number && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)' }}>
-                        <HelpCircle size={12} /> Custom Ledger adjustment
+                        <HelpCircle size={12} /> {_t("Custom Ledger adjustment")}
                       </span>
                     )}
                   </td>
@@ -392,7 +394,7 @@ const Transactions = () => {
                       }}
                       onMouseEnter={e => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                      title="Void Cash Transaction"
+                      title={_t("Void Cash Transaction")}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -408,7 +410,7 @@ const Transactions = () => {
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', background: 'rgba(255,255,255,0.01)', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Showing Page <strong style={{ color: 'var(--text-white)' }}>{page}</strong> of <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong>
+            {_t("Showing Page")} <strong style={{ color: 'var(--text-white)' }}>{page}</strong> {_t("of")} <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong>
           </span>
           
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -424,7 +426,7 @@ const Transactions = () => {
               disabled={page <= 1}
               style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page <= 1 ? 0.4 : 1, cursor: page <= 1 ? 'not-allowed' : 'pointer' }}
             >
-              &larr; Previous
+              {_t("&larr; Previous")}
             </button>
             <button
               className="modal-btn secondary"
@@ -438,7 +440,7 @@ const Transactions = () => {
               disabled={page >= totalPages}
               style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page >= totalPages ? 0.4 : 1, cursor: page >= totalPages ? 'not-allowed' : 'pointer' }}
             >
-              Next &rarr;
+              {_t("Next &rarr;")}
             </button>
           </div>
         </div>
@@ -449,7 +451,7 @@ const Transactions = () => {
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="modal-container" style={{ maxWidth: '460px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Log Cash Transaction</h3>
+              <h3>{_t("Log Cash Transaction")}</h3>
               <button className="modal-close-btn" onClick={() => setShowAddModal(false)}>
                 <X size={18} />
               </button>
@@ -458,7 +460,7 @@ const Transactions = () => {
             <form onSubmit={handleCreateTransaction}>
               <div className="modal-body">
                 <div className="form-group">
-                  <label className="form-label">Transaction Type *</label>
+                  <label className="form-label">{_t("Transaction Type *")}</label>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <button
                       type="button"
@@ -474,7 +476,7 @@ const Transactions = () => {
                         outline: 'none'
                       }}
                     >
-                      Receipt (Inward Deposit)
+                      {_t("Receipt (Inward Deposit)")}
                     </button>
                     <button
                       type="button"
@@ -490,13 +492,13 @@ const Transactions = () => {
                         outline: 'none'
                       }}
                     >
-                      Payment (Disbursement)
+                      {_t("Payment (Disbursement)")}
                     </button>
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Payment Date *</label>
+                  <label className="form-label">{_t("Payment Date *")}</label>
                   <input 
                     type="date" 
                     className="form-control" 
@@ -508,20 +510,20 @@ const Transactions = () => {
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Payment Method *</label>
+                    <label className="form-label">{_t("Payment Method *")}</label>
                     <select 
                       className="form-control" 
                       value={paymentMethod}
                       onChange={e => setPaymentMethod(e.target.value)}
                       required
                     >
-                      <option value="Bank Transfer">Bank Transfer</option>
-                      <option value="Cash">Cash</option>
-                      <option value="Check">Check</option>
+                      <option value="Bank Transfer">{_t("Bank Transfer")}</option>
+                      <option value="Cash">{_t("Cash")}</option>
+                      <option value="Check">{_t("Check")}</option>
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Amount ({currencySymbol}) *</label>
+                    <label className="form-label">{_t("Amount (")}{currencySymbol}) *</label>
                     <input 
                       type="number" 
                       className="form-control" 
@@ -536,11 +538,11 @@ const Transactions = () => {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Reference / Memo</label>
+                  <label className="form-label">{_t("Reference / Memo")}</label>
                   <input 
                     type="text" 
                     className="form-control" 
-                    placeholder="e.g. Office supplies payout, or Director capital injection" 
+                    placeholder={_t("e.g. Office supplies payout, or Director capital injection")} 
                     value={reference}
                     onChange={e => setReference(e.target.value)}
                   />
@@ -548,8 +550,8 @@ const Transactions = () => {
               </div>
 
               <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">Log Transaction</button>
+                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>{_t("Cancel")}</button>
+                <button type="submit" className="modal-btn primary">{_t("Log Transaction")}</button>
               </div>
             </form>
           </div>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_07"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg07" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#FFFFFF"/>
+  <stop offset="100%" stop-color="#F1F5F9"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_07)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg07)"/>
+        <polygon points="512,188 212,732 512,564" fill="#EA580C"/>
+        <polygon points="512,188 812,732 512,564" fill="#2563EB"/>
+        <polygon points="212,732 812,732 512,564" fill="#10B981"/>
+        <polygon points="512,356 382,638 642,638" fill="#FFFFFF" fill-opacity="0.92"/>
+        <circle cx="512" cy="542" r="46" fill="#0F172A"/>
+      
+</g>
+</svg>

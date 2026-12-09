@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Target, Award, ListTodo, CheckCircle2 } from 'lucide-react';
-import { apiBaseUrl } from '../../../utils/env.js';
+import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
 import { useCRM } from '../context/CRMContext';
+import StaleLeadsWidget from '../components/StaleLeadsWidget';
+import QuotaProgressWidget from '../components/QuotaProgressWidget';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const SADashboard = () => {
+  const { t: _t } = useI18n();
   const { activeAgent, currencySymbol } = useCRM();
 
   const [leads, setLeads] = useState([]);
@@ -17,13 +21,13 @@ const SADashboard = () => {
     // Fetch leads, tasks, and activities
     const fetchAllData = async () => {
       try {
-        const leadsRes = await fetch(`${apiBaseUrl}/leads`);
+        const leadsRes = await crmFetch(`${apiBaseUrl}/leads`);
         const leadsData = await leadsRes.json();
         
-        const tasksRes = await fetch(`${apiBaseUrl}/tasks?agent_name=${encodeURIComponent(activeAgent)}`);
+        const tasksRes = await crmFetch(`${apiBaseUrl}/tasks?agent_name=${encodeURIComponent(activeAgent)}`);
         const tasksData = await tasksRes.json();
         
-        const actRes = await fetch(`${apiBaseUrl}/activities?agent_name=${encodeURIComponent(activeAgent)}`);
+        const actRes = await crmFetch(`${apiBaseUrl}/activities?agent_name=${encodeURIComponent(activeAgent)}`);
         const actData = await actRes.json();
 
         if (leadsData.success) {
@@ -95,10 +99,10 @@ const SADashboard = () => {
     <div className="animate-in">
       <div style={{ marginBottom: '24px' }}>
         <h2 style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-white)' }}>
-          Welcome back, {activeAgent}!
+          {_t("Welcome back,")} {activeAgent}!
         </h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
-          Here is your personal performance metrics and checklist for today.
+          {_t("Here is your personal performance metrics and checklist for today.")}
         </p>
       </div>
 
@@ -107,36 +111,36 @@ const SADashboard = () => {
         <div className="stat-card blue">
           <div className="stat-icon blue"><Target /></div>
           <div className="stat-info">
-            <span className="stat-label">Active Opportunities</span>
+            <span className="stat-label">{_t("Active Opportunities")}</span>
             <h3>{activeLeads.length}</h3>
-            <span className="stat-change">Nurturing pipeline</span>
+            <span className="stat-change">{_t("Nurturing pipeline")}</span>
           </div>
         </div>
         
         <div className="stat-card green">
           <div className="stat-icon green"><Award /></div>
           <div className="stat-info">
-            <span className="stat-label">Closed-Won Revenue</span>
+            <span className="stat-label">{_t("Closed-Won Revenue")}</span>
             <h3>{currencySymbol}{closedRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</h3>
-            <span className="stat-change">Quota: {currencySymbol}{salesTarget.toLocaleString()}</span>
+            <span className="stat-change">{_t("Quota:")} {currencySymbol}{salesTarget.toLocaleString()}</span>
           </div>
         </div>
         
         <div className="stat-card orange">
           <div className="stat-icon orange"><ListTodo /></div>
           <div className="stat-info">
-            <span className="stat-label">Tasks Pending</span>
+            <span className="stat-label">{_t("Tasks Pending")}</span>
             <h3>{pendingTasks.length}</h3>
-            <span className="stat-change">Due soon</span>
+            <span className="stat-change">{_t("Due soon")}</span>
           </div>
         </div>
 
         <div className="stat-card purple">
           <div className="stat-icon purple"><Award /></div>
           <div className="stat-info">
-            <span className="stat-label">Sales Done</span>
+            <span className="stat-label">{_t("Sales Done")}</span>
             <h3>{currencySymbol}{salesDoneRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</h3>
-            <span className="stat-change">{salesDoneCount} deals finalized</span>
+            <span className="stat-change">{salesDoneCount} {_t("deals finalized")}</span>
           </div>
         </div>
       </div>
@@ -145,16 +149,16 @@ const SADashboard = () => {
         {/* TARGET PROGRESS CARD */}
         <div className="chart-card">
           <div className="chart-header">
-            <h3>Sales Quota Target Progress</h3>
+            <h3>{_t("Sales Quota Target Progress")}</h3>
             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-blue)' }}>
-              {targetPct}% Achieved
+              {targetPct}{_t("% Achieved")}
             </span>
           </div>
           
           <div style={{ padding: '20px 0', display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Current Revenue: <strong>{currencySymbol}{closedRevenue.toLocaleString()}</strong></span>
-              <span style={{ color: 'var(--text-secondary)' }}>Target Quota: <strong>{currencySymbol}{salesTarget.toLocaleString()}</strong></span>
+              <span style={{ color: 'var(--text-secondary)' }}>{_t("Current Revenue:")} <strong>{currencySymbol}{closedRevenue.toLocaleString()}</strong></span>
+              <span style={{ color: 'var(--text-secondary)' }}>{_t("Target Quota:")} <strong>{currencySymbol}{salesTarget.toLocaleString()}</strong></span>
             </div>
             {/* Progress bar */}
             <div style={{ width: '100%', height: '16px', background: 'var(--bg-hover)', borderRadius: '999px', overflow: 'hidden' }}>
@@ -171,29 +175,29 @@ const SADashboard = () => {
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
               {salesTarget - closedRevenue > 0 
                 ? `You are ${currencySymbol}${(salesTarget - closedRevenue).toLocaleString()} away from your monthly target. Keep pushing!` 
-                : 'Congratulations! You have exceeded your monthly sales quota! 🎉'}
+                : _t("Congratulations! You have exceeded your monthly sales quota! 🎉")}
             </div>
             
             {/* Conversion Mini Funnel */}
             <div style={{ marginTop: '20px', borderTop: '1px solid var(--border)', paddingTop: '20px' }}>
-              <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '12px' }}>Personal Lead Conversion</h4>
+              <h4 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '12px' }}>{_t("Personal Lead Conversion")}</h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ width: '80px', fontSize: '12px', color: 'var(--text-muted)' }}>Assigned:</span>
+                  <span style={{ width: '80px', fontSize: '12px', color: 'var(--text-muted)' }}>{_t("Assigned:")}</span>
                   <div style={{ flex: 1, background: 'var(--bg-hover)', height: '20px', borderRadius: '4px', position: 'relative' }}>
                     <div style={{ background: 'var(--accent-blue)', height: '100%', width: '100%', borderRadius: '4px 0 0 4px', display: 'flex', alignItems: 'center', paddingLeft: '8px' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 600, color: 'white' }}>{leads.length} Leads</span>
+                      <span style={{ fontSize: '10px', fontWeight: 600, color: 'white' }}>{leads.length} {_t("Leads")}</span>
                     </div>
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ width: '80px', fontSize: '12px', color: 'var(--text-muted)' }}>Won Deals:</span>
+                  <span style={{ width: '80px', fontSize: '12px', color: 'var(--text-muted)' }}>{_t("Won Deals:")}</span>
                   <div style={{ flex: 1, background: 'var(--bg-hover)', height: '20px', borderRadius: '4px', position: 'relative' }}>
                     <div style={{ background: 'var(--accent-green)', height: '100%', width: `${leads.length > 0 ? (closedWonLeads.length / leads.length) * 100 : 0}%`, borderRadius: '4px 0 0 4px', minWidth: '24px', display: 'flex', alignItems: 'center', paddingLeft: '8px' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 600, color: 'white' }}>{closedWonLeads.length} Won</span>
+                      <span style={{ fontSize: '10px', fontWeight: 600, color: 'white' }}>{closedWonLeads.length} {_t("Won")}</span>
                     </div>
                   </div>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-green)' }}>{winRate}% Win</span>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-green)' }}>{winRate}{_t("% Win")}</span>
                 </div>
               </div>
             </div>
@@ -203,7 +207,7 @@ const SADashboard = () => {
         {/* TASKS DUE TODAY & RECENT FEED */}
         <div className="chart-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div className="chart-header" style={{ marginBottom: 0 }}>
-            <h3>Tasks & Reminders</h3>
+            <h3>{_t("Tasks & Reminders")}</h3>
           </div>
           
           <div style={{ flex: 1, overflowY: 'auto', maxHeight: '280px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -214,23 +218,37 @@ const SADashboard = () => {
                   <div>
                     <h5 style={{ fontSize: '13px', color: 'var(--text-primary)', fontWeight: 600 }}>{task.title}</h5>
                     <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                      Lead: {task.lead_name || 'General'} | Due: {task.due_date}
+                      {_t("Lead:")} {task.lead_name || 'General'} {_t("| Due:")} {task.due_date}
                     </p>
                   </div>
                 </div>
               ))
             ) : (
               <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)', fontSize: '12px' }}>
-                No pending tasks. You are all caught up!
+                {_t("No pending tasks. You are all caught up!")}
               </div>
             )}
           </div>
         </div>
       </div>
 
+      {/* SALES QUOTA & FORECAST PACING */}
+      <div style={{ marginTop: '24px' }}>
+        <QuotaProgressWidget 
+          userRole="Sales Associate"
+          activeAgentName={activeAgent}
+          currencySymbol={currencySymbol}
+        />
+      </div>
+
+      {/* PIPELINE AGING & STALE LEADS WIDGET */}
+      <div style={{ marginTop: '24px' }}>
+        <StaleLeadsWidget leads={leads} currencySymbol={currencySymbol} />
+      </div>
+
       {/* RECENT ACTIVITY LOG FEED */}
       <div className="activity-card" style={{ marginTop: '24px' }}>
-        <h3>Your Recent Logged Interactions</h3>
+        <h3>{_t("Your Recent Logged Interactions")}</h3>
         <div style={{ padding: '16px 24px' }}>
           {activities.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -248,7 +266,7 @@ const SADashboard = () => {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
-                      <strong style={{ color: 'var(--text-primary)' }}>{act.activity_type} logged</strong>
+                      <strong style={{ color: 'var(--text-primary)' }}>{act.activity_type} {_t("logged")}</strong>
                       <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{act.logged_at}</span>
                     </div>
                     <p style={{ color: 'var(--text-secondary)', fontSize: '12.5px' }}>{act.details}</p>
@@ -258,7 +276,7 @@ const SADashboard = () => {
             </div>
           ) : (
             <div style={{ textAlign: 'center', padding: '16px 0', color: 'var(--text-muted)', fontSize: '12px' }}>
-              No interaction activities logged yet.
+              {_t("No interaction activities logged yet.")}
             </div>
           )}
         </div>

@@ -1,10 +1,28 @@
 import { useAuth } from '../context/AuthContext';
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, X, Mail, Phone, MapPin, User, Lock, Upload, Edit2, Trash2, CheckCircle2, AlertCircle, LayoutGrid } from 'lucide-react';
+import { Search, Plus, Mail, Phone, MapPin, User, Lock, Upload, Edit2, Trash2, Shield, LayoutGrid } from 'lucide-react';
 import { useToast, useConfirm } from '../components/NotificationContext';
 import { apiBaseUrl } from '../utils/env.js';
+import { cn } from '../utils/cn';
+import {
+  Card,
+  Button,
+  Input,
+  Select,
+  Badge,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
+} from '../components/ui';
+import { useI18n } from '../i18n/I18nContext';
 
 const appNames = {
   crm: 'Lead & Sales Intelligence (CRM)',
@@ -24,7 +42,8 @@ const defaultUsers = [
     gender: 'Female',
     address: '123 Sales St, San Francisco, CA',
     profile_photo: null,
-    role: 'Manager'
+    role: 'Manager',
+    assigned_apps: ['crm', 'hrms']
   },
   {
     id: 2,
@@ -35,7 +54,8 @@ const defaultUsers = [
     gender: 'Male',
     address: '456 Tech Ave, San Jose, CA',
     profile_photo: null,
-    role: 'Sales Associate'
+    role: 'Sales Associate',
+    assigned_apps: ['crm']
   },
   {
     id: 3,
@@ -46,7 +66,8 @@ const defaultUsers = [
     gender: 'Other',
     address: '789 Main Rd, Seattle, WA',
     profile_photo: null,
-    role: 'Admin'
+    role: 'Admin',
+    assigned_apps: ['crm', 'hrms', 'accounting', 'inventory']
   }
 ];
 
@@ -67,10 +88,11 @@ const validatePhone = (phone) => {
 };
 
 const Users = () => {
+  const { t: _t } = useI18n();
   const [users, setUsers] = useState(defaultUsers);
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingUserId, setEditingUserId] = useState(null); // null means creating, number means editing
+  const [editingUserId, setEditingUserId] = useState(null);
   const [modalTab, setModalTab] = useState('Profile');
   
   // User creation/edit form state
@@ -105,8 +127,6 @@ const Users = () => {
     'inventory': { name: 'Smart Inventory & Warehouse Control', desc: 'Stock levels, barcode cataloging, and purchase orders.' },
   };
 
-  const navigate = useNavigate();
-
   const handleImpersonateClick = async (userToImpersonate) => {
     const confirmed = await confirm(`Are you sure you want to impersonate ${userToImpersonate.first_name} ${userToImpersonate.last_name}?`, 'Impersonate User');
     if (!confirmed) return;
@@ -125,13 +145,13 @@ const Users = () => {
           localStorage.setItem('crm_token', data.token);
           toast.success(`Impersonating ${userToImpersonate.first_name}`);
           setTimeout(() => {
-            window.location.href = '/select-app'; // Hard refresh to ensure all context reloads
+            window.location.href = '/select-app';
           }, 500);
         } else {
           toast.error(data.error || 'Failed to impersonate.');
         }
       })
-      .catch(err => toast.error('Network error.'));
+      .catch(() => toast.error(_t("Network error.")));
   };
 
   // Fetch users from backend
@@ -189,7 +209,7 @@ const Users = () => {
       contact: user.contact || '',
       gender: user.gender || 'Male',
       address: user.address || '',
-      password: '', // blank password means don't change
+      password: '',
       role: user.role || 'Sales Associate',
       assigned_apps: user.assigned_apps || []
     });
@@ -201,7 +221,6 @@ const Users = () => {
     setIsModalOpen(true);
   };
 
-  // Click delete button
   const handleDeleteClick = async (userId, userName) => {
     const confirmed = await confirm(`Are you sure you want to delete the user "${userName}"?`, 'Delete User');
     if (!confirmed) {
@@ -214,20 +233,18 @@ const Users = () => {
     .then(res => res.json())
     .then(data => {
       if (data.success) {
-        toast.success('User deleted successfully.');
+        toast.success(_t("User deleted successfully."));
         fetchUsers();
       } else {
         toast.error('Error deleting user: ' + data.error);
       }
     })
     .catch(() => {
-      // Local fallback
       setUsers(users.filter(u => u.id !== userId));
-      toast.success('User deleted (local fallback).');
+      toast.success(_t("User deleted (local fallback)."));
     });
   };
 
-  // Submit new/edited user
   const handleSubmit = (e) => {
     e.preventDefault();
     const errors = {};
@@ -270,11 +287,10 @@ const Users = () => {
     formData.append('role', form.role);
     formData.append('assigned_apps', JSON.stringify(form.assigned_apps));
     
-    // Only send password if filled (or if creating a new user)
     if (form.password) {
       formData.append('password', form.password);
     } else if (editingUserId === null) {
-      toast.warning('Password is required for new accounts.');
+      toast.warning(_t("Password is required for new accounts."));
       return;
     }
 
@@ -296,25 +312,23 @@ const Users = () => {
         
         if (editingUserId === null) {
           if (data.email_sent) {
-            toast.success('User created and Welcome Email sent!');
+            toast.success(_t("User created and Welcome Email sent!"));
           } else if (data.email_error) {
             toast.warning(`User created, but email failed: ${data.email_error}`);
           } else {
-            toast.success('User created successfully!');
+            toast.success(_t("User created successfully!"));
           }
         } else {
-          toast.success('User updated successfully!');
+          toast.success(_t("User updated successfully!"));
         }
       } else {
         toast.error('Error: ' + data.error);
       }
     })
     .catch((err) => {
-      toast.error('API error. Check connection.');
+      toast.error(_t("API error. Check connection."));
       console.warn('Failed to post to API, falling back to local update:', err);
-      // Fallback local update
       if (editingUserId !== null) {
-        // Edit fallback
         setUsers(users.map(u => 
           u.id === editingUserId 
             ? {
@@ -332,7 +346,6 @@ const Users = () => {
             : u
         ));
       } else {
-        // Create fallback
         const localNewUser = {
           id: Date.now(),
           first_name: form.first_name,
@@ -375,7 +388,6 @@ const Users = () => {
     setModalTab('Profile');
   };
 
-  // Helper to format avatar image URL
   const getAvatarUrl = (photoPath) => {
     if (!photoPath) return null;
     if (photoPath.startsWith('data:') || photoPath.startsWith('blob:') || photoPath.startsWith('http')) {
@@ -387,433 +399,476 @@ const Users = () => {
   const getInitials = (user) => {
     const first = user.first_name ? user.first_name.charAt(0) : '';
     const last = user.last_name ? user.last_name.charAt(0) : '';
-    return (first + last).toUpperCase();
+    return (first + last).toUpperCase() || 'U';
   };
 
-  const getRoleClass = (role) => {
+  const renderRoleBadge = (role) => {
     switch (role) {
-      case 'Admin': return 'role-admin';
-      case 'Manager': return 'role-manager';
+      case 'Admin':
+        return <Badge variant="default" className="bg-neutral-900 text-white font-medium text-xs px-2.5 py-0.5 rounded-full shadow-2xs whitespace-nowrap">{_t("Admin")}</Badge>;
+      case 'Manager':
+        return <Badge variant="secondary" className="bg-blue-50 text-blue-700 border border-blue-200/80 font-medium text-xs px-2.5 py-0.5 rounded-full whitespace-nowrap">{_t("Manager")}</Badge>;
       case 'Sales Associate':
       default:
-        return 'role-sales';
+        return <Badge variant="outline" className="text-neutral-700 border-neutral-200 bg-neutral-50/50 font-medium text-xs px-2.5 py-0.5 rounded-full whitespace-nowrap">{role || 'Sales Associate'}</Badge>;
     }
   };
 
-  // Filtered users list
+  const renderAppBadges = (assignedApps) => {
+    if (!assignedApps || assignedApps.length === 0) {
+      return <span className="text-xs text-neutral-400 italic whitespace-nowrap">{_t("None")}</span>;
+    }
+    return (
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
+        {assignedApps.map(app => (
+          <span 
+            key={app} 
+            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-neutral-100 text-neutral-800 border border-neutral-200/80 whitespace-nowrap shadow-2xs"
+          >
+            {app.toUpperCase()}
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   const filteredUsers = users.filter(u => {
     const fullName = `${u.first_name} ${u.last_name}`.toLowerCase();
-    const email = u.email.toLowerCase();
-    const role = u.role.toLowerCase();
+    const email = (u.email || '').toLowerCase();
+    const role = (u.role || '').toLowerCase();
     const term = searchTerm.toLowerCase();
 
     return fullName.includes(term) || email.includes(term) || role.includes(term);
   });
 
   return (
-    <>
-      <div className="animate-in">
-        <div className="leads-page-header">
-        <div className="leads-toolbar">
-          <div className="leads-search">
-            <Search size={16} />
-            <input
+    <div className="space-y-6">
+      {/* Header & Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900">{_t("User Management")}</h1>
+            <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200">
+              {filteredUsers.length}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-500 mt-1">{_t("Manage team members, roles, permissions, and module access")}</p>
+        </div>
+        
+        <div className="flex items-center gap-3">
+          <div className="relative w-64 sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+            <Input
               type="text"
-              placeholder="Search by name, email, or role..."
+              placeholder={_t("Search by name, email, or role...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 pr-8 h-9 bg-white"
             />
+            {searchTerm && (
+              <button 
+                onClick={() => setSearchTerm('')} 
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
+          <Button onClick={handleOpenAddModal} className="gap-2 h-9 shadow-xs whitespace-nowrap">
+            <Plus className="h-4 w-4" />
+            <span>{_t("Add User")}</span>
+          </Button>
         </div>
-        <button 
-          className="add-lead-btn" 
-          onClick={handleOpenAddModal}
-        >
-          <Plus size={16} /> Add User
-        </button>
       </div>
 
-      <div className="users-grid">
-        {filteredUsers.length > 0 ? (
-          filteredUsers.map((user) => (
-            <div key={user.id} className="user-card">
-              
-              {/* HOVER ACTIONS PANEL */}
-              <div className="user-card-actions">
-                {currentUser && currentUser.id !== user.id && (
-                  <button 
-                    className="user-card-action-btn edit" 
-                    style={{ color: 'var(--accent-blue)', background: 'rgba(59, 130, 246, 0.1)', borderColor: 'rgba(59, 130, 246, 0.2)' }}
-                    onClick={() => handleImpersonateClick(user)}
-                    title="Impersonate User"
-                  >
-                    <User size={13} />
-                  </button>
-                )}
-                <button 
-                  className="user-card-action-btn edit" 
-                  onClick={() => handleOpenEditModal(user)}
-                  title="Edit User Profile"
-                >
-                  <Edit2 size={13} />
-                </button>
-                <button 
-                  className="user-card-action-btn delete" 
-                  onClick={() => handleDeleteClick(user.id, `${user.first_name} ${user.last_name}`)}
-                  title="Delete User Account"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
+      {/* Main Tabular View Card */}
+      <Card className="overflow-hidden border border-neutral-200/80 shadow-xs bg-white rounded-xl">
+        <Table className="whitespace-nowrap">
+          <TableHeader>
+            <TableRow className="whitespace-nowrap">
+              <TableHead className="whitespace-nowrap w-12 text-center">#</TableHead>
+              <TableHead className="whitespace-nowrap w-[240px]">{_t("User")}</TableHead>
+              <TableHead className="whitespace-nowrap w-[130px]">{_t("Role")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Email")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Contact")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Assigned Modules")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Address")}</TableHead>
+              <TableHead className="whitespace-nowrap text-right w-[120px]">{_t("Actions")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredUsers.length > 0 ? (
+              filteredUsers.map((user, idx) => (
+                <TableRow key={user.id} className="whitespace-nowrap">
+                  {/* Serial Number # */}
+                  <TableCell className="whitespace-nowrap font-mono text-xs text-neutral-400 text-center w-12">
+                    {idx + 1}
+                  </TableCell>
 
-              <div className="user-card-header">
-                <div className="user-avatar-wrapper">
-                  {user.profile_photo ? (
-                    <img
-                      src={getAvatarUrl(user.profile_photo)}
-                      alt={`${user.first_name} avatar`}
-                      className="user-avatar-img"
-                      onError={(e) => {
-                        e.target.style.display = 'none';
-                        const parent = e.target.parentElement;
-                        if (!parent.querySelector('.user-avatar-placeholder')) {
-                          const placeholder = document.createElement('div');
-                          placeholder.className = 'user-avatar-placeholder';
-                          placeholder.innerText = getInitials(user);
-                          parent.appendChild(placeholder);
-                        }
-                      }}
-                    />
-                  ) : (
-                    <div className="user-avatar-placeholder">
-                      {getInitials(user)}
-                    </div>
-                  )}
-                </div>
-                <h3 style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '16px' }}>
-                  {user.first_name} {user.last_name}
-                </h3>
-                <span className={`user-role-badge ${getRoleClass(user.role)}`}>
-                  {user.role}
-                </span>
-              </div>
-
-              <div className="user-card-body">
-                <div className="user-info-row">
-                  <Mail />
-                  <span className="user-info-text" title={user.email}>{user.email}</span>
-                </div>
-                <div className="user-info-row">
-                  <Phone />
-                  <span className="user-info-text">{user.contact || 'No contact number'}</span>
-                </div>
-                <div className="user-info-row">
-                  <User />
-                  <span className="user-info-text">Gender: {user.gender}</span>
-                </div>
-                <div className="user-info-row" style={{ alignItems: 'flex-start' }}>
-                  <MapPin style={{ marginTop: '2px' }} />
-                  <span className="user-info-text" style={{ whiteSpace: 'normal', height: 'auto', lineBreak: 'anywhere' }}>
-                    {user.address || 'No address provided'}
-                  </span>
-                </div>
-                <div className="user-info-row" style={{ alignItems: 'flex-start', marginTop: '8px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '12px' }}>
-                  <LayoutGrid style={{ marginTop: '2px', color: 'var(--text-muted)' }} size={16} />
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    {user.assigned_apps && user.assigned_apps.length > 0 ? (
-                      user.assigned_apps.map(appId => (
-                        <span key={appId} style={{ 
-                          background: 'rgba(255,255,255,0.05)', 
-                          color: 'var(--text-secondary)', 
-                          padding: '2px 8px', 
-                          borderRadius: '6px', 
-                          fontSize: '11px', 
-                          fontWeight: 600, 
-                          border: '1px solid rgba(255,255,255,0.1)' 
-                        }}>
-                          {appNames[appId] || appId}
+                  {/* User Avatar + Full Name */}
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex items-center gap-3 whitespace-nowrap">
+                      <div className="h-9 w-9 rounded-full bg-neutral-100 border border-neutral-200 flex items-center justify-center overflow-hidden flex-shrink-0 text-xs font-semibold text-neutral-700 shadow-2xs">
+                        {user.profile_photo ? (
+                          <img
+                            src={getAvatarUrl(user.profile_photo)}
+                            alt={user.first_name}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.target.style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          getInitials(user)
+                        )}
+                      </div>
+                      <div className="flex flex-col min-w-0 whitespace-nowrap">
+                        <span className="font-semibold text-neutral-900 text-sm whitespace-nowrap">
+                          {user.first_name} {user.last_name}
                         </span>
-                      ))
+                        <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+                          {user.gender || 'Not specified'}
+                        </span>
+                      </div>
+                    </div>
+                  </TableCell>
+
+                  {/* Role Badge */}
+                  <TableCell className="whitespace-nowrap">
+                    {renderRoleBadge(user.role)}
+                  </TableCell>
+
+                  {/* Email */}
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-xs sm:text-sm text-neutral-600 whitespace-nowrap">
+                      <Mail className="h-3.5 w-3.5 text-neutral-400 flex-shrink-0" />
+                      <span title={user.email}>{user.email}</span>
+                    </div>
+                  </TableCell>
+
+                  {/* Contact */}
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-xs sm:text-sm text-neutral-600 whitespace-nowrap">
+                      <Phone className="h-3.5 w-3.5 text-neutral-400 flex-shrink-0" />
+                      <span>{user.contact || '—'}</span>
+                    </div>
+                  </TableCell>
+
+                  {/* Assigned Modules */}
+                  <TableCell className="whitespace-nowrap">
+                    {renderAppBadges(user.assigned_apps)}
+                  </TableCell>
+
+                  {/* Address */}
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-xs sm:text-sm text-neutral-600 whitespace-nowrap" title={user.address}>
+                      <MapPin className="h-3.5 w-3.5 text-neutral-400 flex-shrink-0" />
+                      <span>{user.address || '—'}</span>
+                    </div>
+                  </TableCell>
+
+                  {/* Actions */}
+                  <TableCell className="text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      {currentUser && currentUser.id !== user.id && (
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => handleImpersonateClick(user)}
+                          title={`Impersonate ${user.first_name}`}
+                          className="h-8 w-8 text-neutral-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
+                        >
+                          <User className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => handleOpenEditModal(user)}
+                        title={_t("Edit User")}
+                        className="h-8 w-8 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => handleDeleteClick(user.id, `${user.first_name} ${user.last_name}`)}
+                        title={_t("Delete User")}
+                        className="h-8 w-8 text-neutral-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={8} className="h-36 text-center text-neutral-500 text-sm whitespace-nowrap">
+                  <div className="flex flex-col items-center justify-center gap-1.5 py-6">
+                    <User className="h-7 w-7 text-neutral-300 mb-1" />
+                    <span className="font-medium text-neutral-700">{_t("No users found")}</span>
+                    <span className="text-xs text-neutral-400">{_t("Try adjusting your search criteria")}</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+
+      {/* USER FORM MODAL (CREATE OR EDIT) */}
+      <Dialog open={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidth="lg">
+        <DialogHeader>
+          <DialogTitle>
+            {editingUserId !== null ? _t("Edit User Account") : _t("Create User Account")}
+          </DialogTitle>
+        </DialogHeader>
+
+        {/* Tab Navigation */}
+        <div className="flex border-b border-neutral-200 -mx-6 px-6 bg-neutral-50/70 -mt-2 mb-5">
+          <button 
+            onClick={() => setModalTab('Profile')}
+            type="button"
+            className={cn(
+              "px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer",
+              modalTab === 'Profile' 
+                ? "border-neutral-900 text-neutral-900" 
+                : "border-transparent text-neutral-500 hover:text-neutral-900"
+            )}
+          >
+            {_t("User Profile")}
+          </button>
+          <button 
+            onClick={() => setModalTab('Apps')}
+            type="button"
+            className={cn(
+              "px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer",
+              modalTab === 'Apps' 
+                ? "border-neutral-900 text-neutral-900" 
+                : "border-transparent text-neutral-500 hover:text-neutral-900"
+            )}
+          >
+            {_t("Application Access")}
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {modalTab === 'Profile' ? (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Role")}</label>
+                <Select
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  disabled={editingUserId !== null && activeRole !== 'Superadmin' && form.role === 'Admin'}
+                  className="bg-white"
+                >
+                  <option>{_t("Admin")}</option>
+                  <option>{_t("Manager")}</option>
+                  <option>{_t("Sales Associate")}</option>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("First Name *")}</label>
+                  <Input
+                    type="text"
+                    required
+                    placeholder={_t("e.g. Jane")}
+                    value={form.first_name}
+                    onChange={(e) => {
+                      setForm({ ...form, first_name: e.target.value });
+                      if (formErrors.first_name) setFormErrors({ ...formErrors, first_name: null });
+                    }}
+                    className={cn("bg-white", formErrors.first_name && "border-red-500")}
+                  />
+                  {formErrors.first_name && <span className="text-[11px] text-red-600 font-medium">{formErrors.first_name}</span>}
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Last Name *")}</label>
+                  <Input
+                    type="text"
+                    required
+                    placeholder={_t("e.g. Doe")}
+                    value={form.last_name}
+                    onChange={(e) => {
+                      setForm({ ...form, last_name: e.target.value });
+                      if (formErrors.last_name) setFormErrors({ ...formErrors, last_name: null });
+                    }}
+                    className={cn("bg-white", formErrors.last_name && "border-red-500")}
+                  />
+                  {formErrors.last_name && <span className="text-[11px] text-red-600 font-medium">{formErrors.last_name}</span>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Email Address *")}</label>
+                  <Input
+                    type="email"
+                    required
+                    placeholder={_t("jane.doe@company.com")}
+                    value={form.email}
+                    onChange={(e) => {
+                      setForm({ ...form, email: e.target.value });
+                      if (formErrors.email) setFormErrors({ ...formErrors, email: null });
+                    }}
+                    className={cn("bg-white", formErrors.email && "border-red-500")}
+                  />
+                  {formErrors.email && <span className="text-[11px] text-red-600 font-medium">{formErrors.email}</span>}
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Contact Number")}</label>
+                  <Input
+                    type="text"
+                    placeholder="e.g. +1 (555) 012-3456"
+                    value={form.contact}
+                    onChange={(e) => {
+                      setForm({ ...form, contact: e.target.value });
+                      if (formErrors.contact) setFormErrors({ ...formErrors, contact: null });
+                    }}
+                    className={cn("bg-white", formErrors.contact && "border-red-500")}
+                  />
+                  {formErrors.contact && <span className="text-[11px] text-red-600 font-medium">{formErrors.contact}</span>}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Gender")}</label>
+                  <Select
+                    value={form.gender}
+                    onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                    className="bg-white"
+                  >
+                    <option>{_t("Male")}</option>
+                    <option>{_t("Female")}</option>
+                    <option>{_t("Other")}</option>
+                    <option>{_t("Prefer not to say")}</option>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">
+                    {_t("Password")} {editingUserId !== null ? '(leave blank to keep unchanged)' : '*'}
+                  </label>
+                  <Input
+                    type="password"
+                    required={editingUserId === null}
+                    placeholder="••••••••"
+                    value={form.password}
+                    onChange={(e) => {
+                      setForm({ ...form, password: e.target.value });
+                      if (formErrors.password) setFormErrors({ ...formErrors, password: null });
+                    }}
+                    className={cn("bg-white", formErrors.password && "border-red-500")}
+                  />
+                  {formErrors.password && <span className="text-[11px] text-red-600 font-medium">{formErrors.password}</span>}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Address")}</label>
+                <textarea
+                  rows="2"
+                  placeholder={_t("Enter street, city, state, zip code...")}
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  className="flex w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-sm text-neutral-900 shadow-sm transition-colors placeholder:text-neutral-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-neutral-900 focus-visible:border-neutral-900 resize-y"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Profile Photo")}</label>
+                <div className="flex items-center gap-4 p-3 bg-neutral-50/75 border border-neutral-200 rounded-lg">
+                  <div className="h-14 w-14 rounded-full bg-neutral-200 border border-neutral-300 flex items-center justify-center overflow-hidden flex-shrink-0 text-neutral-500">
+                    {photoPreview ? (
+                      <img src={photoPreview} alt="Preview" className="w-full h-full object-cover" />
                     ) : (
-                      <span className="user-info-text" style={{ fontStyle: 'italic', fontSize: '12px' }}>No apps assigned</span>
+                      <Upload className="h-5 w-5" />
                     )}
+                  </div>
+                  <div>
+                    <label htmlFor="user-photo-upload" className="inline-flex items-center justify-center h-8 px-3 rounded-md text-xs font-medium border border-neutral-200 bg-white hover:bg-neutral-100 text-neutral-800 shadow-2xs cursor-pointer transition-colors">
+                      {_t("Choose Photo")}
+                    </label>
+                    <input
+                      id="user-photo-upload"
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={handleFileChange}
+                    />
+                    <p className="text-[11px] text-neutral-500 mt-1">{_t("Supports JPG, PNG, WEBP, or GIF. Max 2MB.")}</p>
                   </div>
                 </div>
               </div>
             </div>
-          ))
-        ) : (
-          <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-            No users found matching search criteria.
-          </div>
-        )}
-      </div>
-      </div>
-
-      {/* USER FORM MODAL (CREATE OR EDIT) */}
-      {isModalOpen && createPortal(
-        <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
-          <div className="modal-container" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>{editingUserId !== null ? 'Edit User Account' : 'Create User Account'}</h3>
-              <button className="modal-close-btn" onClick={() => setIsModalOpen(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            
-            {/* Tab Navigation */}
-            <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--bg-card-hover)' }}>
-              <button 
-                onClick={() => setModalTab('Profile')}
-                type="button"
-                style={{
-                  padding: '12px 24px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  border: 'none',
-                  background: 'none',
-                  color: modalTab === 'Profile' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                  borderBottom: modalTab === 'Profile' ? '2px solid var(--accent-cyan)' : 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                User Profile
-              </button>
-              <button 
-                onClick={() => setModalTab('Apps')}
-                type="button"
-                style={{
-                  padding: '12px 24px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  border: 'none',
-                  background: 'none',
-                  color: modalTab === 'Apps' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                  borderBottom: modalTab === 'Apps' ? '2px solid var(--accent-cyan)' : 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                Application Access
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                {modalTab === 'Profile' ? (
-                  <>
-                    <div className="form-group">
-                      <label className="form-label">Role</label>
-                      <select
-                        className="form-control"
-                        value={form.role}
-                        onChange={(e) => setForm({ ...form, role: e.target.value })}
-                        disabled={editingUserId !== null && activeRole !== 'Superadmin' && form.role === 'Admin'}
+          ) : (
+            <div className="space-y-4 pt-1">
+              <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">{_t("Provision Applications")}</label>
+              {availableApps.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-neutral-50/75 rounded-lg border border-neutral-200">
+                  {availableApps.map(appId => {
+                    const app = appDetails[appId] || { name: appNames[appId] || appId, desc: 'Application module access' };
+                    const isChecked = form.assigned_apps.includes(appId);
+                    return (
+                      <label 
+                        key={appId} 
+                        className={cn(
+                          "flex items-start gap-3 p-3.5 border rounded-lg cursor-pointer transition-colors",
+                          isChecked 
+                            ? "bg-white border-neutral-900 shadow-2xs" 
+                            : "bg-white/60 border-neutral-200 hover:bg-white"
+                        )}
                       >
-                        <option>Admin</option>
-                        <option>Manager</option>
-                        <option>Sales Associate</option>
-                      </select>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="form-label">First Name *</label>
                         <input
-                          type="text"
-                          required
-                          placeholder="e.g. Jane"
-                          className={`form-control ${formErrors.first_name ? 'is-invalid' : ''}`}
-                          value={form.first_name}
+                          type="checkbox"
+                          checked={isChecked}
                           onChange={(e) => {
-                            setForm({ ...form, first_name: e.target.value });
-                            if (formErrors.first_name) setFormErrors({ ...formErrors, first_name: null });
+                            if (e.target.checked) {
+                              setForm({ ...form, assigned_apps: [...form.assigned_apps, appId] });
+                            } else {
+                              setForm({ ...form, assigned_apps: form.assigned_apps.filter(a => a !== appId) });
+                            }
                           }}
+                          className="mt-1 accent-neutral-900"
                         />
-                        {formErrors.first_name && <span className="invalid-feedback">{formErrors.first_name}</span>}
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Last Name *</label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. Doe"
-                          className={`form-control ${formErrors.last_name ? 'is-invalid' : ''}`}
-                          value={form.last_name}
-                          onChange={(e) => {
-                            setForm({ ...form, last_name: e.target.value });
-                            if (formErrors.last_name) setFormErrors({ ...formErrors, last_name: null });
-                          }}
-                        />
-                        {formErrors.last_name && <span className="invalid-feedback">{formErrors.last_name}</span>}
-                      </div>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="form-label">Email Address *</label>
-                        <input
-                          type="email"
-                          required
-                          placeholder="jane.doe@company.com"
-                          className={`form-control ${formErrors.email ? 'is-invalid' : ''}`}
-                          value={form.email}
-                          onChange={(e) => {
-                            setForm({ ...form, email: e.target.value });
-                            if (formErrors.email) setFormErrors({ ...formErrors, email: null });
-                          }}
-                        />
-                        {formErrors.email && <span className="invalid-feedback">{formErrors.email}</span>}
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Contact Number</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. +1 (555) 012-3456"
-                          className={`form-control ${formErrors.contact ? 'is-invalid' : ''}`}
-                          value={form.contact}
-                          onChange={(e) => {
-                            setForm({ ...form, contact: e.target.value });
-                            if (formErrors.contact) setFormErrors({ ...formErrors, contact: null });
-                          }}
-                        />
-                        {formErrors.contact && <span className="invalid-feedback">{formErrors.contact}</span>}
-                      </div>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="form-label">Gender</label>
-                        <select
-                          className="form-control"
-                          value={form.gender}
-                          onChange={(e) => setForm({ ...form, gender: e.target.value })}
-                        >
-                          <option>Male</option>
-                          <option>Female</option>
-                          <option>Other</option>
-                          <option>Prefer not to say</option>
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">
-                          Password {editingUserId !== null ? '(leave blank to keep unchanged)' : '*'}
-                        </label>
-                        <input
-                          type="password"
-                          required={editingUserId === null}
-                          placeholder="••••••••"
-                          className={`form-control ${formErrors.password ? 'is-invalid' : ''}`}
-                          value={form.password}
-                          onChange={(e) => {
-                            setForm({ ...form, password: e.target.value });
-                            if (formErrors.password) setFormErrors({ ...formErrors, password: null });
-                          }}
-                        />
-                        {formErrors.password && <span className="invalid-feedback">{formErrors.password}</span>}
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">Address</label>
-                      <textarea
-                        rows="2"
-                        placeholder="Enter street, city, state, zip code..."
-                        className="form-control"
-                        style={{ resize: 'vertical' }}
-                        value={form.address}
-                        onChange={(e) => setForm({ ...form, address: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">Profile Photo</label>
-                      <div className="photo-upload-container">
-                        <div className="photo-preview">
-                          {photoPreview ? (
-                            <img src={photoPreview} alt="Preview" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
-                          ) : (
-                            <Upload size={20} />
-                          )}
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-neutral-900">{app.name}</div>
+                          <div className="text-[11px] text-neutral-500 mt-0.5 leading-snug">{app.desc}</div>
                         </div>
-                        <div className="photo-upload-input-wrapper">
-                          <label htmlFor="user-photo-upload" className="photo-upload-btn-label">
-                            Choose Photo
-                          </label>
-                          <input
-                            id="user-photo-upload"
-                            type="file"
-                            accept="image/*"
-                            style={{ display: 'none' }}
-                            onChange={handleFileChange}
-                          />
-                          <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                            Supports JPG, PNG, WEBP, or GIF. Max 2MB.
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="form-group" style={{ marginTop: '16px' }}>
-                      <label className="form-label" style={{ marginBottom: '12px' }}>Provision Applications</label>
-                      {availableApps.length > 0 ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', background: 'var(--bg-card-hover)', padding: '20px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                          {availableApps.map(appId => {
-                            const app = appDetails[appId] || { name: appNames[appId] || appId, desc: 'Application module access' };
-                            const isChecked = form.assigned_apps.includes(appId);
-                            return (
-                              <label key={appId} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: 'pointer', padding: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: isChecked ? 'rgba(34, 211, 238, 0.04)' : 'transparent', transition: 'all 0.2s' }}>
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setForm({ ...form, assigned_apps: [...form.assigned_apps, appId] });
-                                    } else {
-                                      setForm({ ...form, assigned_apps: form.assigned_apps.filter(a => a !== appId) });
-                                    }
-                                  }}
-                                  style={{ marginTop: '3px', accentColor: 'var(--accent-cyan)' }}
-                                />
-                                <div>
-                                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{app.name}</div>
-                                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>{app.desc}</div>
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No applications available for this tenant.</span>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-              
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  disabled={isSubmitting}
-                  className="modal-btn secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="modal-btn primary"
-                >
-                  {isSubmitting ? 'Saving...' : (editingUserId !== null ? 'Update User' : 'Add User')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      , document.body)}
-    </>
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-neutral-500 italic">{_t("No applications available for this tenant.")}</p>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsModalOpen(false)}
+              disabled={isSubmitting}
+            >
+              {_t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? _t("Saving...") : (editingUserId !== null ? 'Update User' : 'Add User')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+    </div>
   );
 };
 

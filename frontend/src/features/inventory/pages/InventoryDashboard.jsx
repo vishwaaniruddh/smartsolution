@@ -3,11 +3,34 @@ import { useNavigate } from 'react-router-dom';
 import { useInventory } from '../context/InventoryContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { 
-  Package, DollarSign, AlertTriangle, Truck, Warehouse, 
-  ArrowRight, Activity, Plus, ShieldAlert
+  Package, 
+  DollarSign, 
+  AlertTriangle, 
+  Truck, 
+  Warehouse, 
+  ArrowRight, 
+  Activity, 
+  Plus, 
+  ShieldAlert,
+  Boxes,
+  FileText,
+  RotateCcw,
+  Sparkles,
+  ExternalLink
 } from 'lucide-react';
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle, 
+  CardDescription,
+  Button, 
+  Badge 
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const InventoryDashboard = () => {
+  const { t: _t } = useI18n();
   const { tenantId, currencySymbol, activeRole, suppliers, toast, refreshSharedData } = useInventory();
   const navigate = useNavigate();
 
@@ -22,6 +45,7 @@ const InventoryDashboard = () => {
   });
   const [loading, setLoading] = useState(true);
   const [selectedSuppliers, setSelectedSuppliers] = useState({});
+  const [raisingPoId, setRaisingPoId] = useState(null);
 
   const fetchDashboardData = () => {
     setLoading(true);
@@ -40,13 +64,14 @@ const InventoryDashboard = () => {
     const defaultSupplier = suppliers.length > 0 ? suppliers[0].id : '';
     const supplierId = selectedSuppliers[prod.id] || defaultSupplier;
     if (!supplierId) {
-      toast.error("No supplier selected or available. Please register a supplier first.");
+      toast.error(_t("No supplier selected or available. Please register a supplier first."));
       return;
     }
     
     const qty = Number(prod.reorder_level) * 2 - Number(prod.total_stock);
     const recommendedQty = qty <= 0 ? 10 : qty;
     
+    setRaisingPoId(prod.id);
     const poPayload = {
       supplier_id: Number(supplierId),
       order_date: new Date().toISOString().split('T')[0],
@@ -80,8 +105,9 @@ const InventoryDashboard = () => {
       })
       .catch(err => {
         console.error("Error creating PO:", err);
-        toast.error("Network error when creating Purchase Order.");
-      });
+        toast.error(_t("Network error when creating Purchase Order."));
+      })
+      .finally(() => setRaisingPoId(null));
   };
 
   useEffect(() => {
@@ -90,430 +116,428 @@ const InventoryDashboard = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-        Loading inventory metrics...
+      <div className="flex flex-col items-center justify-center min-h-[320px] text-neutral-500 gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-300 border-t-neutral-800 dark:border-neutral-700 dark:border-t-neutral-100" />
+        <span className="text-sm font-medium">{_t("Loading inventory metrics...")}</span>
       </div>
     );
   }
 
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
       
-      {/* Top metrics dashboard cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
+      {/* Header bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Inventory & Warehouse Overview")}
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+            {_t("Real-time stock valuation, warehouse distribution, reorder monitoring, and activity logs.")}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => fetchDashboardData()}
+            className="h-9 gap-1.5"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>{_t("Refresh")}</span>
+          </Button>
+
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => navigate('/feature/inventory/products')}
+            className="h-9 gap-1.5"
+          >
+            <Package className="h-4 w-4 text-blue-600" />
+            <span>{_t("Products")}</span>
+          </Button>
+
+          {activeRole !== 'Sales Associate' && (
+            <Button 
+              size="sm" 
+              onClick={() => navigate('/feature/inventory/orders')}
+              className="h-9 gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{_t("New Purchase Order")}</span>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Top 4 KPI Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* Card 1: Valuation */}
-        <div style={{ 
-          background: 'var(--bg-card)', 
-          padding: '24px', 
-          borderRadius: 'var(--radius-lg)', 
-          border: '1px solid var(--border)', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '20px',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <div style={{ 
-            width: '52px', 
-            height: '52px', 
-            borderRadius: 'var(--radius-md)', 
-            background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.15) 0%, rgba(59, 130, 246, 0.05) 100%)', 
-            color: 'var(--accent-cyan)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            border: '1px solid rgba(34, 211, 238, 0.2)'
-          }}>
-            <DollarSign size={26} />
-          </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-              {currencySymbol}{Number(metrics.stock_valuation).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm hover:shadow-md transition-shadow">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
+                {_t("Total Stock Valuation")}
+              </span>
+              <div className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 tracking-tight">
+                {currencySymbol}{Number(metrics.stock_valuation).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+              <p className="text-[11px] text-neutral-500">{_t("Asset value across all warehouses")}</p>
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Stock Valuation</div>
-          </div>
-        </div>
+            <div className="h-12 w-12 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 text-cyan-600 dark:text-cyan-400 flex items-center justify-center border border-cyan-100 dark:border-cyan-900/50">
+              <DollarSign className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Card 2: Catalog Products */}
-        <div style={{ 
-          background: 'var(--bg-card)', 
-          padding: '24px', 
-          borderRadius: 'var(--radius-lg)', 
-          border: '1px solid var(--border)', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '20px',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <div style={{ 
-            width: '52px', 
-            height: '52px', 
-            borderRadius: 'var(--radius-md)', 
-            background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(37, 99, 235, 0.05) 100%)', 
-            color: 'var(--accent-blue)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            border: '1px solid rgba(59, 130, 246, 0.2)'
-          }}>
-            <Package size={26} />
-          </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-              {metrics.total_products}
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm hover:shadow-md transition-shadow">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
+                {_t("Catalog Items")}
+              </span>
+              <div className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 tracking-tight">
+                {metrics.total_products}
+              </div>
+              <p className="text-[11px] text-neutral-500">{_t("Active SKUs tracked in system")}</p>
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Catalog Products</div>
-          </div>
-        </div>
+            <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-100 dark:border-blue-900/50">
+              <Package className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Card 3: Low Stock Warnings */}
-        <div style={{ 
-          background: 'var(--bg-card)', 
-          padding: '24px', 
-          borderRadius: 'var(--radius-lg)', 
-          border: metrics.low_stock_count > 0 ? '1px solid rgba(249, 115, 22, 0.3)' : '1px solid var(--border)', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '20px',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <div style={{ 
-            width: '52px', 
-            height: '52px', 
-            borderRadius: 'var(--radius-md)', 
-            background: metrics.low_stock_count > 0 
-              ? 'linear-gradient(135deg, rgba(249, 115, 22, 0.2) 0%, rgba(249, 115, 22, 0.05) 100%)' 
-              : 'linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%)', 
-            color: metrics.low_stock_count > 0 ? 'var(--accent-orange)' : 'var(--text-muted)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            border: metrics.low_stock_count > 0 ? '1px solid rgba(249, 115, 22, 0.3)' : '1px solid var(--border)'
-          }}>
-            <AlertTriangle size={26} />
-          </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: metrics.low_stock_count > 0 ? 'var(--accent-orange)' : 'var(--text-primary)', lineHeight: 1.1 }}>
-              {metrics.low_stock_count}
+        <Card className={`border shadow-sm hover:shadow-md transition-shadow ${
+          metrics.low_stock_count > 0 
+            ? 'border-amber-200 bg-amber-50/20 dark:border-amber-900/50 dark:bg-amber-950/10' 
+            : 'border-neutral-200/80 dark:border-neutral-800'
+        }`}>
+          <CardContent className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
+                {_t("Low Stock Alerts")}
+              </span>
+              <div className={`text-2xl font-bold tracking-tight ${
+                metrics.low_stock_count > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-900 dark:text-neutral-100'
+              }`}>
+                {metrics.low_stock_count}
+              </div>
+              <p className="text-[11px] text-neutral-500">{_t("Items below reorder threshold")}</p>
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Low Stock Alert</div>
-          </div>
-        </div>
+            <div className={`h-12 w-12 rounded-xl flex items-center justify-center border ${
+              metrics.low_stock_count > 0
+                ? 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-400 dark:border-amber-800'
+                : 'bg-neutral-100 text-neutral-500 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-400'
+            }`}>
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Card 4: Active Courier Shipments */}
-        <div style={{ 
-          background: 'var(--bg-card)', 
-          padding: '24px', 
-          borderRadius: 'var(--radius-lg)', 
-          border: '1px solid var(--border)', 
-          display: 'flex', 
-          alignItems: 'center', 
-          gap: '20px',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <div style={{ 
-            width: '52px', 
-            height: '52px', 
-            borderRadius: 'var(--radius-md)', 
-            background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.05) 100%)', 
-            color: 'var(--accent-green)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            border: '1px solid rgba(16, 185, 129, 0.2)'
-          }}>
-            <Truck size={26} />
-          </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-              {metrics.active_shipments}
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm hover:shadow-md transition-shadow">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
+                {_t("Active Shipments")}
+              </span>
+              <div className="text-2xl font-bold text-neutral-900 dark:text-neutral-100 tracking-tight">
+                {metrics.active_shipments}
+              </div>
+              <p className="text-[11px] text-neutral-500">{_t("Couriers in transit / out")}</p>
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Active Shipments</div>
-          </div>
-        </div>
+            <div className="h-12 w-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-900/50">
+              <Truck className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
 
       </div>
 
       {/* Critical Stock Alert Banner */}
       {metrics.low_stock_count > 0 && activeRole !== 'Sales Associate' && (
-        <div style={{
-          background: 'rgba(249, 115, 22, 0.08)',
-          border: '1px solid rgba(249, 115, 22, 0.2)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '20px 24px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '16px'
-        }}>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <div style={{ color: 'var(--accent-orange)' }}><ShieldAlert size={28} /></div>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-amber-200 bg-amber-50/80 dark:border-amber-900/50 dark:bg-amber-950/20 text-neutral-900 dark:text-neutral-100">
+          <div className="flex items-center gap-3.5">
+            <div className="h-10 w-10 shrink-0 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
             <div>
-              <h4 style={{ margin: 0, fontSize: '15px', color: 'var(--text-white)', fontWeight: 700 }}>Critical Stock Level Detected</h4>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
-                There are {metrics.low_stock_count} products running below their set reorder limits. Place purchase orders with suppliers now.
+              <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                {_t("Action Required:")} {metrics.low_stock_count} {_t("products running below safety stock")}
+              </h4>
+              <p className="text-xs text-amber-700/90 dark:text-amber-300/80 mt-0.5">
+                {_t("Replenish required quantities to avoid dispatch delays. You can raise purchase orders in one click below.")}
               </p>
             </div>
           </div>
-          <button 
-            className="add-lead-btn" 
+          <Button 
+            size="sm" 
             onClick={() => navigate('/feature/inventory/orders')}
-            style={{ background: 'var(--accent-orange)', color: '#000', gap: '6px', fontWeight: 700 }}
+            className="shrink-0 h-8.5 gap-1.5 text-xs bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-sm"
           >
-            Review Reorder Recommendations
-            <ArrowRight size={14} />
-          </button>
+            <span>{_t("Review Reorders")}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
         </div>
       )}
 
       {/* Middle Grid: Stock by Warehouse & Low Stock Progress */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '24px' }}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         {/* Warehouse Distributions */}
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px'
-        }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Warehouse size={18} style={{ color: 'var(--accent-cyan)' }} />
-            Stock by Warehouse
-          </h3>
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm">
+          <CardHeader className="pb-3 border-b border-neutral-100 dark:border-neutral-800/80 flex flex-row items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Warehouse className="h-4.5 w-4.5 text-neutral-700 dark:text-neutral-300" />
+              <div>
+                <CardTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                  {_t("Stock by Warehouse")}
+                </CardTitle>
+                <CardDescription className="text-xs text-neutral-500">
+                  {_t("Total items and valuation allocated per facility")}
+                </CardDescription>
+              </div>
+            </div>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => navigate('/feature/inventory/warehouses')}
+              className="text-xs h-7 px-2 text-neutral-600 hover:text-neutral-900"
+            >
+              {_t("Manage")}
+            </Button>
+          </CardHeader>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <CardContent className="p-5 space-y-4">
             {metrics.distribution.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                No warehouse stock mapped.
+              <div className="text-center py-8 text-neutral-400 text-xs">
+                {_t("No warehouse stock distribution mapped yet.")}
               </div>
             ) : metrics.distribution.map((w, idx) => {
               const maxVal = Math.max(...metrics.distribution.map(d => Number(d.stock_value) || 1));
               const percentage = maxVal > 0 ? (Number(w.stock_value) / maxVal) * 100 : 0;
               return (
-                <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{w.warehouse_name}</span>
-                    <span style={{ color: 'var(--text-muted)' }}>
-                      <strong>{w.total_quantity} items</strong> ({currencySymbol}{Number(w.stock_value).toLocaleString()})
+                <div key={idx} className="space-y-1.5">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-medium text-neutral-800 dark:text-neutral-200">
+                      {w.warehouse_name}
+                    </span>
+                    <span className="text-neutral-500 font-mono text-[11px]">
+                      <strong className="text-neutral-700 dark:text-neutral-300 font-semibold">{w.total_quantity} {_t("items")}</strong> ({currencySymbol}{Number(w.stock_value).toLocaleString()})
                     </span>
                   </div>
-                  <div style={{ width: '100%', height: '8px', background: 'var(--border)', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ 
-                      width: `${Math.max(5, percentage)}%`, 
-                      height: '100%', 
-                      background: 'linear-gradient(90deg, var(--accent-cyan), var(--accent-blue))', 
-                      borderRadius: '4px' 
-                    }}></div>
+                  <div className="w-full h-2 rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
+                    <div 
+                      className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-all duration-500" 
+                      style={{ width: `${Math.max(6, Math.min(100, percentage))}%` }}
+                    />
                   </div>
                 </div>
               );
             })}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
         {/* Low Stock Alerts */}
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px'
-        }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <AlertTriangle size={18} style={{ color: 'var(--accent-orange)' }} />
-            Low Stock Alerts Details
-          </h3>
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm">
+          <CardHeader className="pb-3 border-b border-neutral-100 dark:border-neutral-800/80 flex flex-row items-center justify-between">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4.5 w-4.5 text-amber-500" />
+              <div>
+                <CardTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                  {_t("Low Stock Details")}
+                </CardTitle>
+                <CardDescription className="text-xs text-neutral-500">
+                  {_t("Replenishment recommendations & 1-click POs")}
+                </CardDescription>
+              </div>
+            </div>
+            <Badge variant="outline" className="text-xs border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-400">
+              {metrics.low_stock_details.length} {_t("critical")}
+            </Badge>
+          </CardHeader>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <CardContent className="p-5 space-y-3 max-h-[380px] overflow-y-auto">
             {metrics.low_stock_details.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                ✅ All stock levels are currently healthy!
+              <div className="text-center py-10 text-neutral-500 text-xs flex flex-col items-center gap-2">
+                <div className="h-9 w-9 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center">
+                  ✓
+                </div>
+                <span>{_t("All stock inventory levels are healthy!")}</span>
               </div>
             ) : metrics.low_stock_details.map((prod, idx) => {
               const stock = Number(prod.total_stock);
               const limit = Number(prod.reorder_level) || 1;
               const ratio = Math.min(100, (stock / limit) * 100);
-              const progressColor = stock === 0 
-                ? 'var(--accent-red)' 
-                : (stock <= limit * 0.5 ? 'var(--accent-orange)' : 'var(--accent-yellow)');
               
               const defaultSupplier = suppliers.length > 0 ? suppliers[0].id : '';
               const chosenSupplier = selectedSuppliers[prod.id] || defaultSupplier;
+              const isRaising = raisingPoId === prod.id;
 
               return (
-                <div key={idx} style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  gap: '10px', 
-                  padding: '14px', 
-                  background: 'rgba(255, 255, 255, 0.02)', 
-                  border: '1px solid var(--border)', 
-                  borderRadius: 'var(--radius-md)'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
+                <div key={idx} className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 space-y-2">
+                  <div className="flex justify-between items-start gap-2">
                     <div>
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'block', fontSize: '13.5px' }}>{prod.name}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>SKU: {prod.sku}</span>
-                    </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <span style={{ color: progressColor, fontWeight: 700, fontSize: '13px' }}>
-                        {stock} / {limit} left
+                      <span className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs block">
+                        {prod.name}
                       </span>
-                      <span style={{ display: 'block', fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                        Reorder Qty: <strong>{limit * 2 - stock}</strong>
+                      <span className="text-[11px] text-neutral-500 font-mono">
+                        {_t("SKU:")} {prod.sku}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className={`text-xs font-bold ${
+                        stock === 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'
+                      }`}>
+                        {stock} / {limit} {_t("left")}
+                      </span>
+                      <span className="block text-[10px] text-neutral-400">
+                        {_t("Need: +")}{Math.max(1, limit * 2 - stock)}
                       </span>
                     </div>
                   </div>
                   
-                  <div style={{ width: '100%', height: '6px', background: 'var(--border)', borderRadius: '3px', overflow: 'hidden' }}>
-                    <div style={{ 
-                      width: `${ratio}%`, 
-                      height: '100%', 
-                      background: progressColor, 
-                      borderRadius: '3px' 
-                    }}></div>
+                  <div className="w-full h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+                    <div 
+                      className={`h-full rounded-full transition-all ${
+                        stock === 0 ? 'bg-red-500' : stock <= limit * 0.5 ? 'bg-amber-500' : 'bg-yellow-500'
+                      }`}
+                      style={{ width: `${Math.max(5, ratio)}%` }}
+                    />
                   </div>
 
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px', flexWrap: 'wrap' }}>
-                    <div style={{ flex: 1, minWidth: '150px' }}>
-                      <select 
-                        value={chosenSupplier}
-                        onChange={(e) => setSelectedSuppliers(prev => ({ ...prev, [prod.id]: e.target.value }))}
-                        style={{
-                          width: '100%',
-                          padding: '6px 10px',
-                          background: 'var(--bg-input)',
-                          border: '1px solid var(--border)',
-                          borderRadius: 'var(--radius-sm)',
-                          color: 'var(--text-primary)',
-                          fontSize: '12px',
-                          outline: 'none'
-                        }}
-                      >
-                        {suppliers.length === 0 ? (
-                          <option value="">No suppliers available</option>
-                        ) : suppliers.map(s => (
-                          <option key={s.id} value={s.id}>{s.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <button 
-                      onClick={() => handleOneClickPO(prod)}
-                      className="add-lead-btn"
-                      disabled={suppliers.length === 0}
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '11px',
-                        height: 'auto',
-                        minHeight: 0,
-                        fontWeight: 700,
-                        background: 'var(--accent-orange)',
-                        color: '#000',
-                        gap: '4px',
-                        cursor: suppliers.length === 0 ? 'not-allowed' : 'pointer',
-                        opacity: suppliers.length === 0 ? 0.5 : 1
-                      }}
+                  <div className="flex items-center gap-2 pt-1">
+                    <select 
+                      value={chosenSupplier}
+                      onChange={(e) => setSelectedSuppliers(prev => ({ ...prev, [prod.id]: e.target.value }))}
+                      className="flex-1 text-xs h-7 px-2 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-neutral-400"
                     >
-                      <Plus size={12} /> Raise PO
-                    </button>
+                      {suppliers.length === 0 ? (
+                        <option value="">{_t("No suppliers registered")}</option>
+                      ) : suppliers.map(s => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+
+                    <Button 
+                      size="sm"
+                      onClick={() => handleOneClickPO(prod)}
+                      disabled={suppliers.length === 0 || isRaising}
+                      className="h-7 text-xs px-2.5 gap-1 bg-amber-600 hover:bg-amber-700 text-white shrink-0"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{isRaising ? 'Creating...' : 'Raise PO'}</span>
+                    </Button>
                   </div>
                 </div>
               );
             })}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
       </div>
 
       {/* Recent Activities Stock Logs */}
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Activity size={18} style={{ color: 'var(--accent-cyan)' }} />
-            Recent Stock Transactions
-          </h3>
-          <button 
-            className="modal-btn secondary" 
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm overflow-hidden">
+        <CardHeader className="pb-3 border-b border-neutral-100 dark:border-neutral-800/80 flex flex-row items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4.5 w-4.5 text-blue-600" />
+            <div>
+              <CardTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Recent Stock Transactions")}
+              </CardTitle>
+              <CardDescription className="text-xs text-neutral-500">
+                {_t("Real-time ledger of inwards, outwards, and inventory transfers")}
+              </CardDescription>
+            </div>
+          </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
             onClick={() => navigate('/feature/inventory/logs')}
-            style={{ fontSize: '12px', padding: '6px 12px' }}
+            className="text-xs h-8 gap-1.5"
           >
-            View All Logs
-          </button>
-        </div>
+            <span>{_t("All Logs")}</span>
+            <ExternalLink className="h-3 w-3 text-neutral-400" />
+          </Button>
+        </CardHeader>
 
-        <div className="table-wrapper" style={{ borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', overflow: 'hidden' }}>
-          <table className="leads-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Product</th>
-                <th>Warehouse</th>
-                <th>Quantity</th>
-                <th>Activity Type</th>
-                <th>Remarks</th>
-              </tr>
-            </thead>
-            <tbody>
-              {metrics.recent_logs.length === 0 ? (
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-200/80 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400">
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
-                    No stock transaction logs cataloged yet.
-                  </td>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Timestamp")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Product SKU")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Warehouse")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Quantity Delta")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Type")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Remarks")}</th>
                 </tr>
-              ) : metrics.recent_logs.map((log) => {
-                let badgeColor = 'var(--text-muted)';
-                let badgeBg = 'rgba(255,255,255,0.05)';
-                if (log.type === 'IN') { badgeColor = 'var(--accent-green)'; badgeBg = 'rgba(16, 185, 129, 0.1)'; }
-                if (log.type === 'OUT') { badgeColor = 'var(--accent-red)'; badgeBg = 'rgba(239, 68, 68, 0.1)'; }
-                if (log.type === 'TRANSFER') { badgeColor = 'var(--accent-blue)'; badgeBg = 'rgba(59, 130, 246, 0.1)'; }
-                if (log.type === 'ADJUSTMENT') { badgeColor = 'var(--accent-yellow)'; badgeBg = 'rgba(245, 158, 11, 0.1)'; }
-
-                return (
-                  <tr key={log.id}>
-                    <td style={{ fontSize: '12.5px' }}>{new Date(log.created_at).toLocaleString()}</td>
-                    <td style={{ fontSize: '12.5px' }}>
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'block' }}>{log.product_name}</span>
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{log.product_sku}</span>
+              </thead>
+              <tbody className="divide-y divide-neutral-200/60 dark:divide-neutral-800/60 text-neutral-700 dark:text-neutral-300">
+                {metrics.recent_logs.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="text-center py-8 text-neutral-400 text-xs">
+                      {_t("No stock movement transactions logged yet.")}
                     </td>
-                    <td style={{ fontSize: '12.5px' }}>{log.warehouse_name || 'N/A'}</td>
-                    <td style={{ fontSize: '12.5px', fontWeight: 700, color: log.quantity_changed > 0 ? 'var(--accent-green)' : 'var(--accent-red)' }}>
-                      {log.quantity_changed > 0 ? `+${log.quantity_changed}` : log.quantity_changed}
-                    </td>
-                    <td style={{ fontSize: '12.5px' }}>
-                      <span style={{
-                        padding: '2px 8px',
-                        borderRadius: '10px',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        background: badgeBg,
-                        color: badgeColor,
-                        border: `1px solid ${badgeColor}33`
-                      }}>
-                        {log.type}
-                      </span>
-                    </td>
-                    <td style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{log.remarks || '—'}</td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ) : metrics.recent_logs.map((log) => {
+                  let badgeVariant = "outline";
+                  let badgeClass = "border-neutral-200 text-neutral-600";
+                  if (log.type === 'IN') { 
+                    badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"; 
+                  } else if (log.type === 'OUT') { 
+                    badgeClass = "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-800"; 
+                  } else if (log.type === 'TRANSFER') { 
+                    badgeClass = "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800"; 
+                  } else if (log.type === 'ADJUSTMENT') { 
+                    badgeClass = "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800"; 
+                  }
+
+                  const isPositive = Number(log.quantity_changed) > 0;
+
+                  return (
+                    <tr key={log.id} className="hover:bg-neutral-50/60 dark:hover:bg-neutral-900/40 transition-colors">
+                      <td className="py-2.5 px-4 text-neutral-500 whitespace-nowrap">
+                        {new Date(log.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <span className="font-semibold text-neutral-900 dark:text-neutral-100 block">
+                          {log.product_name}
+                        </span>
+                        <span className="text-[10px] text-neutral-400 font-mono">
+                          {log.product_sku}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 font-medium text-neutral-700 dark:text-neutral-300">
+                        {log.warehouse_name || 'N/A'}
+                      </td>
+                      <td className="py-2.5 px-4 font-semibold">
+                        <span className={isPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+                          {isPositive ? `+${log.quantity_changed}` : log.quantity_changed}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <Badge variant="outline" className={`text-[10px] uppercase font-semibold px-2 py-0.5 border ${badgeClass}`}>
+                          {log.type}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-4 text-neutral-500 max-w-xs truncate">
+                        {log.remarks || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
 
     </div>
   );

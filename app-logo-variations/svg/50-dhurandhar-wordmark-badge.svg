@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_50"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg50" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#18181B"/>
+  <stop offset="100%" stop-color="#050507"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_50)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg50)"/>
+        <rect x="52" y="52" width="920" height="920" rx="190" stroke="#27272A" stroke-width="6"/>
+        <path d="M276 238 H504 C692 238 784 344 784 512 C784 680 692 786 504 786 H276 Z" fill="#FFFFFF"/>
+        <path d="M402 350 V674 H498 C606 674 652 614 652 512 C652 410 606 350 498 350 Z" fill="#09090B"/>
+        <rect x="462" y="422" width="76" height="52" rx="26" fill="#EF4444"/>
+        <rect x="462" y="486" width="112" height="52" rx="26" fill="#10B981"/>
+        <rect x="462" y="550" width="94" height="52" rx="26" fill="#3B82F6"/>
+      
+</g>
+</svg>

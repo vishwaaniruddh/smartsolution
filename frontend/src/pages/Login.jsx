@@ -1,34 +1,154 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, LogIn, AlertCircle, Fingerprint, ArrowRight, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  AlertCircle,
+  ArrowRight,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Loader2,
+  CheckCircle2,
+  KeyRound,
+  RefreshCw,
+} from 'lucide-react';
 import { basePath, apiBaseUrl } from '../utils/env.js';
 import { useSettings } from '../components/SettingsContext';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
+import AuthSplitShell, { BrandMarkSvg } from '../components/auth/AuthSplitShell';
+import { Button, Input } from '../components/ui';
+
+const REMEMBER_EMAIL_KEY = 'crm_remember_email';
 
 const Login = () => {
   const navigate = useNavigate();
   const { settings, refetchSettings } = useSettings();
-  const { login: authLogin, user: existingUser } = useAuth();
-  
+  const { login: authLogin } = useAuth();
+  const { t } = useI18n();
+
+  const uid = useId();
+  const emailId = `${uid}-email`;
+  const emailHintId = `${uid}-email-hint`;
+  const emailErrId = `${uid}-email-err`;
+  const passwordId = `${uid}-password`;
+  const passwordErrId = `${uid}-password-err`;
+  const toggleWarnId = `${uid}-toggle-warn`;
+  const rememberId = `${uid}-remember`;
+  const forgotEmailId = `${uid}-forgot-email`;
+  const forgotHintId = `${uid}-forgot-hint`;
+  const forgotErrId = `${uid}-forgot-err`;
+  const otpId = `${uid}-otp`;
+  const otpHintId = `${uid}-otp-hint`;
+  const otpErrId = `${uid}-otp-err`;
+
+  const stepHeadingRef = useRef(null);
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+  const forgotEmailRef = useRef(null);
+  const otpRef = useRef(null);
+  const announcerTimerRef = useRef(null);
+
   const [showLoader, setShowLoader] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [hovered, setHovered] = useState(false);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
-  const [email, setEmail] = useState('');
+  // Form states
+  const [email, setEmail] = useState(() => localStorage.getItem(REMEMBER_EMAIL_KEY) || '');
   const [password, setPassword] = useState('');
+  const [rememberEmail, setRememberEmail] = useState(() => Boolean(localStorage.getItem(REMEMBER_EMAIL_KEY)));
   const [showPassword, setShowPassword] = useState(false);
-  
+
+  // Per-field post-interaction validation states (mirroring :user-invalid semantics)
+  const [fieldInvalid, setFieldInvalid] = useState({
+    email: false,
+    password: false,
+    forgotEmail: false,
+    otp: false,
+  });
+
+  // Forgot Password state
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSuccess, setForgotSuccess] = useState('');
 
+  // 2-Step Verification (Email OTP) state
+  const [is2FA, setIs2FA] = useState(false);
+  const [tempToken, setTempToken] = useState('');
+  const [maskedEmail, setMaskedEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [resendTimer, setResendTimer] = useState(0);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState('');
+  const [emailWarning, setEmailWarning] = useState('');
+
+  const announcePolite = (msg) => {
+    if (announcerTimerRef.current) clearTimeout(announcerTimerRef.current);
+    setLiveAnnouncement('');
+    announcerTimerRef.current = setTimeout(() => {
+      setLiveAnnouncement(msg);
+    }, 350);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (announcerTimerRef.current) clearTimeout(announcerTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let interval = null;
+    if (is2FA && resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => Math.max(0, prev - 1));
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [is2FA, resendTimer]);
+
+  // Move focus cleanly to the step heading or input when changing auth steps
+  useEffect(() => {
+    if (is2FA) {
+      setTimeout(() => otpRef.current?.focus(), 40);
+    } else if (isForgotPassword) {
+      setTimeout(() => forgotEmailRef.current?.focus(), 40);
+    }
+  }, [is2FA, isForgotPassword]);
+
+  const syncFieldBlur = (key, inputEl, hasValue) => {
+    if (!inputEl) return;
+    if (!hasValue && !inputEl.matches?.(':user-invalid')) return;
+    const valid = inputEl.validity?.valid ?? Boolean(hasValue);
+    setFieldInvalid((prev) => ({ ...prev, [key]: !valid }));
+    if (!valid) {
+      inputEl.classList.add('user-invalid-fallback');
+      inputEl.classList.remove('user-valid-fallback');
+    } else {
+      inputEl.classList.remove('user-invalid-fallback');
+      inputEl.classList.add('user-valid-fallback');
+    }
+  };
+
+  const clearFieldOnEdit = (key, inputEl) => {
+    setFieldInvalid((prev) => (prev[key] ? { ...prev, [key]: false } : prev));
+    inputEl?.classList.remove('user-invalid-fallback');
+  };
+
   const handleForgotSubmit = (e) => {
     e.preventDefault();
-    if (!forgotEmail) {
-      setError('Please enter your email address.');
+    const el = forgotEmailRef.current;
+    const isValid = el ? el.checkValidity() : Boolean(forgotEmail.trim());
+    if (!isValid) {
+      setFieldInvalid((prev) => ({ ...prev, forgotEmail: true }));
+      el?.classList.add('user-invalid-fallback');
+      el?.focus();
+      announcePolite(t('Enter an email address in the format name@company.com.'));
       return;
     }
+
     setError('');
     setForgotSuccess('');
     setLoading(true);
@@ -36,641 +156,663 @@ const Login = () => {
     fetch(`${apiBaseUrl}/reset-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'request_reset', email: forgotEmail })
+      body: JSON.stringify({ action: 'request_reset', email: forgotEmail.trim() }),
     })
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success) {
-          setForgotSuccess(data.message);
+          const msg = data.message || t('Password reset link sent to your email.');
+          setForgotSuccess(msg);
           setForgotEmail('');
+          announcePolite(msg);
         } else {
-          setError(data.error || 'Failed to request reset.');
+          const errMsg = data.error || t('Failed to request password reset.');
+          setError(errMsg);
+          announcePolite(errMsg);
         }
       })
-      .catch(err => setError('Network error.'))
+      .catch(() => {
+        const msg = t('Unable to connect to the authentication server.');
+        setError(msg);
+        announcePolite(msg);
+      })
       .finally(() => setLoading(false));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError('Please fill in all fields.');
+    const emailEl = emailRef.current;
+    const passEl = passwordRef.current;
+    const emailValid = emailEl ? emailEl.checkValidity() : Boolean(email.trim());
+    const passValid = passEl ? passEl.checkValidity() : Boolean(password);
+
+    if (!emailValid || !passValid) {
+      setFieldInvalid((prev) => ({
+        ...prev,
+        email: !emailValid,
+        password: !passValid,
+      }));
+      if (!emailValid) {
+        emailEl?.classList.add('user-invalid-fallback');
+        emailEl?.focus();
+        announcePolite(t('Enter an email address in the format name@company.com.'));
+      } else {
+        passEl?.classList.add('user-invalid-fallback');
+        passEl?.focus();
+        announcePolite(t('Please enter your password.'));
+      }
       return;
     }
+
+    setError('');
+    setLoading(true);
+
+    if (rememberEmail) {
+      localStorage.setItem(REMEMBER_EMAIL_KEY, email.trim());
+    } else {
+      localStorage.removeItem(REMEMBER_EMAIL_KEY);
+    }
+
+    fetch(`${apiBaseUrl}/auth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.requires_2fa) {
+          setIs2FA(true);
+          setTempToken(data.temp_token);
+          setMaskedEmail(data.email_masked);
+          setEmailWarning(data.email_warning || '');
+          setOtpCode(data.dev_otp_hint || '');
+          setResendTimer(60);
+          setLoading(false);
+          announcePolite(t('2-Step Verification code sent.'));
+          return;
+        }
+
+        if (data.success && data.token) {
+          authLogin(data.token, data.session_id).then(() => {
+            refetchSettings().then(() => {
+              setShowLoader(true);
+              setTimeout(() => {
+                navigate('/');
+              }, 900);
+            });
+          });
+        } else {
+          const errMsg = data.error || t('Invalid email or password.');
+          setError(errMsg);
+          setLoading(false);
+          announcePolite(errMsg);
+        }
+      })
+      .catch((err) => {
+        console.error('Login error:', err);
+        const msg = t('Unable to connect to the authentication server.');
+        setError(msg);
+        setLoading(false);
+        announcePolite(msg);
+      });
+  };
+
+  const handleVerifyOtp = (e) => {
+    e.preventDefault();
+    const cleaned = otpCode.trim();
+    if (cleaned.length !== 6) {
+      setFieldInvalid((prev) => ({ ...prev, otp: true }));
+      otpRef.current?.classList.add('user-invalid-fallback');
+      otpRef.current?.focus();
+      announcePolite(t('Please enter the complete 6-digit verification code.'));
+      return;
+    }
+
     setError('');
     setLoading(true);
 
     fetch(`${apiBaseUrl}/auth`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ email, password })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'verify_otp',
+        temp_token: tempToken,
+        otp_code: cleaned,
+      }),
     })
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success && data.token) {
-          authLogin(data.token).then(() => {
-            // Need to read the decoded token role/apps from the endpoint response, 
-            // but `authLogin` fetches it async into Context.
-            // Let's manually fetch /me here just to do the redirect, or just redirect to '/' 
-            // and let App.jsx's RootRedirect handle all the logic!
+          authLogin(data.token, data.session_id).then(() => {
             refetchSettings().then(() => {
               setShowLoader(true);
               setTimeout(() => {
                 navigate('/');
-              }, 1500);
+              }, 900);
             });
           });
         } else {
-          setError(data.error || 'Login failed.');
+          const errMsg = data.error || t('Invalid verification code.');
+          setError(errMsg);
           setLoading(false);
+          announcePolite(errMsg);
         }
       })
       .catch((err) => {
-        console.error('Login error:', err);
-        setError('Unable to connect to the authentication server.');
+        console.error('OTP error:', err);
+        const msg = t('Unable to connect to the authentication server.');
+        setError(msg);
         setLoading(false);
+        announcePolite(msg);
       });
   };
 
-  return (
-    <>
-      <style>
-        {`
-          @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-          
-          :root {
-            --bg-dark: #020617;
-            --glass-bg: rgba(15, 23, 42, 0.6);
-            --glass-border: rgba(255, 255, 255, 0.08);
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --accent: #6366f1;
-            --accent-hover: #818cf8;
-          }
+  const handleResendOtp = () => {
+    if (resendTimer > 0 || resendLoading) return;
+    setResendLoading(true);
+    setError('');
+    setResendSuccess('');
 
-          .login-wrapper {
-            min-height: 100vh;
-            width: 100vw;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: 'Outfit', 'Inter', sans-serif;
-            background: var(--bg-dark);
-            position: relative;
-            overflow: hidden;
-            padding: 24px;
-            box-sizing: border-box;
-          }
+    fetch(`${apiBaseUrl}/auth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'resend_otp', temp_token: tempToken }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          const msg = data.message || t('A fresh verification code was sent to your email.');
+          setResendSuccess(msg);
+          setResendTimer(60);
+          announcePolite(msg);
+        } else {
+          setError(data.error || t('Failed to resend code.'));
+        }
+      })
+      .catch(() => setError(t('Failed to resend verification code.')))
+      .finally(() => setResendLoading(false));
+  };
 
-          /* --- Background Animations --- */
-          .mesh-bg {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            overflow: hidden;
-            z-index: 0;
-          }
-          .mesh-orb {
-            position: absolute;
-            border-radius: 50%;
-            filter: blur(80px);
-            opacity: 0.5;
-            animation: float 20s infinite alternate ease-in-out;
-          }
-          .orb-1 {
-            top: -10%; left: -10%; width: 50vw; height: 50vw;
-            background: radial-gradient(circle, rgba(99,102,241,0.2) 0%, transparent 60%);
-          }
-          .orb-2 {
-            bottom: -20%; right: -10%; width: 60vw; height: 60vw;
-            background: radial-gradient(circle, rgba(236,72,153,0.15) 0%, transparent 60%);
-            animation-duration: 25s;
-            animation-direction: alternate-reverse;
-          }
-          .orb-3 {
-            top: 30%; left: 40%; width: 40vw; height: 40vw;
-            background: radial-gradient(circle, rgba(14,165,233,0.15) 0%, transparent 60%);
-            animation-duration: 22s;
-          }
-          .grid-overlay {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-            background-size: 40px 40px;
-            z-index: 1;
-            pointer-events: none;
-          }
+  const customLogo = settings?.logo_url
+    ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}`
+    : null;
 
-          /* --- Main Card --- */
-          .glass-card {
-            width: 100%;
-            max-width: 480px;
-            background: var(--glass-bg);
-            border: 1px solid var(--glass-border);
-            border-radius: 32px;
-            padding: 48px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.1);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            position: relative;
-            z-index: 2;
-            animation: fadeInUp 0.6s ease-out;
-            display: flex;
-            flex-direction: column;
-            gap: 40px;
-            box-sizing: border-box;
-          }
-
-          /* --- Header --- */
-          .card-header {
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-          }
-          .logo-container {
-            background: rgba(255, 255, 255, 0.03);
-            padding: 12px 20px;
-            border-radius: 16px;
-            border: 1px solid var(--glass-border);
-            margin-bottom: 24px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
-          }
-          .logo-container img {
-            height: 32px;
-            object-fit: contain;
-          }
-          .badge {
-            padding: 4px 12px;
-            background: rgba(99,102,241,0.1);
-            color: var(--accent-hover);
-            border-radius: 8px;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-            border: 1px solid rgba(99,102,241,0.2);
-            margin-bottom: 16px;
-          }
-          .shimmer-title {
-            font-size: 36px;
-            font-weight: 800;
-            line-height: 1.1;
-            margin: 0 0 12px 0;
-            letter-spacing: -0.02em;
-            background: linear-gradient(to right, #ffffff 20%, #a5b4fc 40%, #a5b4fc 60%, #ffffff 80%);
-            background-size: 200% auto;
-            color: transparent;
-            -webkit-background-clip: text;
-            background-clip: text;
-            animation: shimmer 4s linear infinite;
-          }
-          .subtitle {
-            font-size: 14px;
-            color: var(--text-secondary);
-            font-weight: 400;
-            line-height: 1.6;
-            margin: 0;
-            padding: 0 10px;
-          }
-
-          /* --- Alerts --- */
-          .alert-box {
-            padding: 12px 16px;
-            border-radius: 12px;
-            font-size: 13px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 24px;
-            font-weight: 500;
-          }
-          .alert-box.error {
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            color: #fca5a5;
-          }
-          .alert-box.success {
-            background: rgba(34, 197, 94, 0.1);
-            border: 1px solid rgba(34, 197, 94, 0.3);
-            color: #86efac;
-          }
-
-          /* --- Forms --- */
-          .login-form {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-          }
-          .input-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            text-align: left;
-          }
-          .label-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-          }
-          .input-group label {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-          }
-          .btn-link {
-            background: none;
-            border: none;
-            color: var(--accent-hover);
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            padding: 0;
-            transition: color 0.2s;
-            font-family: inherit;
-          }
-          .btn-link:hover {
-            color: #ffffff;
-          }
-          .input-wrapper {
-            position: relative;
-          }
-          .input-icon {
-            position: absolute;
-            left: 16px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: #64748b;
-            pointer-events: none;
-          }
-          .input-wrapper input {
-            width: 100%;
-            padding: 14px 46px 14px 46px;
-            background: rgba(0, 0, 0, 0.2);
-            border: 1px solid var(--glass-border);
-            border-radius: 12px;
-            color: var(--text-primary);
-            font-size: 15px;
-            outline: none;
-            transition: all 0.3s ease;
-            box-sizing: border-box;
-            font-family: inherit;
-          }
-          .input-wrapper input:focus {
-            border-color: var(--accent);
-            background: rgba(0, 0, 0, 0.4);
-            box-shadow: 0 0 0 4px rgba(99,102,241,0.15);
-          }
-
-          /* --- Buttons --- */
-          .btn-primary {
-            width: 100%;
-            padding: 16px;
-            background: var(--text-primary);
-            color: var(--bg-dark);
-            border: none;
-            border-radius: 12px;
-            font-size: 15px;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            margin-top: 8px;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 4px 15px -3px rgba(0,0,0,0.5);
-            transition: all 0.3s ease;
-            font-family: inherit;
-          }
-          .btn-primary:disabled {
-            cursor: not-allowed;
-            opacity: 0.7;
-          }
-          .btn-primary.hovered {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 25px -5px rgba(255,255,255,0.2);
-          }
-          .btn-shimmer {
-            position: absolute;
-            top: 0; left: -100%;
-            width: 50%; height: 100%;
-            background: linear-gradient(to right, transparent, rgba(255,255,255,0.6), transparent);
-            transform: skewX(-20deg);
-            transition: left 0.7s ease;
-          }
-          .btn-primary.hovered .btn-shimmer {
-            left: 100%;
-          }
-          .btn-text {
-            position: relative;
-            z-index: 1;
-          }
-          .btn-arrow {
-            position: relative;
-            z-index: 1;
-            transition: transform 0.3s;
-          }
-          .btn-primary.hovered .btn-arrow {
-            transform: translateX(4px);
-          }
-          .back-link {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            margin-top: 16px;
-            color: var(--text-secondary);
-          }
-
-          /* --- Footer --- */
-          .card-footer {
-            text-align: center;
-            font-size: 13px;
-            color: #475569;
-            font-weight: 500;
-          }
-
-          /* --- Full Screen Loader --- */
-          .loader-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            background: var(--bg-dark);
-            position: relative;
-            animation: fadeIn 0.5s ease-out;
-            overflow: hidden;
-            font-family: 'Outfit', 'Inter', sans-serif;
-          }
-          .loader-content {
-            position: relative;
-            width: 100px;
-            height: 100px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1;
-          }
-          .pulse-ring {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            background: var(--accent);
-            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-          }
-          .logo-circle {
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            background: var(--glass-bg);
-            border: 1px solid var(--glass-border);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1;
-            box-shadow: 0 0 30px rgba(0,0,0,0.8);
-            backdrop-filter: blur(10px);
-          }
-          .logo-circle img {
-            width: 50px;
-            height: 50px;
-            object-fit: contain;
-          }
-          .loader-text {
-            margin-top: 30px;
-            text-align: center;
-            animation: fadeInUp 0.5s ease-out 0.3s both;
-            z-index: 1;
-          }
-          .loader-text h2 {
-            font-size: 24px;
-            font-weight: 700;
-            color: var(--text-primary);
-            margin: 0 0 8px 0;
-          }
-          .loader-text p {
-            color: var(--text-secondary);
-            margin: 0;
-            font-size: 14px;
-          }
-
-          /* --- Keyframes --- */
-          @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(30px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          @keyframes fadeInDown {
-            from { opacity: 0; transform: translateY(-30px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-          }
-          @keyframes float {
-            0% { transform: translate(0, 0); }
-            100% { transform: translate(50px, 30px); }
-          }
-          @keyframes pulse-ring {
-            0% { transform: scale(0.8); opacity: 0.5; }
-            80% { transform: scale(1.5); opacity: 0; }
-            100% { transform: scale(1.5); opacity: 0; }
-          }
-          @keyframes shimmer {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-          }
-
-          /* --- Responsive Overrides --- */
-          @media (max-width: 600px) {
-            .login-wrapper {
-              padding: 16px;
-            }
-            .glass-card {
-              padding: 40px 24px;
-              gap: 32px;
-              border-radius: 24px;
-            }
-            .shimmer-title {
-              font-size: 28px;
-            }
-            .subtitle {
-              font-size: 13px;
-            }
-          }
-        `}
-      </style>
-
-      {showLoader ? (
-        <div className="loader-container">
-          <div className="mesh-bg">
-            <div className="mesh-orb orb-1"></div>
-            <div className="mesh-orb orb-2"></div>
-            <div className="mesh-orb orb-3"></div>
+  // Crisp workspace handoff splash after successful authentication
+  if (showLoader) {
+    return (
+      <AuthSplitShell>
+        <div className="bg-white border border-neutral-200/90 rounded-2xl shadow-lg p-8 text-center">
+          <div className="mx-auto mb-5 h-16 w-16 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-center p-2.5 shadow-2xs">
+            {customLogo ? (
+              <img src={customLogo} alt="Workspace Logo" className="max-h-full max-w-full object-contain" />
+            ) : (
+              <BrandMarkSvg className="h-11 w-11" />
+            )}
           </div>
-          <div className="loader-content">
-            <div className="pulse-ring"></div>
-            <div className="logo-circle">
-               <img src={settings?.logo_url ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}` : `${basePath}/sarlogoremovebg.png`} alt="Logo" />
-            </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold mb-3">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span>{t('Authenticated')}</span>
           </div>
-          <div className="loader-text">
-            <h2>{settings?.software_name || 'Loading Workspace...'}</h2>
-            <p>{settings?.title || 'Preparing your dashboard'}</p>
-          </div>
-        </div>
-      ) : (
-        <div className="login-wrapper">
-      {/* Animated Mesh Background */}
-      <div className="mesh-bg">
-        <div className="mesh-orb orb-1"></div>
-        <div className="mesh-orb orb-2"></div>
-        <div className="mesh-orb orb-3"></div>
-      </div>
-
-      {/* Grid Overlay */}
-      <div className="grid-overlay"></div>
-
-      {/* Main Glass Card */}
-      <div className="glass-card">
-        
-        {/* Branding Header */}
-        <div className="card-header">
-          <div className="logo-container">
-            <img src={`${basePath}/sarlogoremovebg.png`} alt="SAR Logo" />
-          </div>
-          <span className="badge">Enterprise Portal</span>
-          <h1 className="shimmer-title">Dhurandhar Setu</h1>
-          <p className="subtitle">
-            Unified operations for the modern enterprise. Secure, seamless, and built for scale.
+          <h2 className="text-xl font-bold tracking-tight text-neutral-900">
+            {settings?.software_name || t('Loading Workspace...')}
+          </h2>
+          <p className="mt-1.5 text-xs text-neutral-500">
+            {settings?.title || t('Preparing your dashboard session')}
           </p>
         </div>
+      </AuthSplitShell>
+    );
+  }
 
-        {/* Form Section */}
-        <div className="card-body">
+  const currentStepTitle = is2FA
+    ? t('Two-Step Verification')
+    : isForgotPassword
+    ? t('Reset Workspace Access')
+    : t('Sign in to your account');
+
+  const currentStepSubtitle = is2FA
+    ? t('Enter the 6-digit security code dispatched to your verified inbox.')
+    : isForgotPassword
+    ? t('Enter your registered email and we will send a secure reset link.')
+    : t('Enter your organizational credentials to access your workspace.');
+
+  return (
+    <AuthSplitShell>
+      {/* Polite screen-reader live region for accessible error announcements */}
+      <div role="status" aria-live="polite" className="visually-hidden">
+        {liveAnnouncement}
+      </div>
+
+      <section
+        aria-label={currentStepTitle}
+        className="bg-white border border-neutral-200/90 rounded-2xl shadow-[0_14px_40px_-14px_rgba(15,23,42,0.12)] overflow-hidden"
+      >
+        {/* Top Accent Hairline */}
+        <div className="h-1 w-full bg-gradient-to-r from-neutral-900 via-blue-600 to-emerald-500" />
+
+        <div className="p-7 sm:p-8">
+          {/* Card Heading */}
+          <div className="mb-6">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-[11px] font-semibold text-neutral-700">
+                {is2FA ? (
+                  <>
+                    <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                    <span>{t('Step 2 of 2')}</span>
+                  </>
+                ) : isForgotPassword ? (
+                  <>
+                    <KeyRound className="h-3 w-3 text-blue-600" />
+                    <span>{t('Account Recovery')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3 w-3 text-neutral-600" />
+                    <span>{t('Workspace Sign In')}</span>
+                  </>
+                )}
+              </span>
+
+              {settings?.logo_url ? (
+                <img
+                  src={`${basePath}/sarlogoremovebg.png`}
+                  alt="SAR"
+                  className="h-4 object-contain opacity-75"
+                />
+              ) : null}
+            </div>
+
+            <h2
+              ref={stepHeadingRef}
+              tabIndex={-1}
+              className="text-2xl font-bold tracking-tight text-neutral-900 outline-none"
+            >
+              {currentStepTitle}
+            </h2>
+            <p className="mt-1.5 text-xs text-neutral-500 leading-relaxed">
+              {currentStepSubtitle}
+            </p>
+          </div>
+
+          {/* Server / Auth Alerts */}
           {error && (
-            <div className="alert-box error">
-              <AlertCircle size={16} />
-              <span>{error}</span>
+            <div
+              role="alert"
+              className="mb-5 rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2.5 text-xs text-red-800 flex items-start gap-2.5"
+            >
+              <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="font-medium leading-relaxed">{error}</span>
             </div>
           )}
 
           {forgotSuccess && (
-            <div className="alert-box success">
-              <span>{forgotSuccess}</span>
+            <div
+              role="status"
+              className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs text-emerald-800 flex items-start gap-2.5"
+            >
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="font-medium leading-relaxed">{forgotSuccess}</span>
             </div>
           )}
 
-          {isForgotPassword ? (
-            <form onSubmit={handleForgotSubmit} className="login-form">
-              <div className="input-group">
-                <label>Email Address</label>
-                <div className="input-wrapper">
-                  <Mail size={18} className="input-icon" />
-                  <input
+          {resendSuccess && (
+            <div
+              role="status"
+              className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs text-emerald-800 flex items-start gap-2.5"
+            >
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="font-medium leading-relaxed">{resendSuccess}</span>
+            </div>
+          )}
+
+          {/* STEP 2: 2-Step Email OTP Form */}
+          {is2FA ? (
+            <form onSubmit={handleVerifyOtp} method="POST" noValidate className="space-y-5">
+              <div className="rounded-xl bg-neutral-50 border border-neutral-200/80 px-3.5 py-3 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-neutral-500">
+                    {t('Verification sent to')}
+                  </div>
+                  <div className="text-xs font-bold text-neutral-900 truncate">{maskedEmail}</div>
+                </div>
+              </div>
+
+              {emailWarning && (
+                <div className="text-[11.5px] p-2.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl leading-relaxed">
+                  {emailWarning}
+                </div>
+              )}
+
+              <div className="auth-field">
+                <label
+                  htmlFor={otpId}
+                  className="block text-xs font-semibold text-neutral-800 mb-1"
+                >
+                  {t('Enter 6-Digit Code')} <span aria-hidden="true" className="text-red-500">*</span>
+                </label>
+                <span id={otpHintId} className="block text-[11px] text-neutral-500 mb-2">
+                  {t('Code expires in 10 minutes')}
+                </span>
+                <Input
+                  ref={otpRef}
+                  id={otpId}
+                  name="otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  enterKeyHint="done"
+                  maxLength={6}
+                  pattern="\d{6}"
+                  required
+                  placeholder="••••••"
+                  value={otpCode}
+                  aria-invalid={fieldInvalid.otp ? 'true' : 'false'}
+                  aria-describedby={fieldInvalid.otp ? `${otpHintId} ${otpErrId}` : otpHintId}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/[^0-9]/g, '').slice(0, 6);
+                    setOtpCode(cleaned);
+                    clearFieldOnEdit('otp', e.target);
+                  }}
+                  onBlur={(e) => syncFieldBlur('otp', e.target, otpCode)}
+                  className="auth-input h-12 text-center text-xl font-mono tracking-[0.42em] font-bold bg-neutral-50 border-neutral-300 focus-visible:border-neutral-900 rounded-xl"
+                />
+                <div id={otpErrId} className="auth-field-error">
+                  <span role="img" aria-label={t('Error')}>!</span>
+                  <span>{t('Please enter the complete 6-digit verification code.')}</span>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full min-h-[46px] text-sm font-semibold bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{t('Verifying...')}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{t('Verify & Sign In')}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+
+              <div className="pt-1 flex items-center justify-between gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIs2FA(false);
+                    setError('');
+                    setResendSuccess('');
+                  }}
+                  className="text-neutral-600 hover:text-neutral-900 font-medium inline-flex items-center gap-1.5 cursor-pointer py-1"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>{t('Use another account')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={resendTimer > 0 || resendLoading}
+                  onClick={handleResendOtp}
+                  className={`inline-flex items-center gap-1.5 font-semibold py-1 ${
+                    resendTimer > 0 || resendLoading
+                      ? 'text-neutral-400 cursor-not-allowed'
+                      : 'text-blue-600 hover:text-blue-800 cursor-pointer'
+                  }`}
+                >
+                  <RefreshCw className={`h-3 w-3 ${resendLoading ? 'animate-spin' : ''}`} />
+                  <span>
+                    {resendLoading
+                      ? t('Sending new code...')
+                      : resendTimer > 0
+                      ? `${t('Resend code in')} ${resendTimer}s`
+                      : t('Resend code')}
+                  </span>
+                </button>
+              </div>
+            </form>
+          ) : isForgotPassword ? (
+            /* FORGOT PASSWORD FORM */
+            <form onSubmit={handleForgotSubmit} method="POST" noValidate className="space-y-4">
+              <div className="auth-field">
+                <label
+                  htmlFor={forgotEmailId}
+                  className="block text-xs font-semibold text-neutral-800 mb-1"
+                >
+                  {t('Email Address')} <span aria-hidden="true" className="text-red-500">*</span>
+                </label>
+                <span id={forgotHintId} className="block text-[11px] text-neutral-500 mb-1.5">
+                  {t('Format: name@company.com')}
+                </span>
+                <div className="relative">
+                  <Mail
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    ref={forgotEmailRef}
+                    id={forgotEmailId}
+                    name="email"
                     type="email"
+                    autoComplete="username"
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    enterKeyHint="done"
                     required
                     placeholder="name@company.com"
                     value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
+                    aria-invalid={fieldInvalid.forgotEmail ? 'true' : 'false'}
+                    aria-describedby={
+                      fieldInvalid.forgotEmail ? `${forgotHintId} ${forgotErrId}` : forgotHintId
+                    }
+                    onChange={(e) => {
+                      setForgotEmail(e.target.value);
+                      clearFieldOnEdit('forgotEmail', e.target);
+                    }}
+                    onBlur={(e) => syncFieldBlur('forgotEmail', e.target, forgotEmail)}
+                    className="auth-input pl-10 min-h-[46px] bg-white border-neutral-300 rounded-xl focus-visible:border-neutral-900"
                   />
+                </div>
+                <div id={forgotErrId} className="auth-field-error">
+                  <span role="img" aria-label={t('Error')}>!</span>
+                  <span>{t('Enter an email address in the format name@company.com.')}</span>
                 </div>
               </div>
 
-              <button type="submit" disabled={loading} className="btn-primary" style={{ marginTop: '8px' }}>
-                {loading ? 'Sending...' : 'Send Reset Link'}
-              </button>
-              
-              <button type="button" onClick={() => { setIsForgotPassword(false); setError(''); setForgotSuccess(''); }} className="btn-link back-link">
-                <ArrowLeft size={14} /> Back to Sign In
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full min-h-[46px] text-sm font-semibold bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl shadow-sm cursor-pointer transition-all"
+              >
+                {loading ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{t('Sending link...')}</span>
+                  </span>
+                ) : (
+                  t('Send Reset Link')
+                )}
+              </Button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsForgotPassword(false);
+                  setError('');
+                  setForgotSuccess('');
+                  setTimeout(() => emailRef.current?.focus(), 40);
+                }}
+                className="w-full text-xs font-semibold text-neutral-600 hover:text-neutral-900 flex items-center justify-center gap-1.5 pt-1 py-2 cursor-pointer transition-colors"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{t('Back to Sign In')}</span>
               </button>
             </form>
           ) : (
-            <form onSubmit={handleSubmit} className="login-form">
-              <div className="input-group">
-                <label>Email Address</label>
-                <div className="input-wrapper">
-                  <Mail size={18} className="input-icon" />
-                  <input
+            /* STEP 1: SIGN IN FORM */
+            <form onSubmit={handleSubmit} method="POST" noValidate className="space-y-4">
+              {/* Email Input */}
+              <div className="auth-field">
+                <label
+                  htmlFor={emailId}
+                  className="block text-xs font-semibold text-neutral-800 mb-1"
+                >
+                  {t('Email Address')} <span aria-hidden="true" className="text-red-500">*</span>
+                </label>
+                <span id={emailHintId} className="block text-[11px] text-neutral-500 mb-1.5">
+                  {t('Format: name@company.com')}
+                </span>
+                <div className="relative">
+                  <Mail
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    ref={emailRef}
+                    id={emailId}
+                    name="email"
                     type="email"
+                    autoComplete="username"
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    enterKeyHint="next"
                     required
+                    autoFocus={!email}
                     placeholder="name@company.com"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    aria-invalid={fieldInvalid.email ? 'true' : 'false'}
+                    aria-describedby={
+                      fieldInvalid.email ? `${emailHintId} ${emailErrId}` : emailHintId
+                    }
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearFieldOnEdit('email', e.target);
+                    }}
+                    onBlur={(e) => syncFieldBlur('email', e.target, email)}
+                    className="auth-input pl-10 min-h-[46px] bg-white border-neutral-300 rounded-xl focus-visible:border-neutral-900"
                   />
+                </div>
+                <div id={emailErrId} className="auth-field-error">
+                  <span role="img" aria-label={t('Error')}>!</span>
+                  <span>{t('Enter an email address in the format name@company.com.')}</span>
                 </div>
               </div>
 
-              <div className="input-group">
-                <div className="label-row">
-                  <label>Password</label>
-                  <button type="button" onClick={() => { setIsForgotPassword(true); setError(''); setForgotSuccess(''); }} className="btn-link">
-                    Forgot Password?
+              {/* Password Input */}
+              <div className="auth-field">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor={passwordId}
+                    className="block text-xs font-semibold text-neutral-800"
+                  >
+                    {t('Password')} <span aria-hidden="true" className="text-red-500">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotEmail(email.trim());
+                      setIsForgotPassword(true);
+                      setError('');
+                      setForgotSuccess('');
+                    }}
+                    className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors cursor-pointer"
+                  >
+                    {t('Forgot Password?')}
                   </button>
                 </div>
-                <div className="input-wrapper">
-                  <Lock size={18} className="input-icon" />
-                  <input
-                    type={showPassword ? "text" : "password"}
+                <div className="relative">
+                  <Lock
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    ref={passwordRef}
+                    id={passwordId}
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    enterKeyHint="done"
                     required
                     placeholder="••••••••"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={fieldInvalid.password ? 'true' : 'false'}
+                    aria-describedby={fieldInvalid.password ? passwordErrId : undefined}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldOnEdit('password', e.target);
+                    }}
+                    onBlur={(e) => syncFieldBlur('password', e.target, password)}
+                    className="auth-input pl-10 pr-11 min-h-[46px] bg-white border-neutral-300 rounded-xl focus-visible:border-neutral-900 font-mono"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{
-                      position: 'absolute',
-                      right: '16px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: '#64748b',
-                      cursor: 'pointer',
-                      padding: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? t('Hide password') : t('Show password')}
+                    aria-describedby={toggleWarnId}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-900 p-2 rounded-lg cursor-pointer transition-colors"
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
+                  <span id={toggleWarnId} className="visually-hidden">
+                    {t('Warning: this will display your password on the screen.')}
+                  </span>
+                </div>
+                <div id={passwordErrId} className="auth-field-error">
+                  <span role="img" aria-label={t('Error')}>!</span>
+                  <span>{t('Please enter your password.')}</span>
                 </div>
               </div>
 
-              <button
+              {/* Remember Work Email */}
+              <div className="flex items-center gap-2.5 pt-0.5">
+                <input
+                  id={rememberId}
+                  type="checkbox"
+                  checked={rememberEmail}
+                  onChange={(e) => setRememberEmail(e.target.checked)}
+                  className="h-4 w-4 rounded border-neutral-300 accent-neutral-900 cursor-pointer"
+                />
+                <label
+                  htmlFor={rememberId}
+                  className="text-xs font-medium text-neutral-600 cursor-pointer select-none"
+                >
+                  {t('Remember my work email on this device')}
+                </label>
+              </div>
+
+              {/* Submit Button */}
+              <Button
                 type="submit"
                 disabled={loading}
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
-                className={`btn-primary ${hovered && !loading ? 'hovered' : ''}`}
+                className="w-full min-h-[48px] text-sm font-semibold bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all mt-1"
               >
-                {!loading && <div className="btn-shimmer"></div>}
-                <span className="btn-text">{loading ? 'Authenticating...' : 'Authenticate'}</span>
-                {!loading && <ArrowRight size={18} className="btn-arrow" />}
-              </button>
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin text-white" />
+                    <span>{t('Authenticating...')}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{t('Sign In')}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
             </form>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="card-footer">
-          Powered by SAR Cryptographic Engine
-        </div>
-      </div>
-      </div>
-      )}
-    </>
+      </section>
+    </AuthSplitShell>
   );
 };
 

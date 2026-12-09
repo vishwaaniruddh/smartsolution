@@ -71,12 +71,33 @@ try {
     $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS transaction_reference VARCHAR(150) NULL;");
     $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS payment_date DATE NULL;");
     $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS finalization_remarks TEXT NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS lead_score INT DEFAULT 50;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS tags VARCHAR(255) NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS import_batch_id VARCHAR(64) NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS custom_fields JSON NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS account_id INT NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS contact_id INT NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS company_name VARCHAR(255) NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_converted TINYINT(1) DEFAULT 0;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS converted_at TIMESTAMP NULL;");
+    $pdo->exec("ALTER TABLE leads ADD COLUMN IF NOT EXISTS converted_by VARCHAR(150) NULL;");
 
     // Alter other tables to add tenant_id
     $pdo->exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS tenant_id INT DEFAULT 1;");
     $pdo->exec("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_first_login TINYINT DEFAULT 1;");
     $pdo->exec("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS tenant_id INT DEFAULT 1;");
     $pdo->exec("ALTER TABLE lead_activities ADD COLUMN IF NOT EXISTS tenant_id INT DEFAULT 1;");
+
+    // Create performance indexes on leads & lead_activities
+    try {
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_leads_tenant_status ON leads (tenant_id, is_deleted, status);");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_leads_tenant_agent ON leads (tenant_id, agent);");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_lead_activities_tenant_lead ON lead_activities (tenant_id, lead_id);");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_tasks_tenant_agent ON tasks (tenant_id, agent_name);");
+        $pdo->exec("CREATE INDEX IF NOT EXISTS idx_payments_tenant_lead ON lead_payments (tenant_id, lead_id);");
+    } catch (PDOException $eIndex) {
+        // Index already exists or DB doesn't support IF NOT EXISTS on index
+    }
 
     // Migrate old contact data if contact column exists
     $stmt = $pdo->query("SHOW COLUMNS FROM leads LIKE 'contact'");
@@ -109,7 +130,451 @@ CREATE TABLE IF NOT EXISTS leads (
     transaction_reference VARCHAR(150) NULL,
     payment_date DATE NULL,
     finalization_remarks TEXT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    lead_score INT DEFAULT 50,
+    tags VARCHAR(255) NULL,
+    competitor VARCHAR(150) NULL,
+    lost_reason VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_leads_tenant_status (tenant_id, status),
+    INDEX idx_leads_tenant_agent (tenant_id, agent),
+    INDEX idx_leads_email (email),
+    INDEX idx_leads_score (lead_score)
+);
+
+-- Lead Email Pixel Tracking Table
+CREATE TABLE IF NOT EXISTS lead_email_tracking (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lead_id INT NOT NULL,
+    tracking_token VARCHAR(64) UNIQUE NOT NULL,
+    subject VARCHAR(255) NULL,
+    recipient_email VARCHAR(150) NOT NULL,
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    opened_at TIMESTAMP NULL DEFAULT NULL,
+    open_count INT DEFAULT 0,
+    ip_address VARCHAR(50) NULL,
+    user_agent TEXT NULL,
+    tenant_id INT NOT NULL,
+    INDEX (lead_id),
+    INDEX (tracking_token),
+    INDEX (tenant_id)
+);
+
+-- Lead Webhook Subscriptions Table
+CREATE TABLE IF NOT EXISTS lead_webhooks (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL,
+    name VARCHAR(150) NOT NULL,
+    target_url TEXT NOT NULL,
+    secret_key VARCHAR(100) NULL,
+    event_type VARCHAR(50) NOT NULL,
+    is_active TINYINT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (tenant_id)
+);
+
+-- Lead Proposals & Quotes Table
+CREATE TABLE IF NOT EXISTS lead_proposals (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lead_id INT NOT NULL,
+    tenant_id INT NOT NULL,
+    proposal_number VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    items JSON NULL,
+    subtotal DECIMAL(10,2) DEFAULT 0,
+    discount DECIMAL(10,2) DEFAULT 0,
+    tax DECIMAL(10,2) DEFAULT 0,
+    total_amount DECIMAL(10,2) DEFAULT 0,
+    currency VARCHAR(10) DEFAULT '₹',
+    terms TEXT NULL,
+    status VARCHAR(50) DEFAULT 'Draft',
+    created_by VARCHAR(150) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (lead_id),
+    INDEX (tenant_id)
+);
+
+-- Automated Workflow Engine Tables
+CREATE TABLE IF NOT EXISTS lead_workflows (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(150) NOT NULL,
+    description VARCHAR(255) NULL,
+    workflow_type ENUM('auto_reminder', 'assignment_rule', 'trigger_email') NOT NULL,
+    trigger_event VARCHAR(100) NOT NULL,
+    conditions_json JSON NULL,
+    action_type VARCHAR(100) NOT NULL,
+    action_payload JSON NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    execution_count INT NOT NULL DEFAULT 0,
+    last_run_at DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_lw_tenant_type (tenant_id, workflow_type, is_active),
+    INDEX idx_lw_trigger (tenant_id, trigger_event, is_active)
+);
+
+CREATE TABLE IF NOT EXISTS lead_workflow_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    workflow_id INT NOT NULL,
+    workflow_name VARCHAR(150) NULL,
+    lead_id INT NULL,
+    action_taken VARCHAR(255) NOT NULL,
+    status ENUM('Success', 'Failed', 'Skipped') NOT NULL DEFAULT 'Success',
+    details TEXT NULL,
+    executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_lwl_tenant (tenant_id, executed_at),
+    INDEX idx_lwl_workflow (workflow_id)
+);
+
+-- Lead Bulk Imports & Undo Audit Log
+CREATE TABLE IF NOT EXISTS lead_imports (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    batch_uuid VARCHAR(64) NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    total_rows INT DEFAULT 0,
+    imported_count INT DEFAULT 0,
+    skipped_count INT DEFAULT 0,
+    duplicate_count INT DEFAULT 0,
+    imported_lead_ids LONGTEXT NULL,
+    created_by VARCHAR(150) NOT NULL,
+    status ENUM('Completed', 'Reverted') DEFAULT 'Completed',
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    reverted_at TIMESTAMP NULL,
+    INDEX idx_tenant_batch (tenant_id, batch_uuid),
+    INDEX idx_tenant_status (tenant_id, status)
+);
+
+-- Lead Custom Fields Definition Table
+CREATE TABLE IF NOT EXISTS lead_custom_fields (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    field_key VARCHAR(64) NOT NULL,
+    field_label VARCHAR(150) NOT NULL,
+    field_type ENUM('text', 'number', 'date', 'select', 'multiselect', 'textarea', 'checkbox') NOT NULL DEFAULT 'text',
+    options_json TEXT NULL,
+    placeholder VARCHAR(255) NULL,
+    is_required TINYINT(1) NOT NULL DEFAULT 0,
+    sort_order INT NOT NULL DEFAULT 0,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_lcf_tenant (tenant_id, is_active, sort_order)
+);
+
+-- Lead Tags and Labels Tables
+CREATE TABLE IF NOT EXISTS tags (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(100) NOT NULL,
+    color VARCHAR(30) NOT NULL DEFAULT '#3b82f6',
+    bg_color VARCHAR(30) NOT NULL DEFAULT '#eff6ff',
+    description VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_tenant_tag_name (tenant_id, name),
+    INDEX idx_tag_tenant (tenant_id)
+);
+
+CREATE TABLE IF NOT EXISTS lead_tags (
+    lead_id INT NOT NULL,
+    tag_id INT NOT NULL,
+    tenant_id INT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (lead_id, tag_id),
+    INDEX idx_lt_tag (tag_id),
+    INDEX idx_lt_tenant (tenant_id)
+);
+
+-- Lead Attachments & Files Table
+CREATE TABLE IF NOT EXISTS lead_attachments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lead_id INT NOT NULL,
+    tenant_id INT NOT NULL DEFAULT 1,
+    file_name VARCHAR(255) NOT NULL,
+    stored_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(255) NOT NULL,
+    file_type VARCHAR(100) NOT NULL,
+    file_size INT NOT NULL DEFAULT 0,
+    document_type VARCHAR(50) DEFAULT 'General',
+    description VARCHAR(255) NULL,
+    uploaded_by VARCHAR(150) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_lead_att_lead (tenant_id, lead_id),
+    INDEX idx_lead_att_created (created_at)
+);
+
+-- Accounts / Companies Entity Table
+CREATE TABLE IF NOT EXISTS accounts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(255) NOT NULL,
+    industry VARCHAR(100) NULL,
+    website VARCHAR(255) NULL,
+    phone VARCHAR(50) NULL,
+    email VARCHAR(150) NULL,
+    address TEXT NULL,
+    city VARCHAR(100) NULL,
+    state VARCHAR(100) NULL,
+    country VARCHAR(100) DEFAULT 'India',
+    annual_revenue DECIMAL(15,2) DEFAULT 0.00,
+    employee_count VARCHAR(50) NULL,
+    status ENUM('Active', 'Prospect', 'Customer', 'Inactive') DEFAULT 'Prospect',
+    created_by VARCHAR(150) NOT NULL DEFAULT 'System',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_accounts_tenant (tenant_id, name)
+);
+
+-- Contacts Entity Table
+CREATE TABLE IF NOT EXISTS contacts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    account_id INT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NULL,
+    email VARCHAR(150) NULL,
+    phone VARCHAR(50) NULL,
+    job_title VARCHAR(150) NULL,
+    department VARCHAR(100) NULL,
+    is_primary_contact TINYINT(1) DEFAULT 0,
+    lead_source VARCHAR(100) NULL,
+    status ENUM('Active', 'Inactive', 'Unsubscribed') DEFAULT 'Active',
+    notes TEXT NULL,
+    created_by VARCHAR(150) NOT NULL DEFAULT 'System',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_contacts_tenant (tenant_id, email),
+    INDEX idx_contacts_account (account_id)
+);
+
+-- Saved Filters & Presets
+CREATE TABLE IF NOT EXISTS saved_filters (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NULL DEFAULT 1,
+    user_id INT NOT NULL,
+    module VARCHAR(50) NOT NULL DEFAULT 'leads',
+    name VARCHAR(100) NOT NULL,
+    filter_criteria JSON NOT NULL,
+    is_default TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_sf_tenant_user (tenant_id, user_id, module)
+);
+
+-- In-App Notifications
+CREATE TABLE IF NOT EXISTS notifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NULL DEFAULT 1,
+    user_id INT NOT NULL,
+    type VARCHAR(50) NOT NULL DEFAULT 'system',
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    link VARCHAR(255) NULL,
+    entity_type VARCHAR(50) NULL,
+    entity_id INT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    read_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_notif_user_unread (tenant_id, user_id, is_read),
+    INDEX idx_notif_created (created_at)
+);
+
+-- Sales Quotas & Forecasting Targets
+CREATE TABLE IF NOT EXISTS sales_quotas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    agent_name VARCHAR(150) NOT NULL,
+    period_type VARCHAR(20) NOT NULL DEFAULT 'monthly',
+    period_label VARCHAR(50) NOT NULL,
+    target_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    target_deals_count INT NULL DEFAULT 0,
+    notes TEXT NULL,
+    created_by VARCHAR(150) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_quota_agent_period (tenant_id, agent_name, period_type, period_label),
+    INDEX idx_quota_tenant (tenant_id, period_label)
+);
+
+-- Sales Territories & Geographic Routing
+CREATE TABLE IF NOT EXISTS territories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(100) NOT NULL,
+    code VARCHAR(20) NULL,
+    assigned_agent VARCHAR(150) NULL,
+    backup_agent VARCHAR(150) NULL,
+    country_codes TEXT NULL,
+    state_or_city_keywords TEXT NULL,
+    description TEXT NULL,
+    is_active TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_territory_tenant (tenant_id, name)
+);
+
+-- Approval Governance Rules & Requests
+CREATE TABLE IF NOT EXISTS approval_rules (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(150) NOT NULL,
+    trigger_type VARCHAR(50) NOT NULL,
+    threshold_value DECIMAL(15,2) NULL,
+    required_role VARCHAR(50) NOT NULL DEFAULT 'Manager',
+    description TEXT NULL,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_approval_rules_tenant (tenant_id, is_active)
+);
+
+CREATE TABLE IF NOT EXISTS approval_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    lead_id INT NOT NULL,
+    rule_id INT NULL,
+    request_type VARCHAR(50) NOT NULL DEFAULT 'deal_value',
+    requested_by VARCHAR(150) NOT NULL,
+    requested_by_id INT NULL,
+    deal_value DECIMAL(15,2) NULL,
+    discount_percent DECIMAL(5,2) NULL DEFAULT 0.00,
+    credit_terms VARCHAR(100) NULL,
+    reason TEXT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'Pending',
+    approver_name VARCHAR(150) NULL,
+    approver_id INT NULL,
+    approver_notes TEXT NULL,
+    reviewed_at DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_approvals_tenant_status (tenant_id, status),
+    INDEX idx_approvals_lead (lead_id)
+);
+
+-- Web-to-Lead Forms & Public Submissions
+CREATE TABLE IF NOT EXISTS web_to_lead_forms (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(150) NOT NULL,
+    form_key VARCHAR(64) UNIQUE NOT NULL,
+    lead_source VARCHAR(100) NOT NULL DEFAULT 'Website Form',
+    default_territory VARCHAR(100) NULL,
+    assigned_agent VARCHAR(150) NULL DEFAULT 'Unassigned',
+    fields_config JSON NOT NULL,
+    success_message TEXT NULL,
+    redirect_url VARCHAR(255) NULL,
+    submit_button_text VARCHAR(100) NOT NULL DEFAULT 'Submit Inquiry',
+    theme_color VARCHAR(50) NOT NULL DEFAULT '#2563eb',
+    submissions_count INT NOT NULL DEFAULT 0,
+    last_submission_at DATETIME NULL,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_w2l_tenant (tenant_id, is_active),
+    INDEX idx_w2l_key (form_key)
+);
+
+CREATE TABLE IF NOT EXISTS web_to_lead_submissions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    form_id INT NOT NULL,
+    lead_id INT NULL,
+    submitted_data JSON NOT NULL,
+    ip_address VARCHAR(45) NULL,
+    user_agent TEXT NULL,
+    referer VARCHAR(255) NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'Success',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_w2l_sub_form (form_id, created_at)
+);
+
+-- Sales Territories & Geographic Routing
+CREATE TABLE IF NOT EXISTS territories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(100) NOT NULL,
+    code VARCHAR(20) NULL,
+    assigned_agent VARCHAR(150) NULL,
+    backup_agent VARCHAR(150) NULL,
+    country_codes TEXT NULL,
+    state_or_city_keywords TEXT NULL,
+    description TEXT NULL,
+    is_active TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_territory_tenant (tenant_id, name)
+);
+
+-- Approval Governance Rules & Requests
+CREATE TABLE IF NOT EXISTS approval_rules (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(150) NOT NULL,
+    trigger_type VARCHAR(50) NOT NULL,
+    threshold_value DECIMAL(15,2) NULL,
+    required_role VARCHAR(50) NOT NULL DEFAULT 'Manager',
+    description TEXT NULL,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_approval_rules_tenant (tenant_id, is_active)
+);
+
+CREATE TABLE IF NOT EXISTS approval_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    lead_id INT NOT NULL,
+    rule_id INT NULL,
+    request_type VARCHAR(50) NOT NULL DEFAULT 'deal_value',
+    requested_by VARCHAR(150) NOT NULL,
+    requested_by_id INT NULL,
+    deal_value DECIMAL(15,2) NULL,
+    discount_percent DECIMAL(5,2) NULL DEFAULT 0.00,
+    credit_terms VARCHAR(100) NULL,
+    reason TEXT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'Pending',
+    approver_name VARCHAR(150) NULL,
+    approver_id INT NULL,
+    approver_notes TEXT NULL,
+    reviewed_at DATETIME NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_approvals_tenant_status (tenant_id, status),
+    INDEX idx_approvals_lead (lead_id)
+);
+
+-- Web-to-Lead Forms & Public Submissions
+CREATE TABLE IF NOT EXISTS web_to_lead_forms (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    name VARCHAR(150) NOT NULL,
+    form_key VARCHAR(64) UNIQUE NOT NULL,
+    lead_source VARCHAR(100) NOT NULL DEFAULT 'Website Form',
+    default_territory VARCHAR(100) NULL,
+    assigned_agent VARCHAR(150) NULL DEFAULT 'Unassigned',
+    fields_config JSON NOT NULL,
+    success_message TEXT NULL,
+    redirect_url VARCHAR(255) NULL,
+    submit_button_text VARCHAR(100) NOT NULL DEFAULT 'Submit Inquiry',
+    theme_color VARCHAR(50) NOT NULL DEFAULT '#2563eb',
+    submissions_count INT NOT NULL DEFAULT 0,
+    last_submission_at DATETIME NULL,
+    is_active TINYINT NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_w2l_tenant (tenant_id, is_active),
+    INDEX idx_w2l_key (form_key)
+);
+
+CREATE TABLE IF NOT EXISTS web_to_lead_submissions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    form_id INT NOT NULL,
+    lead_id INT NULL,
+    submitted_data JSON NOT NULL,
+    ip_address VARCHAR(45) NULL,
+    user_agent TEXT NULL,
+    referer VARCHAR(255) NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'Success',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_w2l_sub_form (form_id, created_at)
 );
 
 -- Insert dummy data if table is empty
@@ -277,6 +742,21 @@ CREATE TABLE IF NOT EXISTS lead_payments (
     tenant_id INT DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
+);
+
+-- Create Email Templates table
+CREATE TABLE IF NOT EXISTS email_templates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id INT NOT NULL DEFAULT 1,
+    template_key VARCHAR(64) NOT NULL,
+    name VARCHAR(150) NOT NULL,
+    description VARCHAR(255) DEFAULT NULL,
+    subject VARCHAR(255) NOT NULL,
+    body_html LONGTEXT NOT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_tenant_template (tenant_id, template_key)
 );
 
 -- Create Apps table
@@ -487,6 +967,140 @@ CREATE TABLE IF NOT EXISTS hrms_documents (
     tenant_id INT DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (employee_id) REFERENCES hrms_employees(id) ON DELETE CASCADE
+);
+
+-- HRMS Offer Letters
+CREATE TABLE IF NOT EXISTS hrms_offer_letters (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    candidate_id INT NULL,
+    employee_id INT NULL,
+    job_title VARCHAR(150) NULL,
+    department_id INT NULL,
+    designation_id INT NULL,
+    joining_date DATE NULL,
+    annual_ctc DECIMAL(12,2) DEFAULT 0.00,
+    basic_monthly DECIMAL(12,2) DEFAULT 0.00,
+    hra_monthly DECIMAL(12,2) DEFAULT 0.00,
+    allowances_monthly DECIMAL(12,2) DEFAULT 0.00,
+    deductions_monthly DECIMAL(12,2) DEFAULT 0.00,
+    net_monthly DECIMAL(12,2) DEFAULT 0.00,
+    work_location VARCHAR(150) DEFAULT 'Headquarters',
+    terms TEXT NULL,
+    status VARCHAR(50) DEFAULT 'Draft',
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- HRMS Onboarding Checklists
+CREATE TABLE IF NOT EXISTS hrms_onboarding_checklists (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    task_name VARCHAR(255) NOT NULL,
+    category VARCHAR(100) DEFAULT 'General',
+    is_completed TINYINT DEFAULT 0,
+    completed_at DATETIME NULL,
+    completed_by INT NULL,
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (employee_id) REFERENCES hrms_employees(id) ON DELETE CASCADE
+);
+
+-- HRMS Employee Transfers
+CREATE TABLE IF NOT EXISTS hrms_employee_transfers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    from_department_id INT NULL,
+    to_department_id INT NULL,
+    from_designation_id INT NULL,
+    to_designation_id INT NULL,
+    from_manager_id INT NULL,
+    to_manager_id INT NULL,
+    transfer_date DATE NOT NULL,
+    reason TEXT NULL,
+    status VARCHAR(50) DEFAULT 'Approved',
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (employee_id) REFERENCES hrms_employees(id) ON DELETE CASCADE
+);
+
+-- HRMS Resignations & Offboarding
+CREATE TABLE IF NOT EXISTS hrms_resignations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT NOT NULL,
+    resignation_date DATE NOT NULL,
+    requested_last_date DATE NULL,
+    approved_last_date DATE NULL,
+    reason TEXT NULL,
+    status VARCHAR(50) DEFAULT 'Pending',
+    notice_period_days INT DEFAULT 30,
+    it_clearance TINYINT DEFAULT 0,
+    finance_clearance TINYINT DEFAULT 0,
+    hr_clearance TINYINT DEFAULT 0,
+    clearance_notes TEXT NULL,
+    exit_interview_notes TEXT NULL,
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (employee_id) REFERENCES hrms_employees(id) ON DELETE CASCADE
+);
+
+-- HRMS IT Asset Management
+CREATE TABLE IF NOT EXISTS hrms_assets (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    asset_code VARCHAR(50) NOT NULL,
+    category ENUM('Laptop', 'Desktop', 'Mobile', 'SIM', 'Printer', 'Other') NOT NULL DEFAULT 'Laptop',
+    brand_model VARCHAR(150) NOT NULL,
+    serial_number VARCHAR(100) NULL,
+    purchase_date DATE NULL,
+    purchase_cost DECIMAL(12,2) NULL,
+    invoice_doc VARCHAR(255) NULL,
+    warranty_end_date DATE NULL,
+    amc_details VARCHAR(255) NULL,
+    location VARCHAR(150) NULL DEFAULT 'Head Office',
+    asset_condition ENUM('New', 'Good', 'Fair', 'Damaged', 'Under Repair') DEFAULT 'Good',
+    status ENUM('Available', 'Assigned', 'Under Repair', 'Scrapped') DEFAULT 'Available',
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- HRMS Asset Assignment History
+CREATE TABLE IF NOT EXISTS hrms_asset_assignments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    asset_id INT NOT NULL,
+    employee_id INT NOT NULL,
+    assigned_date DATE NOT NULL,
+    expected_return_date DATE NULL,
+    actual_return_date DATE NULL,
+    assignment_condition VARCHAR(100) NULL DEFAULT 'Good',
+    return_condition VARCHAR(100) NULL,
+    ack_status ENUM('Pending', 'Acknowledged') DEFAULT 'Pending',
+    notes TEXT NULL,
+    assigned_by INT NULL,
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (asset_id) REFERENCES hrms_assets(id) ON DELETE CASCADE,
+    FOREIGN KEY (employee_id) REFERENCES hrms_employees(id) ON DELETE CASCADE
+);
+
+-- HRMS Asset Handover & Return Media (Images, Videos, Inspections)
+CREATE TABLE IF NOT EXISTS hrms_asset_media (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    asset_id INT NOT NULL,
+    assignment_id INT NULL,
+    media_stage ENUM('Assignment', 'Return', 'General') NOT NULL DEFAULT 'Assignment',
+    file_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(255) NOT NULL,
+    file_type ENUM('image', 'video', 'document') NOT NULL DEFAULT 'image',
+    mime_type VARCHAR(100) NULL,
+    file_size INT NULL,
+    caption VARCHAR(255) NULL,
+    uploaded_by INT NULL,
+    tenant_id INT DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_asset_id (asset_id),
+    INDEX idx_assignment_id (assignment_id),
+    INDEX idx_tenant (tenant_id),
+    FOREIGN KEY (asset_id) REFERENCES hrms_assets(id) ON DELETE CASCADE,
+    FOREIGN KEY (assignment_id) REFERENCES hrms_asset_assignments(id) ON DELETE SET NULL
 );
 
 -- Seed HRMS Departments

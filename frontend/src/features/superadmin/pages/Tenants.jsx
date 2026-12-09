@@ -1,8 +1,58 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { Plus, X, Search, Building, ShieldAlert, ShieldCheck, Mail, Phone, Calendar, User, UserCheck, Settings, Save, Send, Ban, MoreVertical, Trash2 } from 'lucide-react';
+import { 
+  Plus, 
+  X, 
+  Search, 
+  Building, 
+  ShieldAlert, 
+  ShieldCheck, 
+  Mail, 
+  Phone, 
+  Calendar, 
+  User, 
+  UserCheck, 
+  Settings, 
+  Save, 
+  Send, 
+  Ban, 
+  MoreVertical, 
+  Trash2, 
+  Loader2,
+  CheckCircle2,
+  Globe,
+  DollarSign,
+  Layers,
+  Check,
+  AlertCircle
+} from 'lucide-react';
 import { basePath, apiBaseUrl } from '../../../utils/env.js';
 import { useToast, useConfirm } from '../../../components/NotificationContext';
+import { cn } from '../../../utils/cn';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Input,
+  Select,
+  Badge,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  Alert,
+  AlertDescription
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const currenciesList = [
   { name: 'Indian Rupee', symbol: '₹' },
@@ -15,7 +65,13 @@ const currenciesList = [
   { name: 'Singapore Dollar', symbol: 'S$' }
 ];
 
-
+const availableAppsList = [
+  { id: 'crm', name: 'Lead & Sales Intelligence (CRM)', desc: 'Pipeline management, activity tracking, and deal conversion.' },
+  { id: 'hrms', name: 'Human Resource Management (HRMS)', desc: 'Employee records, attendance, leaves, and payroll management.' },
+  { id: 'accounting', name: 'Double-Entry Financial Ledger', desc: 'Invoicing, bookkeeping accounts, and tax reporting.' },
+  { id: 'inventory', name: 'Smart Inventory & Warehouse', desc: 'Stock levels, barcode cataloging, and purchase orders.' },
+  { id: 'servicedesk', name: 'Service Desk & Ticketing', desc: 'Internal ticketing, SLA tracking, and resolution analytics.' }
+];
 
 const validateEmail = (email) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,6 +90,7 @@ const validatePhone = (phone) => {
 };
 
 const Tenants = () => {
+  const { t: _t } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
   const [tenants, setTenants] = useState([]);
@@ -44,7 +101,7 @@ const Tenants = () => {
 
   // Config modal state
   const [selectedTenant, setSelectedTenant] = useState(null);
-  const [configTab, setConfigTab] = useState('Organization'); // 'Organization' or 'SMTP'
+  const [configTab, setConfigTab] = useState('Organization'); // 'Organization' | 'SMTP' | 'Apps'
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [tenantForm, setTenantForm] = useState({
     name: '',
@@ -67,6 +124,17 @@ const Tenants = () => {
   const [testEmail, setTestEmail] = useState('');
   const [showTestModal, setShowTestModal] = useState(false);
 
+  // Per-Tenant Security & 2FA Policy State
+  const [tenantSecurity, setTenantSecurity] = useState({
+    enforce_2fa: false,
+    single_session_only: true,
+    new_device_alert: true,
+    max_failed_attempts: 5,
+    lockout_duration_mins: 15
+  });
+  const [securityLoading, setSecurityLoading] = useState(false);
+  const [securitySaving, setSecuritySaving] = useState(false);
+
   // Tenant + Admin Creation Form
   const [form, setForm] = useState({
     tenant_name: '',
@@ -82,6 +150,13 @@ const Tenants = () => {
 
   const [formErrors, setFormErrors] = useState({});
   const [openActionMenu, setOpenActionMenu] = useState(null);
+
+  // Close action menus when clicking outside
+  useEffect(() => {
+    const handleClickOutside = () => setOpenActionMenu(null);
+    window.addEventListener('click', handleClickOutside);
+    return () => window.removeEventListener('click', handleClickOutside);
+  }, []);
 
   const fetchTenants = () => {
     setLoading(true);
@@ -118,9 +193,7 @@ const Tenants = () => {
       `Are you sure you want to ${actionText} organization '${tenant.name}' and all associated user accounts?`,
       `Confirm ${nextDeleted === 1 ? 'Suspension' : 'Activation'}`
     );
-    if (!isConfirmed) {
-      return;
-    }
+    if (!isConfirmed) return;
     
     fetch(`${apiBaseUrl}/tenants`, {
       method: 'PUT',
@@ -147,7 +220,7 @@ const Tenants = () => {
       })
       .catch((err) => {
         console.error("Error toggling tenant status:", err);
-        toast.error('Network error while toggling organization status.');
+        toast.error(_t("Network error while toggling organization status."));
       });
   };
 
@@ -156,9 +229,7 @@ const Tenants = () => {
       `CRITICAL WARNING: Are you sure you want to PERMANENTLY delete organization '${tenant.name}' and ALL associated data? This action cannot be undone.`,
       'Permanent Deletion'
     );
-    if (!isConfirmed) {
-      return;
-    }
+    if (!isConfirmed) return;
     
     fetch(`${apiBaseUrl}/tenants?id=${tenant.id}`, {
       method: 'DELETE',
@@ -166,7 +237,7 @@ const Tenants = () => {
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          toast.success('Organization deleted permanently.');
+          toast.success(_t("Organization deleted permanently."));
           fetchTenants();
         } else {
           toast.error(data.error || 'Failed to delete organization.');
@@ -174,14 +245,13 @@ const Tenants = () => {
       })
       .catch((err) => {
         console.error("Error deleting tenant:", err);
-        toast.error('Network error while deleting organization.');
+        toast.error(_t("Network error while deleting organization."));
       });
   };
 
   const handleImpersonate = (tenant) => {
     if (!tenant.admin) return;
 
-    // Save current Superadmin token
     const currentToken = localStorage.getItem('crm_token');
     if (!currentToken) return;
 
@@ -198,14 +268,13 @@ const Tenants = () => {
         if (data.success && data.token) {
           localStorage.setItem('crm_superadmin_token', currentToken);
           localStorage.setItem('crm_token', data.token);
-          // Force a full reload to let App.jsx AuthContext bootstrap the new user
           window.location.href = basePath + '/';
         } else {
           toast.error(data.error || 'Failed to impersonate.');
         }
       })
-      .catch(err => {
-        toast.error('Network error while impersonating.');
+      .catch(() => {
+        toast.error(_t("Network error while impersonating."));
       });
   };
 
@@ -237,6 +306,48 @@ const Tenants = () => {
         }
       })
       .catch(err => console.warn('Error fetching SMTP settings:', err));
+
+    setSecurityLoading(true);
+    const token = localStorage.getItem('token');
+    fetch(`${apiBaseUrl}/security-policies?tenant_id=${tenant.id}`, {
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.data) {
+          setTenantSecurity(data.data);
+        }
+      })
+      .catch(err => console.warn('Error fetching tenant security policy:', err))
+      .finally(() => setSecurityLoading(false));
+  };
+
+  const handleSaveTenantSecurity = async (e) => {
+    e.preventDefault();
+    if (!selectedTenant) return;
+    setSecuritySaving(true);
+    const token = localStorage.getItem('token');
+    try {
+      const res = await fetch(`${apiBaseUrl}/security-policies?tenant_id=${selectedTenant.id}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ ...tenantSecurity, tenant_id: selectedTenant.id })
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(`Security & 2FA settings saved for ${selectedTenant.name}.`);
+        if (data.data) setTenantSecurity(data.data);
+      } else {
+        toast.error(data.error || 'Failed to save tenant security policy.');
+      }
+    } catch (err) {
+      toast.error(_t("Network error saving tenant security policy."));
+    } finally {
+      setSecuritySaving(false);
+    }
   };
 
   const handleCurrencyChange = (e) => {
@@ -252,7 +363,7 @@ const Tenants = () => {
   const handleSaveOrganization = (e) => {
     e.preventDefault();
     if (!tenantForm.name.trim()) {
-      toast.warning('Organization name is required.');
+      toast.warning(_t("Organization name is required."));
       return;
     }
 
@@ -272,14 +383,14 @@ const Tenants = () => {
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          toast.success('Organization settings updated successfully.');
+          toast.success(_t("Organization settings updated successfully."));
           fetchTenants();
           setIsConfigModalOpen(false);
         } else {
           toast.error(data.error || 'Failed to update organization settings.');
         }
       })
-      .catch(() => toast.error('Network error.'));
+      .catch(() => toast.error(_t("Network error.")));
   };
 
   const handleSmtpChange = (e) => {
@@ -290,7 +401,7 @@ const Tenants = () => {
   const handleSaveSmtp = (e) => {
     e.preventDefault();
     if (!tenantSmtp.host || !tenantSmtp.username || !tenantSmtp.password || !tenantSmtp.from_name || !tenantSmtp.from_email) {
-      toast.warning('Please fill in all SMTP fields.');
+      toast.warning(_t("Please fill in all SMTP fields."));
       return;
     }
 
@@ -309,19 +420,19 @@ const Tenants = () => {
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          toast.success('SMTP configurations saved successfully.');
+          toast.success(_t("SMTP configurations saved successfully."));
           setIsConfigModalOpen(false);
         } else {
           toast.error(data.error || 'Failed to save SMTP settings.');
         }
       })
-      .catch(() => toast.error('Network error.'))
+      .catch(() => toast.error(_t("Network error.")))
       .finally(() => setSmtpSaving(false));
   };
 
   const handleTestConnection = () => {
     if (!tenantSmtp.host || !tenantSmtp.username || !tenantSmtp.password) {
-      toast.warning('Please fill host, username, and password first.');
+      toast.warning(_t("Please fill host, username, and password first."));
       return;
     }
     setSmtpTesting(true);
@@ -344,14 +455,14 @@ const Tenants = () => {
           toast.error(data.error || 'SMTP Connection failed.');
         }
       })
-      .catch(() => toast.error('Network error.'))
+      .catch(() => toast.error(_t("Network error.")))
       .finally(() => setSmtpTesting(false));
   };
 
   const handleSendTestEmail = (e) => {
     e.preventDefault();
     if (!testEmail.trim()) {
-      toast.warning('Recipient email is required.');
+      toast.warning(_t("Recipient email is required."));
       return;
     }
     setSmtpSendingTest(true);
@@ -376,7 +487,7 @@ const Tenants = () => {
           toast.error(data.error || 'Failed to send test email.');
         }
       })
-      .catch(() => toast.error('Network error.'))
+      .catch(() => toast.error(_t("Network error.")))
       .finally(() => setSmtpSendingTest(false));
   };
 
@@ -385,7 +496,6 @@ const Tenants = () => {
   }, []);
 
   const handleOpenModal = () => {
-
     setForm({
       tenant_name: '',
       first_name: '',
@@ -395,7 +505,7 @@ const Tenants = () => {
       contact: '',
       gender: 'Male',
       address: '',
-      apps: ['crm']
+      apps: [{ app_id: 'crm', plan_id: null }]
     });
     setFormErrors({});
     setIsModalOpen(true);
@@ -444,9 +554,9 @@ const Tenants = () => {
       .then(res => res.json())
       .then(data => {
         if (data.success) {
+          toast.success(_t("Organization & Administrator created successfully!"));
           fetchTenants();
           setIsModalOpen(false);
-          // Refresh the AppShell tenant dropdown by reloading or calling parent handler
           window.location.reload();
         } else {
           toast.error('Error: ' + data.error);
@@ -457,19 +567,19 @@ const Tenants = () => {
       })
       .catch((err) => {
         console.warn('API error creating tenant:', err);
-        toast.error('Failed to connect to the backend server to create tenant.');
+        toast.error(_t("Failed to connect to the backend server to create tenant."));
       });
   };
 
   const filteredTenants = tenants.filter(t => {
     const term = searchTerm.toLowerCase();
-    const nameMatch = t.name.toLowerCase().includes(term);
-    const idMatch = t.id.toString() === term;
+    const nameMatch = (t.name || '').toLowerCase().includes(term);
+    const idMatch = (t.id || '').toString() === term;
     
     let adminMatch = false;
     if (t.admin) {
-      const fullName = `${t.admin.first_name} ${t.admin.last_name}`.toLowerCase();
-      const email = t.admin.email.toLowerCase();
+      const fullName = `${t.admin.first_name || ''} ${t.admin.last_name || ''}`.toLowerCase();
+      const email = (t.admin.email || '').toLowerCase();
       adminMatch = fullName.includes(term) || email.includes(term);
     }
 
@@ -480,1013 +590,1245 @@ const Tenants = () => {
     if (!admin) return '??';
     const first = admin.first_name ? admin.first_name.charAt(0) : '';
     const last = admin.last_name ? admin.last_name.charAt(0) : '';
-    return (first + last).toUpperCase();
+    return (first + last).toUpperCase() || 'AD';
   };
 
   if (loading && tenants.length === 0) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-        Loading tenant directory...
+      <div className="flex flex-col items-center justify-center py-24 text-neutral-400 gap-2">
+        <Loader2 className="h-6 w-6 animate-spin text-neutral-500" />
+        <span className="text-xs font-medium">{_t("Loading organization directory...")}</span>
       </div>
     );
   }
 
+  const activeTenantsCount = tenants.filter(t => !(t.is_deleted === 1 || t.is_deleted === '1')).length;
+  const suspendedTenantsCount = tenants.filter(t => t.is_deleted === 1 || t.is_deleted === '1').length;
+  const withAdminCount = tenants.filter(t => t.admin).length;
+
   return (
-    <>
-      <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-
-      {/* Summary Metric Widgets */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-        <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-md)', background: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(59, 130, 246, 0.15)' }}>
-            <Building size={22} />
+    <div className="space-y-6">
+      {/* Header & Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900">
+              {_t("Superadmin Tenant Management")}
+            </h1>
+            <Badge variant="outline" className="font-semibold text-xs bg-neutral-100 text-neutral-700">
+              {tenants.length} {_t("Organizations")}
+            </Badge>
           </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.1 }}>{tenants.length}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500, marginTop: '2px' }}>Total Organizations</div>
-          </div>
+          <p className="text-xs sm:text-sm text-neutral-500 mt-1">
+            {_t("Manage client organizations, allocate application access, configure SMTP mailers, and oversee administrators.")}
+          </p>
         </div>
 
-        <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--accent-emerald)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(16, 185, 129, 0.15)' }}>
-            <ShieldCheck size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-              {tenants.filter(t => !(t.is_deleted === 1 || t.is_deleted === '1')).length}
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500, marginTop: '2px' }}>Active Tenants</div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-red)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(239, 68, 68, 0.15)' }}>
-            <Ban size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-              {tenants.filter(t => t.is_deleted === 1 || t.is_deleted === '1').length}
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500, marginTop: '2px' }}>Suspended</div>
-          </div>
-        </div>
-
-        <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '44px', height: '44px', borderRadius: 'var(--radius-md)', background: 'rgba(34, 211, 238, 0.1)', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(34, 211, 238, 0.15)' }}>
-            <UserCheck size={22} />
-          </div>
-          <div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.1 }}>
-              {tenants.filter(t => t.admin).length}
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500, marginTop: '2px' }}>With Admins</div>
-          </div>
+        <div className="flex items-center gap-3">
+          <Button
+            onClick={handleOpenModal}
+            className="h-9 px-4 text-xs font-semibold bg-neutral-900 hover:bg-neutral-800 text-white rounded-lg shadow-sm flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{_t("Add Tenant")}</span>
+          </Button>
         </div>
       </div>
 
-      {/* Toolbar */}
-      <div className="leads-page-header" style={{ marginBottom: 0 }}>
-        <div className="leads-toolbar">
-          <div className="leads-search">
-            <Search size={16} />
-            <input
+      {/* Summary KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <Card className="p-4 bg-white border border-neutral-200/80 shadow-xs rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 rounded-lg bg-blue-50 text-blue-600 border border-blue-200/60 flex items-center justify-center flex-shrink-0">
+            <Building className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-neutral-900 tracking-tight leading-none">
+              {tenants.length}
+            </div>
+            <div className="text-xs text-neutral-500 font-medium mt-1">
+              {_t("Total Organizations")}
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-white border border-neutral-200/80 shadow-xs rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/60 flex items-center justify-center flex-shrink-0">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-neutral-900 tracking-tight leading-none">
+              {activeTenantsCount}
+            </div>
+            <div className="text-xs text-neutral-500 font-medium mt-1">
+              {_t("Active Tenants")}
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-white border border-neutral-200/80 shadow-xs rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 rounded-lg bg-rose-50 text-rose-600 border border-rose-200/60 flex items-center justify-center flex-shrink-0">
+            <Ban className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-neutral-900 tracking-tight leading-none">
+              {suspendedTenantsCount}
+            </div>
+            <div className="text-xs text-neutral-500 font-medium mt-1">
+              {_t("Suspended")}
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-white border border-neutral-200/80 shadow-xs rounded-xl flex items-center gap-3.5">
+          <div className="h-10 w-10 rounded-lg bg-cyan-50 text-cyan-700 border border-cyan-200/60 flex items-center justify-center flex-shrink-0">
+            <UserCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="text-2xl font-bold text-neutral-900 tracking-tight leading-none">
+              {withAdminCount}
+            </div>
+            <div className="text-xs text-neutral-500 font-medium mt-1">
+              {_t("With Admins")}
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Directory Table Card */}
+      <Card className="bg-white border border-neutral-200/80 shadow-xs rounded-xl overflow-hidden">
+        {/* Table Top Toolbar */}
+        <div className="p-4 border-b border-neutral-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-neutral-50/50">
+          <div>
+            <h2 className="text-sm font-bold text-neutral-900">{_t("Tenant Directory")}</h2>
+            <p className="text-xs text-neutral-500 mt-0.5">
+              {_t("Showing")} {filteredTenants.length} {_t("of")} {tenants.length} {_t("registered organizations")}
+            </p>
+          </div>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+            <Input
               type="text"
-              placeholder="Search by tenant name, admin name, or email..."
+              placeholder={_t("Search tenant name, admin, or email...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 h-9 bg-white text-xs border-neutral-200"
             />
           </div>
         </div>
-        <button className="add-lead-btn" onClick={handleOpenModal}>
-          <Plus size={16} /> Add Tenant
-        </button>
-      </div>
 
-      {/* Tenant Table */}
-      <div className="leads-table-card">
-        <h2 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '16px', padding: '16px 24px' }}>
-          <span>Tenant Directory</span>
-          <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>
-            Showing {filteredTenants.length} of {tenants.length} organizations
-          </span>
-        </h2>
+        {/* Shadcn Table */}
+        <Table className="whitespace-nowrap">
+          <TableHeader>
+            <TableRow className="whitespace-nowrap bg-neutral-50/70 hover:bg-neutral-50/70">
+              <TableHead className="w-12 text-center whitespace-nowrap">#</TableHead>
+              <TableHead className="w-16 whitespace-nowrap">{_t("ID")}</TableHead>
+              <TableHead className="whitespace-nowrap min-w-[200px]">{_t("Organization")}</TableHead>
+              <TableHead className="whitespace-nowrap min-w-[180px]">{_t("Primary Administrator")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Email Address")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Phone Number")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Allocated Apps")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Currency")}</TableHead>
+              <TableHead className="whitespace-nowrap">{_t("Registered")}</TableHead>
+              <TableHead className="whitespace-nowrap text-center">{_t("Status")}</TableHead>
+              <TableHead className="whitespace-nowrap text-right pr-6">{_t("Actions")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredTenants.length > 0 ? (
+              filteredTenants.map((tenant, idx) => {
+                const isSuspended = tenant.is_deleted === 1 || tenant.is_deleted === '1';
+                const tenantInitials = tenant.name
+                  ? tenant.name.split(' ').filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
+                  : 'OR';
+                const isMenuOpen = openActionMenu === tenant.id;
 
-        <div style={{ overflowX: 'auto' }}>
-          <table className="leads-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>ID</th>
-                <th>Organization</th>
-                <th>Primary Administrator</th>
-                <th>Email</th>
-                <th>Phone</th>
-                <th>Applications</th>
-                <th>Currency</th>
-                <th>Registered</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredTenants.length > 0 ? (
-                filteredTenants.map((tenant) => {
-                  const isSuspended = tenant.is_deleted === 1 || tenant.is_deleted === '1';
-                  const tenantInitials = tenant.name
-                    ? tenant.name.split(' ').filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase()
-                    : 'TO';
-                  return (
-                    <tr key={tenant.id} style={{ opacity: isSuspended ? 0.65 : 1, transition: 'opacity 0.2s ease' }}>
-                      {/* Serial Number */}
-                      <td>
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                          {tenants.findIndex(t => t.id === tenant.id) + 1}
-                        </span>
-                      </td>
+                return (
+                  <TableRow 
+                    key={tenant.id}
+                    className={cn(
+                      "whitespace-nowrap hover:bg-neutral-50/80 transition-colors",
+                      isSuspended && "opacity-60 bg-neutral-50/40"
+                    )}
+                  >
+                    {/* # Serial Number */}
+                    <TableCell className="font-mono text-xs text-neutral-400 text-center whitespace-nowrap w-12">
+                      {idx + 1}
+                    </TableCell>
 
-                      {/* ID */}
-                      <td>
-                        <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                          #{tenant.id}
-                        </span>
-                      </td>
+                    {/* ID */}
+                    <TableCell className="whitespace-nowrap font-mono text-xs text-neutral-500">
+                      #{tenant.id}
+                    </TableCell>
 
-                      {/* Organization */}
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div style={{
-                            width: '36px',
-                            height: '36px',
-                            borderRadius: 'var(--radius-sm)',
-                            background: isSuspended
-                              ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.12) 0%, rgba(220, 38, 38, 0.04) 100%)'
-                              : 'linear-gradient(135deg, rgba(34, 211, 238, 0.12) 0%, rgba(59, 130, 246, 0.08) 100%)',
-                            color: isSuspended ? 'var(--accent-red)' : 'var(--accent-cyan)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 700,
-                            fontSize: '13px',
-                            flexShrink: 0,
-                            border: isSuspended ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid rgba(34, 211, 238, 0.15)'
-                          }}>
-                            {tenantInitials}
-                          </div>
-                          <div>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '14px' }}>{tenant.name}</div>
-                          </div>
+                    {/* Organization Name & Avatar */}
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex items-center gap-2.5">
+                        <div className={cn(
+                          "h-8 w-8 rounded-lg flex items-center justify-center font-bold text-xs border flex-shrink-0 shadow-2xs",
+                          isSuspended 
+                            ? "bg-rose-50 text-rose-700 border-rose-200" 
+                            : "bg-neutral-100 text-neutral-800 border-neutral-200"
+                        )}>
+                          {tenantInitials}
                         </div>
-                      </td>
+                        <span className="font-semibold text-neutral-900 text-sm">
+                          {tenant.name}
+                        </span>
+                      </div>
+                    </TableCell>
 
-                      {/* Primary Admin */}
-                      <td>
-                        {tenant.admin ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div style={{
-                              width: '30px',
-                              height: '30px',
-                              borderRadius: '50%',
-                              background: isSuspended ? 'var(--border)' : 'var(--gradient-blue)',
-                              color: 'white',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '11px',
-                              fontWeight: 600,
-                              flexShrink: 0
-                            }}>
-                              {getInitials(tenant.admin)}
-                            </div>
-                            <div style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: '13px' }}>
-                              {tenant.admin.first_name} {tenant.admin.last_name}
-                            </div>
+                    {/* Primary Administrator */}
+                    <TableCell className="whitespace-nowrap">
+                      {tenant.admin ? (
+                        <div className="flex items-center gap-2">
+                          <div className="h-6 w-6 rounded-full bg-neutral-900 text-neutral-50 text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+                            {getInitials(tenant.admin)}
                           </div>
-                        ) : (
-                          <span style={{ color: 'var(--accent-red)', fontSize: '12px', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <ShieldAlert size={13} /> No Administrator
+                          <span className="text-xs font-medium text-neutral-800">
+                            {tenant.admin.first_name} {tenant.admin.last_name}
                           </span>
-                        )}
-                      </td>
-                      
-                      {/* Email */}
-                      <td>
-                        {tenant.admin ? (
-                          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }} title={tenant.admin.email}>
-                            {tenant.admin.email}
-                          </span>
-                        ) : (
-                          <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>—</span>
-                        )}
-                      </td>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-rose-600 font-medium flex items-center gap-1">
+                          <ShieldAlert className="h-3.5 w-3.5" /> {_t("No Admin")}
+                        </span>
+                      )}
+                    </TableCell>
 
-                      {/* Phone */}
-                      <td>
-                        {tenant.admin && tenant.admin.contact ? (
-                          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                            {tenant.admin.contact}
-                          </span>
-                        ) : (
-                          <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>—</span>
-                        )}
-                      </td>
-                      
-                      {/* Applications */}
-                      <td style={{ whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          {tenant.apps && tenant.apps.map(appObj => {
+                    {/* Email */}
+                    <TableCell className="whitespace-nowrap text-xs text-neutral-600">
+                      {tenant.admin?.email ? (
+                        <div className="flex items-center gap-1.5">
+                          <Mail className="h-3.5 w-3.5 text-neutral-400 flex-shrink-0" />
+                          <span>{tenant.admin.email}</span>
+                        </div>
+                      ) : (
+                        <span className="text-neutral-400 italic">—</span>
+                      )}
+                    </TableCell>
+
+                    {/* Phone */}
+                    <TableCell className="whitespace-nowrap text-xs text-neutral-600">
+                      {tenant.admin?.contact ? (
+                        <div className="flex items-center gap-1.5">
+                          <Phone className="h-3.5 w-3.5 text-neutral-400 flex-shrink-0" />
+                          <span>{tenant.admin.contact}</span>
+                        </div>
+                      ) : (
+                        <span className="text-neutral-400 italic">—</span>
+                      )}
+                    </TableCell>
+
+                    {/* Allocated Applications */}
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex items-center gap-1 flex-nowrap whitespace-nowrap">
+                        {tenant.apps && tenant.apps.length > 0 ? (
+                          tenant.apps.map(appObj => {
                             const appId = typeof appObj === 'string' ? appObj : appObj.app_id;
                             let label = appId ? String(appId).toUpperCase() : 'UNKNOWN';
-                            let color = 'var(--text-muted)';
-                            let bg = 'var(--bg-hover)';
-                            if (appId === 'crm') { label = 'CRM'; color = 'var(--accent-cyan)'; bg = 'rgba(34, 211, 238, 0.1)'; }
-                            if (appId === 'hrms') { label = 'HRMS'; color = 'var(--accent-blue)'; bg = 'rgba(59, 130, 246, 0.1)'; }
-                            if (appId === 'accounting') { label = 'Acct'; color = 'var(--accent-purple)'; bg = 'rgba(139, 92, 246, 0.1)'; }
-                            if (appId === 'inventory') { label = 'Inv'; color = 'var(--accent-orange)'; bg = 'rgba(249, 115, 22, 0.1)'; }
-                            if (appId === 'servicedesk') { label = 'SD'; color = '#a78bfa'; bg = 'rgba(167, 139, 250, 0.1)'; }
+                            let variantClass = "bg-neutral-100 text-neutral-700 border-neutral-200";
+                            if (appId === 'crm') variantClass = "bg-cyan-50 text-cyan-700 border-cyan-200";
+                            if (appId === 'hrms') variantClass = "bg-blue-50 text-blue-700 border-blue-200";
+                            if (appId === 'accounting') variantClass = "bg-purple-50 text-purple-700 border-purple-200";
+                            if (appId === 'inventory') variantClass = "bg-amber-50 text-amber-700 border-amber-200";
+                            if (appId === 'servicedesk') variantClass = "bg-indigo-50 text-indigo-700 border-indigo-200";
 
                             return (
-                              <span key={appId} style={{ fontSize: '10px', background: bg, border: `1px solid ${color}22`, padding: '1px 6px', borderRadius: '4px', color: color, fontWeight: 600 }}>
+                              <span 
+                                key={appId}
+                                className={cn("text-[10px] font-bold px-1.5 py-0.5 rounded border tracking-wide uppercase", variantClass)}
+                              >
                                 {label}
                               </span>
                             );
-                          })}
-                          {(!tenant.apps || tenant.apps.length === 0) && (
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>—</span>
-                          )}
-                        </div>
-                      </td>
+                          })
+                        ) : (
+                          <span className="text-xs text-neutral-400 italic">{_t("None")}</span>
+                        )}
+                      </div>
+                    </TableCell>
 
-                      {/* Currency */}
-                      <td>
-                        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                          {tenant.currency_symbol || '₹'} {tenant.currency_name || 'INR'}
-                        </span>
-                      </td>
+                    {/* Currency */}
+                    <TableCell className="whitespace-nowrap text-xs text-neutral-600">
+                      <span className="font-medium text-neutral-800 mr-1">{tenant.currency_symbol || '₹'}</span>
+                      <span className="text-neutral-500">{tenant.currency_name || 'INR'}</span>
+                    </TableCell>
 
-                      {/* Registered */}
-                      <td>
-                        <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <Calendar size={12} />
-                          {new Date(tenant.created_at).toLocaleDateString()}
-                        </span>
-                      </td>
+                    {/* Registered Date */}
+                    <TableCell className="whitespace-nowrap text-xs text-neutral-500">
+                      <div className="flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5 text-neutral-400" />
+                        <span>{tenant.created_at ? new Date(tenant.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</span>
+                      </div>
+                    </TableCell>
 
-                      {/* Status */}
-                      <td>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          padding: '3px 10px',
-                          borderRadius: '20px',
-                          background: isSuspended ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                          color: isSuspended ? 'var(--accent-red)' : 'var(--accent-emerald)',
-                          border: isSuspended ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid rgba(16, 185, 129, 0.2)'
-                        }}>
-                          <span style={{
-                            width: '6px',
-                            height: '6px',
-                            borderRadius: '50%',
-                            background: isSuspended ? 'var(--accent-red)' : 'var(--accent-emerald)'
-                          }}></span>
-                          {isSuspended ? 'Suspended' : 'Active'}
-                        </span>
-                      </td>
+                    {/* Status */}
+                    <TableCell className="whitespace-nowrap text-center">
+                      {isSuspended ? (
+                        <Badge variant="destructive" className="text-[10.5px] font-semibold py-0.5 px-2">
+                          {_t("Suspended")}
+                        </Badge>
+                      ) : (
+                        <Badge variant="success" className="text-[10.5px] font-semibold py-0.5 px-2">
+                          {_t("Active")}
+                        </Badge>
+                      )}
+                    </TableCell>
 
-                      {/* Actions */}
-                      <td>
-                        <div style={{ position: 'relative', display: 'flex', gap: '6px', alignItems: 'center' }}>
-                          <button
-                            className="modal-btn secondary"
-                            title="Tenant Action Menu"
-                            onClick={() => setOpenActionMenu(openActionMenu === tenant.id ? null : tenant.id)}
-                            style={{ padding: '6px', borderRadius: 'var(--radius-sm)' }}
+                    {/* Actions Menu */}
+                    <TableCell className="whitespace-nowrap text-right pr-6 relative">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenConfig(tenant);
+                          }}
+                          className="h-8 w-8 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                          title={_t("Configure Organization & SMTP")}
+                        >
+                          <Settings className="h-4 w-4" />
+                        </Button>
+
+                        {tenant.admin && !isSuspended && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleImpersonate(tenant);
+                            }}
+                            className="h-8 w-8 text-neutral-500 hover:text-cyan-700 hover:bg-cyan-50 cursor-pointer"
+                            title={_t("Impersonate Tenant Admin")}
                           >
-                            <MoreVertical size={16} />
-                          </button>
-                          
-                          {openActionMenu === tenant.id && (
-                            <div style={{
-                              position: 'absolute',
-                              top: '100%',
-                              right: 0,
-                              zIndex: 10,
-                              background: 'var(--bg-card)',
-                              border: '1px solid var(--border)',
-                              borderRadius: 'var(--radius-md)',
-                              boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                              padding: '8px',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '4px',
-                              minWidth: '160px'
-                            }}>
+                            <UserCheck className="h-4 w-4" />
+                          </Button>
+                        )}
+
+                        <div className="relative">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenActionMenu(isMenuOpen ? null : tenant.id);
+                            }}
+                            className={cn(
+                              "h-8 w-8 text-neutral-500 hover:text-neutral-900 cursor-pointer",
+                              isMenuOpen && "bg-neutral-100 text-neutral-900"
+                            )}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+
+                          {/* Dropdown Menu */}
+                          {isMenuOpen && (
+                            <div 
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-0 top-9 w-44 bg-white border border-neutral-200/90 rounded-xl shadow-lg p-1.5 z-40 animate-in fade-in zoom-in-95"
+                            >
                               <button
-                                onClick={() => { handleOpenConfig(tenant); setOpenActionMenu(null); }}
-                                className="modal-btn secondary"
-                                title="Organization Settings"
-                                style={{
-                                  padding: '5px 8px',
-                                  fontSize: '11px',
-                                  height: 'auto',
-                                  minHeight: '0',
-                                  gap: '8px',
-                                  borderRadius: 'var(--radius-sm)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  width: '100%',
-                                  justifyContent: 'flex-start',
-                                  border: 'none',
-                                  background: 'transparent'
+                                onClick={() => {
+                                  handleOpenConfig(tenant);
+                                  setOpenActionMenu(null);
                                 }}
+                                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer text-left"
                               >
-                                <Settings size={14} /> Settings
+                                <Settings className="h-3.5 w-3.5 text-neutral-500" />
+                                <span>{_t("Settings & SMTP")}</span>
                               </button>
 
                               <button
-                                onClick={() => { handleToggleSuspend(tenant); setOpenActionMenu(null); }}
-                                title={isSuspended ? 'Activate Organization' : 'Suspend Organization'}
-                                style={{
-                                  padding: '5px 8px',
-                                  fontSize: '11px',
-                                  fontWeight: 600,
-                                  height: 'auto',
-                                  minHeight: '0',
-                                  gap: '8px',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: 'none',
-                                  background: 'transparent',
-                                  color: isSuspended ? 'var(--accent-emerald)' : 'var(--accent-red)',
-                                  cursor: 'pointer',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  width: '100%',
-                                  justifyContent: 'flex-start',
-                                  transition: 'all 0.15s ease'
+                                onClick={() => {
+                                  handleToggleSuspend(tenant);
+                                  setOpenActionMenu(null);
                                 }}
+                                className={cn(
+                                  "w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer text-left",
+                                  isSuspended ? "text-emerald-700 hover:bg-emerald-50" : "text-rose-700 hover:bg-rose-50"
+                                )}
                               >
-                                {isSuspended ? <ShieldCheck size={14} /> : <Ban size={14} />}
-                                {isSuspended ? 'Activate' : 'Suspend'}
+                                {isSuspended ? <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> : <Ban className="h-3.5 w-3.5 text-rose-600" />}
+                                <span>{isSuspended ? 'Activate Tenant' : 'Suspend Tenant'}</span>
                               </button>
 
-                              {tenant.admin && !isSuspended ? (
+                              {tenant.admin && !isSuspended && (
                                 <button
-                                  onClick={() => { handleImpersonate(tenant); setOpenActionMenu(null); }}
-                                  className="add-lead-btn"
-                                  style={{
-                                    padding: '5px 10px',
-                                    fontSize: '11px',
-                                    height: 'auto',
-                                    minHeight: '0',
-                                    gap: '8px',
-                                    width: '100%',
-                                    justifyContent: 'flex-start'
+                                  onClick={() => {
+                                    handleImpersonate(tenant);
+                                    setOpenActionMenu(null);
                                   }}
+                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-neutral-900 hover:bg-neutral-100 rounded-lg transition-colors cursor-pointer text-left"
                                 >
-                                  <UserCheck size={14} /> Impersonate
-                                </button>
-                              ) : (
-                                <button
-                                  disabled
-                                  className="modal-btn secondary"
-                                  style={{
-                                    padding: '5px 10px',
-                                    fontSize: '11px',
-                                    height: 'auto',
-                                    minHeight: '0',
-                                    gap: '8px',
-                                    borderRadius: 'var(--radius-sm)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    opacity: 0.4,
-                                    cursor: 'not-allowed',
-                                    width: '100%',
-                                    justifyContent: 'flex-start',
-                                    border: 'none',
-                                    background: 'transparent'
-                                  }}
-                                >
-                                  <UserCheck size={14} /> Impersonate
+                                  <UserCheck className="h-3.5 w-3.5 text-cyan-600" />
+                                  <span>{_t("Impersonate Admin")}</span>
                                 </button>
                               )}
 
                               {isSuspended && (
                                 <button
-                                  onClick={() => { handleDelete(tenant); setOpenActionMenu(null); }}
-                                  title="Delete Organization Permanently"
-                                  style={{
-                                    padding: '5px 10px',
-                                    fontSize: '11px',
-                                    fontWeight: 600,
-                                    height: 'auto',
-                                    minHeight: '0',
-                                    gap: '8px',
-                                    borderRadius: 'var(--radius-sm)',
-                                    border: 'none',
-                                    background: 'rgba(239, 68, 68, 0.1)',
-                                    color: 'var(--accent-red)',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    width: '100%',
-                                    justifyContent: 'flex-start',
-                                    transition: 'all 0.15s ease',
-                                    marginTop: '4px'
+                                  onClick={() => {
+                                    handleDelete(tenant);
+                                    setOpenActionMenu(null);
                                   }}
+                                  className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left mt-1 border-t border-neutral-100"
                                 >
-                                  <Trash2 size={14} /> Delete
+                                  <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                                  <span>{_t("Delete Permanently")}</span>
                                 </button>
                               )}
                             </div>
                           )}
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>
-                    No tenants found matching search criteria.
-                  </td>
-                </tr>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            ) : (
+              <TableRow>
+                <TableCell colSpan={11} className="h-28 text-center text-xs text-neutral-400 italic">
+                  {_t("No organizations found matching search criteria.")}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+
+      {/* CREATE TENANT & PRIMARY ADMIN MODAL */}
+      <Dialog 
+        open={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        maxWidth="2xl"
+      >
+        <DialogHeader>
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-lg bg-neutral-100 text-neutral-800">
+              <Building className="h-5 w-5" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-bold text-neutral-900">
+                {_t("Create Tenant Organization")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Provision a new enterprise tenant workspace and create the primary administrator account.")}
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Section 1: Organization Details */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
+              <span>{_t("Organization Profile")}</span>
+            </h4>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-neutral-700">{_t("Organization Name *")}</label>
+              <Input
+                type="text"
+                required
+                placeholder={_t("e.g. Stark Industries")}
+                value={form.tenant_name}
+                onChange={(e) => {
+                  setForm({ ...form, tenant_name: e.target.value });
+                  if (formErrors.tenant_name) setFormErrors({ ...formErrors, tenant_name: null });
+                }}
+                className={cn("bg-white text-xs", formErrors.tenant_name && "border-rose-400")}
+              />
+              {formErrors.tenant_name && (
+                <span className="text-[11px] text-rose-600 font-medium">{formErrors.tenant_name}</span>
               )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      </div>
+            </div>
+          </div>
 
+          {/* Section 2: Primary Administrator Credentials */}
+          <div className="space-y-2 pt-2 border-t border-neutral-100">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
+              <span>{_t("Primary Administrator Credentials")}</span>
+            </h4>
 
-      {/* CREATE TENANT + ADMIN MODAL */}
-      {isModalOpen && createPortal(
-        <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
-          <div className="modal-container large" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Create Tenant Organization</h3>
-              <button className="modal-close-btn" onClick={() => setIsModalOpen(false)}>
-                <X size={18} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-neutral-700">{_t("Admin First Name *")}</label>
+                <Input
+                  type="text"
+                  required
+                  placeholder={_t("Tony")}
+                  value={form.first_name}
+                  onChange={(e) => {
+                    setForm({ ...form, first_name: e.target.value });
+                    if (formErrors.first_name) setFormErrors({ ...formErrors, first_name: null });
+                  }}
+                  className={cn("bg-white text-xs", formErrors.first_name && "border-rose-400")}
+                />
+                {formErrors.first_name && (
+                  <span className="text-[11px] text-rose-600 font-medium">{formErrors.first_name}</span>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-neutral-700">{_t("Admin Last Name *")}</label>
+                <Input
+                  type="text"
+                  required
+                  placeholder={_t("Stark")}
+                  value={form.last_name}
+                  onChange={(e) => {
+                    setForm({ ...form, last_name: e.target.value });
+                    if (formErrors.last_name) setFormErrors({ ...formErrors, last_name: null });
+                  }}
+                  className={cn("bg-white text-xs", formErrors.last_name && "border-rose-400")}
+                />
+                {formErrors.last_name && (
+                  <span className="text-[11px] text-rose-600 font-medium">{formErrors.last_name}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-neutral-700">{_t("Admin Email Address *")}</label>
+                <Input
+                  type="email"
+                  required
+                  placeholder={_t("tony@stark.com")}
+                  value={form.email}
+                  onChange={(e) => {
+                    setForm({ ...form, email: e.target.value });
+                    if (formErrors.email) setFormErrors({ ...formErrors, email: null });
+                  }}
+                  className={cn("bg-white text-xs", formErrors.email && "border-rose-400")}
+                />
+                {formErrors.email && (
+                  <span className="text-[11px] text-rose-600 font-medium">{formErrors.email}</span>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-neutral-700">{_t("Login Password *")}</label>
+                <Input
+                  type="password"
+                  required
+                  placeholder={_t("Minimum 6 characters")}
+                  value={form.password}
+                  onChange={(e) => {
+                    setForm({ ...form, password: e.target.value });
+                    if (formErrors.password) setFormErrors({ ...formErrors, password: null });
+                  }}
+                  className={cn("bg-white text-xs font-mono", formErrors.password && "border-rose-400")}
+                />
+                {formErrors.password && (
+                  <span className="text-[11px] text-rose-600 font-medium">{formErrors.password}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-neutral-700">{_t("Contact Number")}</label>
+                <Input
+                  type="text"
+                  placeholder="+1 (555) 012-3456"
+                  value={form.contact}
+                  onChange={(e) => {
+                    setForm({ ...form, contact: e.target.value });
+                    if (formErrors.contact) setFormErrors({ ...formErrors, contact: null });
+                  }}
+                  className={cn("bg-white text-xs", formErrors.contact && "border-rose-400")}
+                />
+                {formErrors.contact && (
+                  <span className="text-[11px] text-rose-600 font-medium">{formErrors.contact}</span>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-neutral-700">{_t("Gender")}</label>
+                <Select
+                  value={form.gender}
+                  onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                  className="bg-white text-xs h-9 cursor-pointer"
+                >
+                  <option>{_t("Male")}</option>
+                  <option>{_t("Female")}</option>
+                  <option>{_t("Other")}</option>
+                  <option>{_t("Prefer not to say")}</option>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-neutral-700">{_t("Office / Street Address")}</label>
+              <textarea
+                rows={2}
+                placeholder={_t("Enter street, city, state, zip code...")}
+                className="w-full text-xs p-2.5 bg-white rounded-lg border border-neutral-200 focus:outline-none focus:ring-1 focus:ring-neutral-900 placeholder:text-neutral-400 resize-y shadow-2xs"
+                value={form.address}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+              />
+            </div>
+          </div>
+
+          {/* Section 3: Applications & Module Provisioning */}
+          <div className="space-y-2 pt-2 border-t border-neutral-100">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+              {_t("Provision Application Modules")}
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {availableAppsList.map(app => {
+                const isSelected = form.apps.some(a => a.app_id === app.id);
+                const selectedApp = form.apps.find(a => a.app_id === app.id) || {};
+                const availablePlans = appPlans.filter(p => p.app_id === app.id);
+
+                return (
+                  <div
+                    key={app.id}
+                    className={cn(
+                      "p-3 rounded-xl border text-xs transition-all space-y-1.5",
+                      isSelected ? "bg-neutral-50/80 border-neutral-900/40 shadow-xs" : "bg-white border-neutral-200/80"
+                    )}
+                  >
+                    <label className="flex items-center gap-2 cursor-pointer font-semibold text-neutral-900 select-none">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(e) => {
+                          let newApps;
+                          if (e.target.checked) {
+                            newApps = [...form.apps, { app_id: app.id, plan_id: availablePlans.length > 0 ? availablePlans[0].id : null }];
+                          } else {
+                            newApps = form.apps.filter(x => x.app_id !== app.id);
+                          }
+                          setForm({ ...form, apps: newApps });
+                        }}
+                        className="rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 h-4 w-4"
+                      />
+                      <span>{app.name}</span>
+                    </label>
+
+                    {isSelected && availablePlans.length > 0 && (
+                      <div className="pl-6 pt-1">
+                        <select
+                          value={selectedApp.plan_id || ''}
+                          onChange={(e) => {
+                            const newApps = form.apps.map(a => a.app_id === app.id ? { ...a, plan_id: parseInt(e.target.value) || null } : a);
+                            setForm({ ...form, apps: newApps });
+                          }}
+                          className="h-7 w-full text-[11px] font-medium rounded-md border border-neutral-200 bg-white px-2 cursor-pointer"
+                        >
+                          <option value="">{_t("No Plan (Complimentary)")}</option>
+                          {availablePlans.map(p => (
+                            <option key={p.id} value={p.id}>{p.plan_name} (${p.base_fee}/{p.billing_cycle === 'Monthly' ? _t("mo") : _t("yr")})</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsModalOpen(false)}
+              className="text-xs cursor-pointer"
+            >
+              {_t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              className="text-xs bg-neutral-900 hover:bg-neutral-800 text-white font-semibold cursor-pointer shadow-sm"
+            >
+              {_t("Create Tenant & Administrator")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+
+      {/* CONFIGURE TENANT MODAL (SETTINGS, SMTP & APPS) */}
+      <Dialog 
+        open={isConfigModalOpen && !!selectedTenant} 
+        onClose={() => setIsConfigModalOpen(false)} 
+        maxWidth="2xl"
+      >
+        {selectedTenant && (
+          <div className="space-y-4">
+            <DialogHeader>
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-lg bg-neutral-100 text-neutral-800">
+                  <Settings className="h-5 w-5" />
+                </div>
+                <div>
+                  <DialogTitle className="text-base font-bold text-neutral-900">
+                    {_t("Configure")} {selectedTenant.name}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-neutral-500">
+                    {_t("Tenant ID #")}{selectedTenant.id} {_t("• Manage organization settings, custom SMTP mailer, and application access.")}
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            {/* Segmented Tab Bar */}
+            <div className="flex items-center p-1 bg-neutral-100 rounded-xl border border-neutral-200/80 gap-1">
+              <button
+                type="button"
+                onClick={() => setConfigTab('Organization')}
+                className={cn(
+                  "flex-1 py-1.5 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                  configTab === 'Organization' 
+                    ? "bg-white text-neutral-900 shadow-xs" 
+                    : "text-neutral-500 hover:text-neutral-900"
+                )}
+              >
+                <Building className="h-3.5 w-3.5" />
+                <span>{_t("General Settings")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfigTab('SMTP')}
+                className={cn(
+                  "flex-1 py-1.5 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                  configTab === 'SMTP' 
+                    ? "bg-white text-neutral-900 shadow-xs" 
+                    : "text-neutral-500 hover:text-neutral-900"
+                )}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                <span>{_t("SMTP Mailer")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfigTab('Apps')}
+                className={cn(
+                  "flex-1 py-1.5 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                  configTab === 'Apps' 
+                    ? "bg-white text-neutral-900 shadow-xs" 
+                    : "text-neutral-500 hover:text-neutral-900"
+                )}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>{_t("App Access")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfigTab('Security')}
+                className={cn(
+                  "flex-1 py-1.5 px-3 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5",
+                  configTab === 'Security' 
+                    ? "bg-white text-neutral-900 shadow-xs" 
+                    : "text-neutral-500 hover:text-neutral-900"
+                )}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>{_t("Security & 2FA")}</span>
               </button>
             </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                <h4 style={{ margin: '0 0 12px 0', fontSize: '13px', fontWeight: 600, color: 'var(--accent-cyan)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Tenant details
-                </h4>
-                <div className="form-group">
-                  <label className="form-label">Organization Name *</label>
-                  <input
+
+            {/* TAB 1: ORGANIZATION SETTINGS */}
+            {configTab === 'Organization' && (
+              <form onSubmit={handleSaveOrganization} className="space-y-4 pt-1">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-neutral-700">{_t("Organization Name *")}</label>
+                  <Input
                     type="text"
                     required
-                    placeholder="e.g. Stark Industries"
-                    className={`form-control ${formErrors.tenant_name ? 'is-invalid' : ''}`}
-                    value={form.tenant_name}
-                    onChange={(e) => {
-                      setForm({ ...form, tenant_name: e.target.value });
-                      if (formErrors.tenant_name) setFormErrors({ ...formErrors, tenant_name: null });
-                    }}
+                    value={tenantForm.name}
+                    onChange={(e) => setTenantForm({ ...tenantForm, name: e.target.value })}
+                    className="bg-white text-xs"
                   />
-                  {formErrors.tenant_name && <span className="invalid-feedback">{formErrors.tenant_name}</span>}
                 </div>
 
-                <h4 style={{ margin: '16px 0 12px 0', fontSize: '13px', fontWeight: 600, color: 'var(--accent-cyan)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Primary Admin Credentials
-                </h4>
-                
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Admin First Name *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Tony"
-                      className={`form-control ${formErrors.first_name ? 'is-invalid' : ''}`}
-                      value={form.first_name}
-                      onChange={(e) => {
-                        setForm({ ...form, first_name: e.target.value });
-                        if (formErrors.first_name) setFormErrors({ ...formErrors, first_name: null });
-                      }}
-                    />
-                    {formErrors.first_name && <span className="invalid-feedback">{formErrors.first_name}</span>}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("Base Currency")}</label>
+                    <Select
+                      value={tenantForm.currency_name}
+                      onChange={handleCurrencyChange}
+                      className="bg-white text-xs cursor-pointer"
+                    >
+                      {currenciesList.map((c, i) => (
+                        <option key={i} value={c.name}>{c.name} ({c.symbol})</option>
+                      ))}
+                    </Select>
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">Admin Last Name *</label>
-                    <input
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("Currency Symbol")}</label>
+                    <Input
                       type="text"
-                      required
-                      placeholder="e.g. Stark"
-                      className={`form-control ${formErrors.last_name ? 'is-invalid' : ''}`}
-                      value={form.last_name}
-                      onChange={(e) => {
-                        setForm({ ...form, last_name: e.target.value });
-                        if (formErrors.last_name) setFormErrors({ ...formErrors, last_name: null });
-                      }}
+                      readOnly
+                      value={tenantForm.currency_symbol}
+                      className="bg-neutral-50 text-xs font-bold text-neutral-900 cursor-not-allowed"
                     />
-                    {formErrors.last_name && <span className="invalid-feedback">{formErrors.last_name}</span>}
                   </div>
                 </div>
 
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Admin Email *</label>
-                    <input
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsConfigModalOpen(false)}
+                    className="text-xs cursor-pointer"
+                  >
+                    {_t("Cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="text-xs bg-neutral-900 hover:bg-neutral-800 text-white font-semibold cursor-pointer shadow-sm flex items-center gap-1.5"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>{_t("Save Organization")}</span>
+                  </Button>
+                </DialogFooter>
+              </form>
+            )}
+
+            {/* TAB 2: SMTP MAILER SETTINGS */}
+            {configTab === 'SMTP' && (
+              <form onSubmit={handleSaveSmtp} className="space-y-3.5 pt-1">
+                {/* Fallback Notice Banner */}
+                <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200/80 text-xs text-neutral-600 space-y-1">
+                  <div className="font-semibold text-neutral-900 flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    <span>{_t("Automatic System Fallback Active")}</span>
+                  </div>
+                  <p className="text-[11px] text-neutral-500 leading-relaxed">
+                    {_t("If unconfigured, this tenant automatically routes transactional emails via SAR's master mailer (")}<code className="font-mono text-neutral-700">smtp.hostinger.com:465</code>). Fill below to connect a custom domain mailer.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("SMTP Host *")}</label>
+                    <Input
+                      type="text"
+                      required
+                      name="host"
+                      placeholder={_t("e.g. smtp.gmail.com")}
+                      value={tenantSmtp.host}
+                      onChange={handleSmtpChange}
+                      className="bg-white text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("SMTP Port *")}</label>
+                    <Input
+                      type="number"
+                      required
+                      name="port"
+                      placeholder={_t("465 or 587")}
+                      value={tenantSmtp.port}
+                      onChange={handleSmtpChange}
+                      className="bg-white text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("Encryption Protocol")}</label>
+                    <Select
+                      name="encryption"
+                      value={tenantSmtp.encryption}
+                      onChange={handleSmtpChange}
+                      className="bg-white text-xs cursor-pointer"
+                    >
+                      <option value="ssl">{_t("SSL (Recommended for Port 465)")}</option>
+                      <option value="tls">{_t("STARTTLS (Port 587)")}</option>
+                      <option value="none">{_t("None (Insecure)")}</option>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("From / Sender Email *")}</label>
+                    <Input
                       type="email"
                       required
-                      placeholder="tony@stark.com"
-                      className={`form-control ${formErrors.email ? 'is-invalid' : ''}`}
-                      value={form.email}
-                      onChange={(e) => {
-                        setForm({ ...form, email: e.target.value });
-                        if (formErrors.email) setFormErrors({ ...formErrors, email: null });
-                      }}
+                      name="from_email"
+                      placeholder={_t("noreply@domain.com")}
+                      value={tenantSmtp.from_email}
+                      onChange={handleSmtpChange}
+                      className="bg-white text-xs"
                     />
-                    {formErrors.email && <span className="invalid-feedback">{formErrors.email}</span>}
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Login Password *</label>
-                    <input
-                      type="password"
-                      required
-                      placeholder="••••••••"
-                      className={`form-control ${formErrors.password ? 'is-invalid' : ''}`}
-                      value={form.password}
-                      onChange={(e) => {
-                        setForm({ ...form, password: e.target.value });
-                        if (formErrors.password) setFormErrors({ ...formErrors, password: null });
-                      }}
-                    />
-                    {formErrors.password && <span className="invalid-feedback">{formErrors.password}</span>}
                   </div>
                 </div>
 
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label">Contact Number</label>
-                    <input
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("Sender Display Name *")}</label>
+                    <Input
                       type="text"
-                      placeholder="e.g. +1 (555) 012-3456"
-                      className={`form-control ${formErrors.contact ? 'is-invalid' : ''}`}
-                      value={form.contact}
-                      onChange={(e) => {
-                        setForm({ ...form, contact: e.target.value });
-                        if (formErrors.contact) setFormErrors({ ...formErrors, contact: null });
-                      }}
+                      required
+                      name="from_name"
+                      placeholder={_t("Organization Notification Service")}
+                      value={tenantSmtp.from_name}
+                      onChange={handleSmtpChange}
+                      className="bg-white text-xs"
                     />
-                    {formErrors.contact && <span className="invalid-feedback">{formErrors.contact}</span>}
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">Gender</label>
-                    <select
-                      className="form-control"
-                      value={form.gender}
-                      onChange={(e) => setForm({ ...form, gender: e.target.value })}
-                    >
-                      <option>Male</option>
-                      <option>Female</option>
-                      <option>Other</option>
-                      <option>Prefer not to say</option>
-                    </select>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-neutral-700">{_t("SMTP Username *")}</label>
+                    <Input
+                      type="text"
+                      required
+                      name="username"
+                      placeholder={_t("Username / Email")}
+                      value={tenantSmtp.username}
+                      onChange={handleSmtpChange}
+                      className="bg-white text-xs"
+                    />
                   </div>
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Address</label>
-                  <textarea
-                    rows="2"
-                    placeholder="Enter street, city, state, zip code..."
-                    className="form-control"
-                    style={{ resize: 'vertical' }}
-                    value={form.address}
-                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-neutral-700">{_t("SMTP Password *")}</label>
+                  <Input
+                    type="password"
+                    required
+                    name="password"
+                    placeholder={_t("SMTP App Password")}
+                    value={tenantSmtp.password}
+                    onChange={handleSmtpChange}
+                    className="bg-white text-xs font-mono"
                   />
                 </div>
 
-                <div className="form-group" style={{ marginTop: '16px' }}>
-                  <label className="form-label">Provision Applications</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '8px' }}>
-                    {[
-                      { id: 'crm', name: 'Lead & Sales (CRM)' },
-                      { id: 'hrms', name: 'HR Management (HRMS)' },
-                      { id: 'accounting', name: 'Financial Ledger (Accounting)' },
-                      { id: 'inventory', name: 'Warehouse (Inventory)' },
-                      { id: 'servicedesk', name: 'Service Desk & Ticketing' }
-                    ].map(app => {
-                      const isSelected = form.apps.some(a => a.app_id === app.id);
-                      const selectedApp = form.apps.find(a => a.app_id === app.id) || {};
-                      const availablePlans = appPlans.filter(p => p.app_id === app.id);
-                      
-                      return (
-                        <div key={app.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', color: 'var(--text-primary)' }}>
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={smtpTesting}
+                      onClick={handleTestConnection}
+                      className="text-xs cursor-pointer h-8"
+                    >
+                      {smtpTesting ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                          <span>{_t("Testing...")}</span>
+                        </>
+                      ) : (
+                        <span>{_t("Test Connection")}</span>
+                      )}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowTestModal(true)}
+                      className="text-xs cursor-pointer h-8"
+                    >
+                      {_t("Send Test Email")}
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsConfigModalOpen(false)}
+                      className="text-xs cursor-pointer h-8"
+                    >
+                      {_t("Cancel")}
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={smtpSaving}
+                      className="text-xs bg-neutral-900 hover:bg-neutral-800 text-white font-semibold cursor-pointer shadow-sm h-8 flex items-center gap-1.5"
+                    >
+                      {smtpSaving ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>{_t("Saving...")}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-3.5 w-3.5" />
+                          <span>{_t("Save SMTP")}</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {/* TAB 3: APPLICATION ACCESS & LICENSES */}
+            {configTab === 'Apps' && (
+              <form onSubmit={handleSaveOrganization} className="space-y-4 pt-1">
+                <p className="text-xs text-neutral-500">
+                  {_t("Select which modular applications this organization has active licenses for. Users within this tenant will only access checked systems.")}
+                </p>
+
+                <div className="space-y-2.5">
+                  {availableAppsList.map(app => {
+                    const isSelected = tenantForm.apps.some(a => a.app_id === app.id);
+                    const selectedApp = tenantForm.apps.find(a => a.app_id === app.id) || {};
+                    const availablePlans = appPlans.filter(p => p.app_id === app.id);
+
+                    return (
+                      <div
+                        key={app.id}
+                        className={cn(
+                          "p-3 rounded-xl border transition-all space-y-2",
+                          isSelected ? "bg-neutral-50/70 border-neutral-900/30 shadow-xs" : "bg-white border-neutral-200/80"
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <label className="flex items-start gap-2.5 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={isSelected}
                               onChange={(e) => {
                                 let newApps;
                                 if (e.target.checked) {
-                                  newApps = [...form.apps, { app_id: app.id, plan_id: availablePlans.length > 0 ? availablePlans[0].id : null }];
+                                  newApps = [...tenantForm.apps, { app_id: app.id, plan_id: availablePlans.length > 0 ? availablePlans[0].id : null }];
                                 } else {
-                                  newApps = form.apps.filter(x => x.app_id !== app.id);
+                                  newApps = tenantForm.apps.filter(x => x.app_id !== app.id);
                                 }
-                                setForm({ ...form, apps: newApps });
+                                setTenantForm({ ...tenantForm, apps: newApps });
                               }}
-                              style={{ accentColor: 'var(--accent-cyan)' }}
+                              className="mt-0.5 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 h-4 w-4"
                             />
-                            {app.name}
+                            <div>
+                              <div className="text-xs font-bold text-neutral-900">{app.name}</div>
+                              <div className="text-[11px] text-neutral-500 mt-0.5">{app.desc}</div>
+                            </div>
                           </label>
-                          {isSelected && availablePlans.length > 0 && (
+
+                          {isSelected && (
+                            <Badge variant="outline" className="text-[10px] font-bold uppercase bg-white">
+                              {_t("Enabled")}
+                            </Badge>
+                          )}
+                        </div>
+
+                        {isSelected && availablePlans.length > 0 && (
+                          <div className="pl-7 pt-1 flex items-center gap-2">
+                            <span className="text-[11px] font-semibold text-neutral-500">{_t("Pricing Plan:")}</span>
                             <select
                               value={selectedApp.plan_id || ''}
                               onChange={(e) => {
-                                const newApps = form.apps.map(a => a.app_id === app.id ? { ...a, plan_id: parseInt(e.target.value) || null } : a);
-                                setForm({ ...form, apps: newApps });
+                                const newApps = tenantForm.apps.map(a => a.app_id === app.id ? { ...a, plan_id: parseInt(e.target.value) || null } : a);
+                                setTenantForm({ ...tenantForm, apps: newApps });
                               }}
-                              className="form-control"
-                              style={{ padding: '4px 8px', fontSize: '11px', marginLeft: '22px', height: 'auto', width: 'calc(100% - 22px)' }}
+                              className="h-7 text-xs font-medium rounded-md border border-neutral-200 bg-white px-2 cursor-pointer"
                             >
-                              <option value="">No Plan</option>
+                              <option value="">{_t("No Plan Selected")}</option>
                               {availablePlans.map(p => (
-                                <option key={p.id} value={p.id}>{p.plan_name} (${p.base_fee}/{p.billing_cycle === 'Monthly' ? 'mo' : 'yr'})</option>
+                                <option key={p.id} value={p.id}>{p.plan_name} (${p.base_fee}/{p.billing_cycle === 'Monthly' ? _t("mo") : _t("yr")})</option>
                               ))}
                             </select>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-              
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setIsModalOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="modal-btn primary">
-                  Create Tenant &amp; Admin
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      , document.body)}
-
-      {/* CONFIG TENANT MODAL */}
-      {isConfigModalOpen && selectedTenant && createPortal(
-        <div className="modal-overlay" onClick={() => setIsConfigModalOpen(false)}>
-          <div className="modal-container large" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Configure {selectedTenant.name}</h3>
-              <button className="modal-close-btn" onClick={() => setIsConfigModalOpen(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            
-            {/* Tab Navigation */}
-            <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--bg-card-hover)' }}>
-              <button 
-                onClick={() => setConfigTab('Organization')}
-                style={{
-                  padding: '12px 24px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  border: 'none',
-                  background: 'none',
-                  color: configTab === 'Organization' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                  borderBottom: configTab === 'Organization' ? '2px solid var(--accent-cyan)' : 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                Organization Settings
-              </button>
-              <button 
-                onClick={() => setConfigTab('SMTP')}
-                style={{
-                  padding: '12px 24px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  border: 'none',
-                  background: 'none',
-                  color: configTab === 'SMTP' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                  borderBottom: configTab === 'SMTP' ? '2px solid var(--accent-cyan)' : 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                SMTP Settings
-              </button>
-              <button 
-                onClick={() => setConfigTab('Apps')}
-                style={{
-                  padding: '12px 24px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  border: 'none',
-                  background: 'none',
-                  color: configTab === 'Apps' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                  borderBottom: configTab === 'Apps' ? '2px solid var(--accent-cyan)' : 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                Application Access
-              </button>
-            </div>
-
-            <div className="modal-body">
-              {configTab === 'Organization' ? (
-                <form onSubmit={handleSaveOrganization}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div className="form-group">
-                      <label className="form-label">Organization Name *</label>
-                      <input
-                        type="text"
-                        required
-                        className="form-control"
-                        value={tenantForm.name}
-                        onChange={(e) => setTenantForm({ ...tenantForm, name: e.target.value })}
-                      />
-                    </div>
-                    
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="form-label">Currency Name</label>
-                        <select 
-                          className="form-control"
-                          value={tenantForm.currency_name}
-                          onChange={handleCurrencyChange}
-                        >
-                          {currenciesList.map((c, i) => (
-                            <option key={i} value={c.name}>{c.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Currency Symbol</label>
-                        <input
-                          type="text"
-                          className="form-control"
-                          readOnly
-                          style={{ background: 'var(--bg-card-hover)' }}
-                          value={tenantForm.currency_symbol}
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-                      <button type="button" className="modal-btn secondary" onClick={() => setIsConfigModalOpen(false)}>
-                        Cancel
-                      </button>
-                      <button type="submit" className="modal-btn primary">
-                        <Save size={14} style={{ marginRight: 6 }} /> Save Organization
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              ) : configTab === 'SMTP' ? (
-                <form onSubmit={handleSaveSmtp}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="form-label">SMTP Host *</label>
-                        <input
-                          type="text"
-                          required
-                          name="host"
-                          placeholder="smtp.hostinger.com"
-                          className="form-control"
-                          value={tenantSmtp.host}
-                          onChange={handleSmtpChange}
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">SMTP Port *</label>
-                        <input
-                          type="number"
-                          required
-                          name="port"
-                          placeholder="465"
-                          className="form-control"
-                          value={tenantSmtp.port}
-                          onChange={handleSmtpChange}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="form-label">Encryption Protocol</label>
-                        <select
-                          name="encryption"
-                          className="form-control"
-                          value={tenantSmtp.encryption}
-                          onChange={handleSmtpChange}
-                        >
-                          <option value="ssl">SSL (Recommended)</option>
-                          <option value="tls">STARTTLS</option>
-                          <option value="none">None</option>
-                        </select>
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">Sender Email *</label>
-                        <input
-                          type="email"
-                          required
-                          name="from_email"
-                          placeholder="noreply@example.com"
-                          className="form-control"
-                          value={tenantSmtp.from_email}
-                          onChange={handleSmtpChange}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-row">
-                      <div className="form-group">
-                        <label className="form-label">Sender Name *</label>
-                        <input
-                          type="text"
-                          required
-                          name="from_name"
-                          placeholder="SAR Workforce Admin"
-                          className="form-control"
-                          value={tenantSmtp.from_name}
-                          onChange={handleSmtpChange}
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label className="form-label">SMTP Username *</label>
-                        <input
-                          type="text"
-                          required
-                          name="username"
-                          placeholder="SMTP login email"
-                          className="form-control"
-                          value={tenantSmtp.username}
-                          onChange={handleSmtpChange}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">SMTP Password *</label>
-                      <input
-                        type="password"
-                        required
-                        name="password"
-                        placeholder="SMTP login password"
-                        className="form-control"
-                        value={tenantSmtp.password}
-                        onChange={handleSmtpChange}
-                      />
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                          type="button"
-                          className="modal-btn secondary"
-                          disabled={smtpTesting}
-                          onClick={handleTestConnection}
-                        >
-                          {smtpTesting ? 'Testing...' : 'Test Connection'}
-                        </button>
-                        <button
-                          type="button"
-                          className="modal-btn secondary"
-                          onClick={() => setShowTestModal(true)}
-                        >
-                          Send Test Email
-                        </button>
-                      </div>
-                      <div style={{ display: 'flex', gap: '12px' }}>
-                        <button type="button" className="modal-btn secondary" onClick={() => setIsConfigModalOpen(false)}>
-                          Cancel
-                        </button>
-                        <button type="submit" className="modal-btn primary" disabled={smtpSaving}>
-                          {smtpSaving ? 'Saving...' : <><Save size={14} style={{ marginRight: 6 }} /> Save SMTP</>}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </form>
-              ) : (
-                <form onSubmit={handleSaveOrganization}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                      Select which applications/modules this tenant has access to. Users of this tenant will only see and be able to open the selected applications.
-                    </p>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', background: 'var(--bg-card-hover)', padding: '20px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                      {[
-                        { id: 'crm', name: 'Lead & Sales Intelligence (CRM)', desc: 'Pipeline management, activity logging, and revenue analytics.' },
-                        { id: 'hrms', name: 'Human Resource Management (HRMS)', desc: 'Employee directory, attendance trackers, leaves, and payroll.' },
-                        { id: 'accounting', name: 'Double-Entry Financial Ledger', desc: 'Invoicing, bookkeeping accounts, and tax reporting.' },
-                        { id: 'inventory', name: 'Smart Inventory & Warehouse Control', desc: 'Stock levels, barcode cataloging, and purchase orders.' },
-                        { id: 'servicedesk', name: 'Service Desk & Ticketing', desc: 'Internal ticketing, SLA tracking, agent queues, and resolution analytics.' }
-                      ].map(app => {
-                        const isSelected = tenantForm.apps.some(a => a.app_id === app.id);
-                        const selectedApp = tenantForm.apps.find(a => a.app_id === app.id) || {};
-                        const availablePlans = appPlans.filter(p => p.app_id === app.id);
-
-                        return (
-                          <div key={app.id} style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', background: isSelected ? 'rgba(34, 211, 238, 0.04)' : 'transparent', transition: 'all 0.2s' }}>
-                            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: 'pointer' }}>
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={(e) => {
-                                  let newApps;
-                                  if (e.target.checked) {
-                                    newApps = [...tenantForm.apps, { app_id: app.id, plan_id: availablePlans.length > 0 ? availablePlans[0].id : null }];
-                                  } else {
-                                    newApps = tenantForm.apps.filter(x => x.app_id !== app.id);
-                                  }
-                                  setTenantForm({ ...tenantForm, apps: newApps });
-                                }}
-                                style={{ marginTop: '3px', accentColor: 'var(--accent-cyan)' }}
-                              />
-                              <div>
-                                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{app.name}</div>
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>{app.desc}</div>
-                              </div>
-                            </label>
-                            
-                            {isSelected && availablePlans.length > 0 && (
-                              <div style={{ marginLeft: '26px', marginTop: '4px' }}>
-                                <label style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'block', marginBottom: '4px' }}>Pricing Plan Tier:</label>
-                                <select
-                                  value={selectedApp.plan_id || ''}
-                                  onChange={(e) => {
-                                    const newApps = tenantForm.apps.map(a => a.app_id === app.id ? { ...a, plan_id: parseInt(e.target.value) || null } : a);
-                                    setTenantForm({ ...tenantForm, apps: newApps });
-                                  }}
-                                  className="form-control"
-                                  style={{ padding: '6px 10px', fontSize: '12px' }}
-                                >
-                                  <option value="">No Plan Selected</option>
-                                  {availablePlans.map(p => (
-                                    <option key={p.id} value={p.id}>{p.plan_name} (${p.base_fee}/{p.billing_cycle === 'Monthly' ? 'mo' : 'yr'})</option>
-                                  ))}
-                                </select>
-                              </div>
-                            )}
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-                      <button type="button" className="modal-btn secondary" onClick={() => setIsConfigModalOpen(false)}>
-                        Cancel
-                      </button>
-                      <button type="submit" className="modal-btn primary">
-                        <Save size={14} style={{ marginRight: 6 }} /> Save Application Access
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      , document.body)}
-
-      {/* TEST EMAIL MODAL */}
-      {showTestModal && createPortal(
-        <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={() => setShowTestModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Send SMTP Test Email</h3>
-              <button className="modal-close-btn" onClick={() => setShowTestModal(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleSendTestEmail}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div className="form-group">
-                  <label className="form-label">Recipient Email Address *</label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="Enter email to receive test"
-                    className="form-control"
-                    value={testEmail}
-                    onChange={(e) => setTestEmail(e.target.value)}
-                  />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowTestModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="modal-btn primary" disabled={smtpSendingTest}>
-                  {smtpSendingTest ? 'Sending...' : <><Send size={14} style={{ marginRight: 6 }} /> Send Test</>}
-                </button>
-              </div>
-            </form>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsConfigModalOpen(false)}
+                    className="text-xs cursor-pointer"
+                  >
+                    {_t("Cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    className="text-xs bg-neutral-900 hover:bg-neutral-800 text-white font-semibold cursor-pointer shadow-sm flex items-center gap-1.5"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>{_t("Save Application Access")}</span>
+                  </Button>
+                </DialogFooter>
+              </form>
+            )}
+
+            {/* TAB 4: TENANT SECURITY & 2FA CONTROLS */}
+            {configTab === 'Security' && (
+              <form onSubmit={handleSaveTenantSecurity} className="space-y-4 pt-1">
+                <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-200/80 text-xs text-indigo-900 space-y-1">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                    <span>{_t("Tenant-Isolated Authentication Policy")}</span>
+                  </div>
+                  <p className="text-[11px] text-indigo-700 leading-relaxed">
+                    {_t("These controls apply")} <strong>{_t("only")}</strong> {_t("to users belonging to")} <strong>{selectedTenant.name}</strong>. Superadmin and other organizations are not affected.
+                  </p>
+                </div>
+
+                {securityLoading ? (
+                  <div className="py-8 text-center text-xs text-neutral-500 flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {_t("Loading tenant security settings...")}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-neutral-200/80 bg-neutral-50/50 hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <div>
+                        <div className="text-xs font-bold text-neutral-900">
+                          {_t("Require Email OTP Verification (2-Factor Authentication)")}
+                        </div>
+                        <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
+                          {_t("Enable or disable 2-step email OTP verification for all users of this tenant when signing in.")}
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={!!tenantSecurity.enforce_2fa}
+                        onChange={e => setTenantSecurity(prev => ({ ...prev, enforce_2fa: e.target.checked }))}
+                        className="mt-1 h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-neutral-200/80 bg-neutral-50/50 hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <div>
+                        <div className="text-xs font-bold text-neutral-900">
+                          {_t("Sign-in & New Device Email Alerts")}
+                        </div>
+                        <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
+                          {_t("Send automated sign-in security alert emails to this tenant's users when logging in from a new browser or device.")}
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={!!tenantSecurity.new_device_alert}
+                        onChange={e => setTenantSecurity(prev => ({ ...prev, new_device_alert: e.target.checked }))}
+                        className="mt-1 h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-neutral-200/80 bg-neutral-50/50 hover:bg-neutral-50 cursor-pointer transition-colors">
+                      <div>
+                        <div className="text-xs font-bold text-neutral-900">
+                          {_t("Enforce Single Active Session")}
+                        </div>
+                        <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
+                          {_t("Automatically revoke older active sessions when a user logs in from a new device.")}
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={!!tenantSecurity.single_session_only}
+                        onChange={e => setTenantSecurity(prev => ({ ...prev, single_session_only: e.target.checked }))}
+                        className="mt-1 h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsConfigModalOpen(false)}
+                    className="text-xs cursor-pointer"
+                  >
+                    {_t("Cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={securitySaving || securityLoading}
+                    className="text-xs bg-neutral-900 hover:bg-neutral-800 text-white font-semibold cursor-pointer shadow-sm flex items-center gap-1.5"
+                  >
+                    {securitySaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                    <span>{_t("Save Security Settings")}</span>
+                  </Button>
+                </DialogFooter>
+              </form>
+            )}
           </div>
-        </div>
-      , document.body)}
-    </>
+        )}
+      </Dialog>
+
+      {/* SEND TEST EMAIL MODAL */}
+      <Dialog 
+        open={showTestModal} 
+        onClose={() => setShowTestModal(false)} 
+        maxWidth="md"
+      >
+        <DialogHeader>
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-lg bg-neutral-100 text-neutral-800">
+              <Send className="h-5 w-5" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-bold text-neutral-900">
+                {_t("Send SMTP Test Email")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Verify deliverability by dispatching a test message to a specified mailbox.")}
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <form onSubmit={handleSendTestEmail} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-neutral-700">{_t("Recipient Email Address *")}</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+              <Input
+                type="email"
+                required
+                placeholder={_t("test@domain.com")}
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                className="pl-9 bg-white text-xs"
+                autoFocus
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowTestModal(false)}
+              className="text-xs cursor-pointer"
+            >
+              {_t("Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              disabled={smtpSendingTest}
+              className="text-xs bg-neutral-900 hover:bg-neutral-800 text-white font-semibold cursor-pointer shadow-sm flex items-center gap-1.5"
+            >
+              {smtpSendingTest ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{_t("Sending...")}</span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{_t("Dispatch Test Email")}</span>
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+    </div>
   );
 };
 

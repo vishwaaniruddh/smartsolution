@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_01"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg01" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#11131A"/>
+  <stop offset="100%" stop-color="#06070B"/>
+</linearGradient>
+<linearGradient id="fg01" x1="260" y1="220" x2="780" y2="800" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#38BDF8"/>
+  <stop offset="50%" stop-color="#6366F1"/>
+  <stop offset="100%" stop-color="#4F46E5"/>
+</linearGradient>
+<linearGradient id="hi01" x1="296" y1="232" x2="720" y2="500" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_01)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg01)"/>
+        <line x1="128" y1="0" x2="128" y2="1024" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="0" y1="128" x2="1024" y2="128" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="256" y1="0" x2="256" y2="1024" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="0" y1="256" x2="1024" y2="256" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="384" y1="0" x2="384" y2="1024" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="0" y1="384" x2="1024" y2="384" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="512" y1="0" x2="512" y2="1024" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="0" y1="512" x2="1024" y2="512" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="640" y1="0" x2="640" y2="1024" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="0" y1="640" x2="1024" y2="640" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="768" y1="0" x2="768" y2="1024" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="0" y1="768" x2="1024" y2="768" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="896" y1="0" x2="896" y2="1024" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+<line x1="0" y1="896" x2="1024" y2="896" stroke="#818CF8" stroke-opacity="0.05" stroke-width="2"/>
+        <rect x="44" y="44" width="936" height="936" rx="192" stroke="#ffffff" stroke-opacity="0.08" stroke-width="3"/>
+        <path d="M296 232 H518 C696 232 786 340 786 512 C786 684 696 792 518 792 H360 L296 728 Z" fill="url(#fg01)"/>
+        <path d="M430 358 V666 H514 C612 666 656 608 656 512 C656 416 612 358 514 358 Z" fill="#080A10"/>
+        <path d="M296 232 L430 358 V666 L296 728 Z" fill="url(#hi01)"/>
+        <circle cx="516" cy="512" r="34" fill="#22D3EE"/>
+      
+</g>
+</svg>

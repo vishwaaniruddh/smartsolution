@@ -3,6 +3,7 @@ import {
   Search, BookOpen, Users, Wrench, GitBranch,
   BarChart3, Puzzle, MessageCircle
 } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 
 const categories = [
   { icon: BookOpen, label: 'Getting\nStarted' },
@@ -32,14 +33,15 @@ const forums = [
 ];
 
 const HelpCenter = () => {
+  const { t: _t } = useI18n();
   return (
     <div>
       {/* Hero */}
       <div className="help-hero">
-        <h1>CRM Help &amp; Support Center</h1>
+        <h1>{_t("CRM Help & Support Center")}</h1>
         <div className="help-search">
-          <input type="text" placeholder="Search our knowledge base..." />
-          <button>Search</button>
+          <input type="text" placeholder={_t("Search our knowledge base...")} />
+          <button>{_t("Search")}</button>
         </div>
 
         <div className="help-categories">
@@ -56,7 +58,7 @@ const HelpCenter = () => {
       <div className="help-content-grid">
         {/* Recent Articles */}
         <div className="help-section">
-          <h3>Recent Articles</h3>
+          <h3>{_t("Recent Articles")}</h3>
           <ul className="help-article-list">
             {articles.map((a, i) => (
               <li key={i}>{a}</li>
@@ -66,7 +68,7 @@ const HelpCenter = () => {
 
         {/* Community Forums */}
         <div className="help-section">
-          <h3>Community Forums</h3>
+          <h3>{_t("Community Forums")}</h3>
           {forums.map((f, i) => (
             <div className="community-link" key={i}>
               <span>{f.name}</span>
@@ -77,25 +79,25 @@ const HelpCenter = () => {
 
         {/* Raise a Ticket */}
         <div className="help-section">
-          <h3>Raise a Ticket</h3>
+          <h3>{_t("Raise a Ticket")}</h3>
           <div className="help-ticket-form">
-            <input type="text" placeholder="Subject" />
-            <textarea placeholder="Description" />
+            <input type="text" placeholder={_t("Subject")} />
+            <textarea placeholder={_t("Description")} />
             <select>
-              <option>Category</option>
-              <option>Bug Report</option>
-              <option>Feature Request</option>
-              <option>General Inquiry</option>
+              <option>{_t("Category")}</option>
+              <option>{_t("Bug Report")}</option>
+              <option>{_t("Feature Request")}</option>
+              <option>{_t("General Inquiry")}</option>
             </select>
             <input type="file" style={{ fontSize: '12px', color: 'var(--text-muted)' }} />
-            <button className="submit-ticket-btn">Submit Ticket</button>
+            <button className="submit-ticket-btn">{_t("Submit Ticket")}</button>
           </div>
         </div>
       </div>
 
       {/* Chat Support Button */}
       <button className="chat-support-btn">
-        <MessageCircle size={18} /> Chat with Support
+        <MessageCircle size={18} /> {_t("Chat with Support")}
       </button>
     </div>
   );

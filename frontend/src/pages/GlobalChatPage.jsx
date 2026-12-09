@@ -1,14 +1,32 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Search, UserCircle, Send, Info, X, Check, CheckCheck, MessageSquare, Paperclip, FileText, Image as ImageIcon, Phone, Video as VideoIcon, ChevronLeft } from 'lucide-react';
+import { 
+  Search, Send, Info, X, Check, CheckCheck, Paperclip, 
+  FileText, Image as ImageIcon, Phone, Video as VideoIcon, 
+  ChevronLeft, Smile, Mic, MoreVertical, CircleDashed, 
+  MessageSquarePlus, Lock, Download, ExternalLink, ShieldCheck, 
+  Users, CheckCircle2, Copy
+} from 'lucide-react';
 import { apiBaseUrl } from '../utils/env.js';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
+
+const QUICK_EMOJIS = [
+  '😀', '😃', '😄', '😁', '😅', '😂', '🤣', '😊', 
+  '😇', '🙂', '😉', '😍', '🥰', '😘', '😋', '😎', 
+  '🥳', '😏', '👍', '👎', '👏', '🙌', '🙏', '🤝', 
+  '🔥', '⭐', '🎉', '🚀', '💼', '📊', '📞', '✉️', 
+  '💡', '✅', '❌', '⚠️', '❤️', '💯', '✨', '☕'
+];
 
 const GlobalChatPage = () => {
+  const { t: _t } = useI18n();
   const { user: currentUser } = useAuth();
   const { setCallState, setCallData, socket } = useOutletContext() || {};
+  
   const [contacts, setContacts] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'unread', 'online'
   const [loading, setLoading] = useState(true);
   
   const [activeChatUser, setActiveChatUser] = useState(null);
@@ -16,12 +34,26 @@ const GlobalChatPage = () => {
   const [messageText, setMessageText] = useState('');
   const [attachment, setAttachment] = useState(null);
   
-  const [showInfoModal, setShowInfoModal] = useState(false);
+  const [showInfoDrawer, setShowInfoDrawer] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [inChatSearchOpen, setInChatSearchOpen] = useState(false);
+  const [inChatSearchTerm, setInChatSearchTerm] = useState('');
+  const [showLeftMenu, setShowLeftMenu] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
   
+  const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const photoInputRef = useRef(null);
+  const textareaRef = useRef(null);
+  const activeChatUserRef = useRef(activeChatUser);
+  const typingTimeoutRef = useRef(null);
+
   useEffect(() => {
-    // Override .page-content styles globally while chat is open
+    // Override .page-content layout while WhatsApp chat is open to occupy 100% full height
     const style = document.createElement('style');
     style.innerHTML = `
       .page-content {
@@ -29,6 +61,18 @@ const GlobalChatPage = () => {
         overflow: hidden !important;
         display: flex !important;
         flex-direction: column !important;
+        height: 100% !important;
+        background: #f0f2f5 !important;
+      }
+      .whatsapp-scroll::-webkit-scrollbar {
+        width: 6px !important;
+      }
+      .whatsapp-scroll::-webkit-scrollbar-thumb {
+        background: rgba(11, 20, 26, 0.2) !important;
+        border-radius: 4px !important;
+      }
+      .whatsapp-scroll::-webkit-scrollbar-track {
+        background: transparent !important;
       }
     `;
     document.head.appendChild(style);
@@ -40,12 +84,6 @@ const GlobalChatPage = () => {
       document.head.removeChild(style);
     };
   }, []);
-  
-  const messagesEndRef = useRef(null);
-  const fileInputRef = useRef(null);
-  
-  const activeChatUserRef = useRef(activeChatUser);
-  const typingTimeoutRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -92,6 +130,10 @@ const GlobalChatPage = () => {
   useEffect(() => {
     activeChatUserRef.current = activeChatUser;
     setPartnerTyping(false);
+    setShowEmojiPicker(false);
+    setShowAttachMenu(false);
+    setInChatSearchOpen(false);
+    setInChatSearchTerm('');
     if (activeChatUser) {
       fetchHistory(activeChatUser.id);
       // Mark read locally in contacts count
@@ -140,7 +182,8 @@ const GlobalChatPage = () => {
             return {
               ...c,
               unread_count: (c.unread_count || 0) + 1,
-              last_message_time: message.created_at
+              last_message_time: message.created_at,
+              last_message: message.message
             };
           }
           return c;
@@ -153,7 +196,8 @@ const GlobalChatPage = () => {
           if (c.id === message.sender_id || c.id === message.receiver_id) {
             return {
               ...c,
-              last_message_time: message.created_at
+              last_message_time: message.created_at,
+              last_message: message.message
             };
           }
           return c;
@@ -230,7 +274,6 @@ const GlobalChatPage = () => {
         });
         const data = await res.json();
         if (data.success) {
-          // Add the message to our local state so we see it immediately
           setMessages(prev => [...prev, data.data]);
         }
       } catch (err) {
@@ -242,7 +285,7 @@ const GlobalChatPage = () => {
   const handleTextareaChange = (e) => {
     setMessageText(e.target.value);
     e.target.style.height = 'auto';
-    e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
+    e.target.style.height = Math.min(e.target.scrollHeight, 130) + 'px';
 
     if (socket && activeChatUser) {
       socket.emit('typing', { to: activeChatUser.id, isTyping: true });
@@ -256,7 +299,7 @@ const GlobalChatPage = () => {
   };
 
   const handleSendMessage = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if ((!messageText.trim() && !attachment) || !activeChatUser) return;
 
     const msgText = messageText;
@@ -264,9 +307,11 @@ const GlobalChatPage = () => {
     
     setMessageText('');
     setAttachment(null);
+    setShowEmojiPicker(false);
+    setShowAttachMenu(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
-    const textarea = document.getElementById('chat-textarea');
-    if (textarea) textarea.style.height = 'auto';
+    if (photoInputRef.current) photoInputRef.current.value = '';
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
     
     const tempMsg = {
       id: 'temp-' + Date.now(),
@@ -306,6 +351,7 @@ const GlobalChatPage = () => {
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       setAttachment(e.target.files[0]);
+      setShowAttachMenu(false);
     }
   };
 
@@ -314,611 +360,990 @@ const GlobalChatPage = () => {
     return /\.(jpg|jpeg|png|gif|webp)$/i.test(fileName);
   };
 
+  const formatContactTime = (dateString) => {
+    if (!dateString) return '';
+    const d = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - d;
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (d.toDateString() === now.toDateString()) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } else if (diffDays === 1) {
+      return 'Yesterday';
+    } else if (diffDays < 7) {
+      return d.toLocaleDateString([], { weekday: 'short' });
+    } else {
+      return d.toLocaleDateString([], { month: 'numeric', day: 'numeric', year: '2-digit' });
+    }
+  };
+
+  const formatMessageDate = (dateString) => {
+    const d = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+
+    if (d.toDateString() === today.toDateString()) return 'TODAY';
+    if (d.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined }).toUpperCase();
+  };
+
+  const handleEmojiClick = (emoji) => {
+    setMessageText(prev => prev + emoji);
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  };
+
+  const handleCopyContactInfo = (text) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    setCopiedText(true);
+    setTimeout(() => setCopiedText(false), 2000);
+  };
+
+  // Filter contacts
   const filteredContacts = contacts.filter(u => {
     const fullName = `${u.first_name || ''} ${u.last_name || ''}`.toLowerCase();
     const email = (u.email || '').toLowerCase();
     const term = searchTerm.toLowerCase();
-    return fullName.includes(term) || email.includes(term);
+    const matchesSearch = fullName.includes(term) || email.includes(term);
+
+    if (!matchesSearch) return false;
+    if (activeFilter === 'unread') return (u.unread_count || 0) > 0;
+    if (activeFilter === 'online') return !!u.isOnline;
+    return true;
   }).sort((a, b) => {
     const dateA = a.last_message_time ? new Date(a.last_message_time).getTime() : 0;
     const dateB = b.last_message_time ? new Date(b.last_message_time).getTime() : 0;
     return dateB - dateA;
   });
 
+  const filteredMessages = messages.filter(m => {
+    if (!inChatSearchTerm.trim()) return true;
+    return (m.message || '').toLowerCase().includes(inChatSearchTerm.toLowerCase()) ||
+           (m.attachment_name || '').toLowerCase().includes(inChatSearchTerm.toLowerCase());
+  });
+
+  const unreadTotal = contacts.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+
   return (
-    <div className="animate-in" style={{ 
-      flex: 1,
-      width: '100%',
-      display: 'flex', 
-      background: 'var(--bg-main)', 
-      overflow: 'hidden' 
-    }}>
-      
-      {/* Left Panel: Contacts List */}
-      <div style={{
-        width: isMobile ? '100%' : '320px',
-        background: 'var(--bg-card)',
-        borderRight: '1px solid var(--border)',
-        display: (isMobile && activeChatUser) ? 'none' : 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden'
-      }}>
-        <div style={{ padding: '16px', borderBottom: '1px solid var(--border)' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '12px' }}>Chats</h2>
-          <div style={{ position: 'relative' }}>
-            <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              placeholder="Search or start new chat"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '8px 12px 8px 34px',
-                borderRadius: '6px',
-                border: 'none',
-                background: 'var(--bg-hover)',
-                color: 'var(--text-primary)',
-                outline: 'none',
-                fontSize: '13px'
+    <div className="flex-1 w-full h-full flex overflow-hidden bg-[#f0f2f5] select-none font-sans antialiased text-[#111b21]">
+
+      {/* Hidden file inputs */}
+      <input 
+        type="file" 
+        ref={fileInputRef}
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+      />
+      <input 
+        type="file" 
+        accept="image/*,video/*"
+        ref={photoInputRef}
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+      />
+
+      {/* ========================================================= */}
+      {/* LEFT PANEL: WHATSAPP CHATS SIDEBAR (Width: 400px) */}
+      {/* ========================================================= */}
+      <div 
+        className={`h-full bg-white border-r border-[#d1d7db] flex flex-col transition-all z-20 ${
+          isMobile ? (activeChatUser ? 'hidden' : 'w-full') : 'w-[400px] min-w-[360px] max-w-[420px]'
+        }`}
+      >
+        {/* Left Header Bar */}
+        <div className="h-[60px] bg-[#f0f2f5] px-4 flex items-center justify-between border-b border-[#d1d7db] flex-shrink-0">
+          {/* Current User Profile */}
+          <div className="flex items-center gap-3">
+            <div className="relative cursor-pointer" title={currentUser?.first_name ? `${currentUser.first_name} (You)` : _t("You")}>
+              {currentUser?.profile_photo ? (
+                <img 
+                  src={currentUser.profile_photo.startsWith('http') ? currentUser.profile_photo : `${apiBaseUrl}/${currentUser.profile_photo}`}
+                  alt="avatar"
+                  className="w-10 h-10 rounded-full object-cover ring-1 ring-black/5"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-[#00a884] text-white flex items-center justify-center font-semibold text-sm shadow-xs">
+                  {currentUser?.first_name?.charAt(0) || 'U'}{currentUser?.last_name?.charAt(0) || ''}
+                </div>
+              )}
+              <span className="absolute bottom-0 right-0 w-3 h-3 bg-[#25d366] border-2 border-[#f0f2f5] rounded-full" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[14px] font-semibold text-[#111b21] leading-tight">
+                {currentUser?.first_name || 'Enterprise'} {currentUser?.last_name || 'User'}
+              </span>
+              <span className="text-[11px] text-[#667781] leading-tight">
+                {_t("SAR Connected")}
+              </span>
+            </div>
+          </div>
+
+          {/* Action Icons */}
+          <div className="flex items-center gap-1 text-[#54656f]">
+            <button 
+              className="p-2 hover:bg-[#00000010] rounded-full transition-colors cursor-pointer"
+              title={_t("Status")}
+            >
+              <CircleDashed size={20} />
+            </button>
+            <button 
+              className="p-2 hover:bg-[#00000010] rounded-full transition-colors cursor-pointer"
+              title={_t("New Chat")}
+              onClick={() => {
+                const el = document.getElementById('whatsapp-contact-search');
+                if (el) el.focus();
               }}
-            />
+            >
+              <MessageSquarePlus size={20} />
+            </button>
+            <div className="relative">
+              <button 
+                onClick={() => setShowLeftMenu(!showLeftMenu)}
+                className="p-2 hover:bg-[#00000010] rounded-full transition-colors cursor-pointer"
+                title={_t("Menu")}
+              >
+                <MoreVertical size={20} />
+              </button>
+              {showLeftMenu && (
+                <>
+                  <div 
+                    className="fixed inset-0 z-30" 
+                    onClick={() => setShowLeftMenu(false)}
+                  />
+                  <div className="absolute right-0 top-11 bg-white shadow-xl rounded-md py-2 w-48 border border-neutral-100 z-40 text-sm text-[#111b21] animate-in fade-in duration-100">
+                    <button 
+                      onClick={() => { setActiveFilter('all'); setShowLeftMenu(false); }}
+                      className="w-full text-left px-4 py-2 hover:bg-[#f5f6f6] flex items-center justify-between"
+                    >
+                      <span>{_t("All Chats")}</span>
+                      <span className="text-xs text-neutral-400">{contacts.length}</span>
+                    </button>
+                    <button 
+                      onClick={() => { setActiveFilter('unread'); setShowLeftMenu(false); }}
+                      className="w-full text-left px-4 py-2 hover:bg-[#f5f6f6] flex items-center justify-between"
+                    >
+                      <span>{_t("Unread")}</span>
+                      {unreadTotal > 0 && (
+                        <span className="bg-[#25d366] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                          {unreadTotal}
+                        </span>
+                      )}
+                    </button>
+                    <button 
+                      onClick={() => { setActiveFilter('online'); setShowLeftMenu(false); }}
+                      className="w-full text-left px-4 py-2 hover:bg-[#f5f6f6] flex items-center justify-between"
+                    >
+                      <span>{_t("Online Team")}</span>
+                      <span className="w-2 h-2 rounded-full bg-[#25d366]" />
+                    </button>
+                    <div className="h-px bg-neutral-100 my-1" />
+                    <button 
+                      onClick={() => { fetchContacts(); setShowLeftMenu(false); }}
+                      className="w-full text-left px-4 py-2 hover:bg-[#f5f6f6]"
+                    >
+                      {_t("Refresh Contacts")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto' }}>
-          {loading ? (
-            <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>Loading contacts...</div>
-          ) : filteredContacts.length > 0 ? (
-            filteredContacts.map(contact => (
-              <div 
-                key={contact.id} 
-                onClick={() => { setActiveChatUser(contact); fetchHistory(contact.id); }}
-                style={{ 
-                  padding: '12px 16px', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: '12px', 
-                  cursor: 'pointer',
-                  borderBottom: '1px solid var(--border-light)',
-                  background: activeChatUser?.id === contact.id ? 'var(--bg-hover)' : 'transparent',
-                  transition: 'background 0.1s'
-                }}
+        {/* Search Bar & Filter Chips */}
+        <div className="bg-white px-3 py-2 border-b border-[#e9edef] flex flex-col gap-2 flex-shrink-0">
+          <div className="flex items-center gap-2 bg-[#f0f2f5] rounded-lg px-3 py-1.5 focus-within:bg-white focus-within:ring-1 focus-within:ring-[#00a884] transition-all">
+            <Search size={16} className="text-[#54656f] flex-shrink-0" />
+            <input 
+              id="whatsapp-contact-search"
+              type="text"
+              placeholder={_t("Search or start new chat")}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="bg-transparent text-[14px] text-[#111b21] placeholder-[#667781] outline-none w-full"
+            />
+            {searchTerm && (
+              <button 
+                onClick={() => setSearchTerm('')}
+                className="text-[#54656f] hover:text-[#111b21] p-0.5"
               >
-                <div style={{ position: 'relative', flexShrink: 0 }}>
-                  {contact.profile_photo ? (
-                    <img 
-                      src={contact.profile_photo.startsWith('http') ? contact.profile_photo : `${apiBaseUrl}/${contact.profile_photo}`}
-                      alt=""
-                      onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
-                      style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
-                    />
-                  ) : null}
-                  <div style={{ 
-                    display: contact.profile_photo ? 'none' : 'flex',
-                    width: '40px', 
-                    height: '40px', 
-                    borderRadius: '50%', 
-                    background: 'var(--gradient-blue)', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    color: 'white', 
-                    fontSize: '14px', 
-                    fontWeight: 600 
-                  }}>
-                    {contact.first_name?.charAt(0)}{contact.last_name?.charAt(0)}
-                  </div>
-                  {contact.unread_count > 0 && (
-                    <div style={{
-                      position: 'absolute',
-                      bottom: '-2px',
-                      right: '-2px',
-                      background: 'var(--accent-red)',
-                      color: 'white',
-                      fontSize: '10px',
-                      fontWeight: 'bold',
-                      minWidth: '16px',
-                      height: '16px',
-                      padding: '0 4px',
-                      borderRadius: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      border: '2px solid var(--bg-card)'
-                    }}>
-                      {contact.unread_count}
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pb-1">
+            <button
+              onClick={() => setActiveFilter('all')}
+              className={`px-3 py-1 rounded-full text-[12px] font-medium transition-colors cursor-pointer flex-shrink-0 ${
+                activeFilter === 'all' 
+                  ? 'bg-[#e7fce3] text-[#008069]' 
+                  : 'bg-[#f0f2f5] text-[#54656f] hover:bg-[#e9edef]'
+              }`}
+            >
+              {_t("All")}
+            </button>
+            <button
+              onClick={() => setActiveFilter('unread')}
+              className={`px-3 py-1 rounded-full text-[12px] font-medium transition-colors cursor-pointer flex-shrink-0 flex items-center gap-1.5 ${
+                activeFilter === 'unread' 
+                  ? 'bg-[#e7fce3] text-[#008069]' 
+                  : 'bg-[#f0f2f5] text-[#54656f] hover:bg-[#e9edef]'
+              }`}
+            >
+              <span>{_t("Unread")}</span>
+              {unreadTotal > 0 && (
+                <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                  activeFilter === 'unread' ? 'bg-[#008069] text-white' : 'bg-[#25d366] text-white'
+                }`}>
+                  {unreadTotal}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setActiveFilter('online')}
+              className={`px-3 py-1 rounded-full text-[12px] font-medium transition-colors cursor-pointer flex-shrink-0 flex items-center gap-1.5 ${
+                activeFilter === 'online' 
+                  ? 'bg-[#e7fce3] text-[#008069]' 
+                  : 'bg-[#f0f2f5] text-[#54656f] hover:bg-[#e9edef]'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#25d366]" />
+              <span>{_t("Online")}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Contacts Scroll List */}
+        <div className="flex-1 overflow-y-auto whatsapp-scroll divide-y-0">
+          {loading ? (
+            <div className="p-8 text-center text-[#667781] text-sm">
+              <div className="inline-block animate-spin w-5 h-5 border-2 border-[#00a884] border-t-transparent rounded-full mb-3" />
+              <div>{_t("Loading WhatsApp chats...")}</div>
+            </div>
+          ) : filteredContacts.length > 0 ? (
+            filteredContacts.map(contact => {
+              const isActive = activeChatUser?.id === contact.id;
+              const hasUnread = (contact.unread_count || 0) > 0;
+              
+              return (
+                <div 
+                  key={contact.id}
+                  onClick={() => {
+                    setActiveChatUser(contact);
+                    fetchHistory(contact.id);
+                  }}
+                  className={`h-[72px] px-3.5 flex items-center gap-3 cursor-pointer transition-colors relative group ${
+                    isActive ? 'bg-[#f0f2f5]' : 'bg-white hover:bg-[#f5f6f6]'
+                  }`}
+                >
+                  {/* Avatar with Online Badge */}
+                  <div className="relative flex-shrink-0">
+                    {contact.profile_photo ? (
+                      <img 
+                        src={contact.profile_photo.startsWith('http') ? contact.profile_photo : `${apiBaseUrl}/${contact.profile_photo}`}
+                        alt=""
+                        className="w-[49px] h-[49px] rounded-full object-cover"
+                        onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
+                      />
+                    ) : null}
+                    <div 
+                      className={`w-[49px] h-[49px] rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-medium text-[15px] ${
+                        contact.profile_photo ? 'hidden' : 'flex'
+                      }`}
+                    >
+                      {contact.first_name?.charAt(0)}{contact.last_name?.charAt(0)}
                     </div>
-                  )}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {contact.first_name} {contact.last_name}
+                    {contact.isOnline && (
+                      <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-[#25d366] border-2 border-white rounded-full shadow-xs" title={_t("Online")} />
+                    )}
+                  </div>
+
+                  {/* Contact Info & Last Message */}
+                  <div className="flex-1 min-w-0 pr-1 flex flex-col justify-center h-full border-b border-[#e9edef] group-last:border-none">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[16px] font-normal text-[#111b21] truncate">
+                        {contact.first_name} {contact.last_name}
+                      </span>
+                      <span className={`text-[12px] flex-shrink-0 font-normal ${hasUnread ? 'text-[#25d366] font-semibold' : 'text-[#667781]'}`}>
+                        {formatContactTime(contact.last_message_time)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="text-[13.5px] text-[#667781] truncate flex items-center gap-1 pr-2">
+                        {contact.id === activeChatUser?.id && partnerTyping ? (
+                          <span className="text-[#25d366] font-medium flex items-center gap-1">
+                            {_t("typing...")}
+                          </span>
+                        ) : (
+                          <>
+                            {contact.last_message ? (
+                              <span className="truncate">{contact.last_message}</span>
+                            ) : (
+                              <span className="text-[#8696a0] italic truncate">
+                                {contact.role === 'Superadmin' ? 'Platform Superadmin' : (contact.tenant_name || 'Team member')}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      {hasUnread && (
+                        <span className="bg-[#25d366] text-white text-[11px] font-bold min-w-[20px] h-[20px] rounded-full px-1.5 flex items-center justify-center shadow-xs flex-shrink-0">
+                          {contact.unread_count}
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {contact.role === 'Superadmin' ? 'System Platform' : contact.tenant_name || 'System'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
-                    {contact.email}
-                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           ) : (
-            <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>No contacts found.</div>
+            <div className="p-8 text-center text-[#667781] text-sm">
+              <Users size={36} className="mx-auto text-neutral-300 mb-2" />
+              <div>{_t("No conversations match your filter.")}</div>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Right Panel: Chat Interface */}
-      <div style={{
-        flex: 1,
-        background: 'var(--bg-main)',
-        display: (isMobile && !activeChatUser) ? 'none' : 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        position: 'relative'
-      }}>
+      {/* ========================================================= */}
+      {/* RIGHT CANVAS: WHATSAPP CHAT / EMPTY STATE */}
+      {/* ========================================================= */}
+      <div 
+        className={`flex-1 h-full flex flex-col overflow-hidden relative ${
+          isMobile ? (!activeChatUser ? 'hidden' : 'w-full') : 'flex'
+        }`}
+      >
         {activeChatUser ? (
           <>
-            {/* Chat Header */}
-            <div style={{ 
-              padding: '12px 20px', 
-              borderBottom: '1px solid var(--border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: 'var(--bg-card)',
-              zIndex: 10
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {/* WhatsApp Active Header */}
+            <div className="h-[60px] bg-[#f0f2f5] px-4 flex items-center justify-between border-b border-[#d1d7db] flex-shrink-0 z-10">
+              <div className="flex items-center gap-3 min-w-0">
                 {isMobile && (
-                  <button
+                  <button 
                     onClick={() => setActiveChatUser(null)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginRight: '-4px'
-                    }}
+                    className="p-1 -ml-1 text-[#54656f] hover:text-[#111b21] cursor-pointer"
                   >
                     <ChevronLeft size={24} />
                   </button>
                 )}
-                <div style={{ position: 'relative' }}>
-                  {activeChatUser.profile_photo ? (
-                    <img 
-                      src={activeChatUser.profile_photo.startsWith('http') ? activeChatUser.profile_photo : `${apiBaseUrl}/${activeChatUser.profile_photo}`}
-                      alt=""
-                      onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
-                      style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover' }}
-                    />
-                  ) : null}
-                  <div style={{ 
-                    display: activeChatUser.profile_photo ? 'none' : 'flex',
-                    width: '36px', 
-                    height: '36px', 
-                    borderRadius: '50%', 
-                    background: 'var(--gradient-blue)', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    color: 'white', 
-                    fontSize: '13px', 
-                    fontWeight: 600 
-                  }}>
-                    {activeChatUser.first_name?.charAt(0)}{activeChatUser.last_name?.charAt(0)}
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {activeChatUser.first_name} {activeChatUser.last_name}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    {partnerTyping ? (
-                      <span style={{ color: '#00a884', fontWeight: 600 }}>typing...</span>
-                    ) : (
-                      `${activeChatUser.role} • ${activeChatUser.tenant_name || 'System Platform'}`
+
+                <div 
+                  className="flex items-center gap-3 cursor-pointer select-none"
+                  onClick={() => setShowInfoDrawer(!showInfoDrawer)}
+                >
+                  <div className="relative flex-shrink-0">
+                    {activeChatUser.profile_photo ? (
+                      <img 
+                        src={activeChatUser.profile_photo.startsWith('http') ? activeChatUser.profile_photo : `${apiBaseUrl}/${activeChatUser.profile_photo}`}
+                        alt=""
+                        className="w-10 h-10 rounded-full object-cover"
+                        onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
+                      />
+                    ) : null}
+                    <div 
+                      className={`w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-medium text-sm ${
+                        activeChatUser.profile_photo ? 'hidden' : 'flex'
+                      }`}
+                    >
+                      {activeChatUser.first_name?.charAt(0)}{activeChatUser.last_name?.charAt(0)}
+                    </div>
+                    {activeChatUser.isOnline && (
+                      <span className="absolute bottom-0 right-0 w-3 h-3 bg-[#25d366] border-2 border-white rounded-full shadow-xs" />
                     )}
+                  </div>
+
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[16px] font-medium text-[#111b21] truncate leading-tight">
+                      {activeChatUser.first_name} {activeChatUser.last_name}
+                    </span>
+                    <span className="text-[12px] truncate leading-tight">
+                      {partnerTyping ? (
+                        <span className="text-[#25d366] font-semibold animate-pulse">{_t("typing...")}</span>
+                      ) : activeChatUser.isOnline ? (
+                        <span className="text-[#25d366] font-medium">{_t("online")}</span>
+                      ) : (
+                        <span className="text-[#667781]">
+                          {activeChatUser.role} • {activeChatUser.tenant_name || 'Enterprise'}
+                        </span>
+                      )}
+                    </span>
                   </div>
                 </div>
               </div>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-1 text-[#54656f]">
                 <button 
                   onClick={() => handleCallInitiate(false)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-secondary)',
-                    width: '32px',
-                    height: '32px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                    borderRadius: '50%'
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.background = 'var(--bg-hover)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.background = 'none'; }}
-                  title="Voice Call"
+                  className="p-2 hover:bg-[#00000010] rounded-full transition-colors cursor-pointer"
+                  title={_t("Voice Call")}
                 >
-                  <Phone size={16} />
+                  <Phone size={19} />
                 </button>
                 <button 
                   onClick={() => handleCallInitiate(true)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-secondary)',
-                    width: '32px',
-                    height: '32px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                    borderRadius: '50%'
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.background = 'var(--bg-hover)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.background = 'none'; }}
-                  title="Video Call"
+                  className="p-2 hover:bg-[#00000010] rounded-full transition-colors cursor-pointer"
+                  title={_t("Video Call")}
                 >
-                  <VideoIcon size={16} />
+                  <VideoIcon size={20} />
+                </button>
+                <div className="h-5 w-px bg-neutral-300 mx-1" />
+                <button 
+                  onClick={() => setInChatSearchOpen(!inChatSearchOpen)}
+                  className={`p-2 rounded-full transition-colors cursor-pointer ${
+                    inChatSearchOpen ? 'bg-[#00000015] text-[#111b21]' : 'hover:bg-[#00000010]'
+                  }`}
+                  title={_t("Search in conversation")}
+                >
+                  <Search size={19} />
                 </button>
                 <button 
-                  onClick={() => setShowInfoModal(true)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-secondary)',
-                    width: '32px',
-                    height: '32px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                    borderRadius: '50%'
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-primary)'; e.currentTarget.style.background = 'var(--bg-hover)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.background = 'none'; }}
-                  title="Contact Info"
+                  onClick={() => setShowInfoDrawer(!showInfoDrawer)}
+                  className={`p-2 rounded-full transition-colors cursor-pointer ${
+                    showInfoDrawer ? 'bg-[#00000015] text-[#111b21]' : 'hover:bg-[#00000010]'
+                  }`}
+                  title={_t("Contact info")}
                 >
-                  <Info size={18} />
+                  <MoreVertical size={20} />
                 </button>
               </div>
             </div>
 
-            {/* Chat Messages */}
-            <div style={{ 
-              flex: 1, 
-              padding: '24px 40px', 
-              overflowY: 'auto', 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '8px',
-              backgroundImage: 'url("data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cpath d=\'M54.627 0l.83.83v58.34h-58.34v-.83l57.51-58.34zM53.8 0H60v6.2l-6.2-6.2zM0 60l6.2-6.2H0v6.2zM0 52.97l52.97-52.97h1.66L0 54.63v-1.66zM0 45.9l45.9-45.9h1.66L0 47.56v-1.66zM0 38.83l38.83-38.83h1.66L0 40.49v-1.66zM0 31.76l31.76-31.76h1.66L0 33.42v-1.66zM0 24.69l24.69-24.69h1.66L0 26.35v-1.66zM0 17.62l17.62-17.62h1.66L0 19.28v-1.66zM0 10.55l10.55-10.55h1.66L0 12.21v-1.66zM0 3.48l3.48-3.48h1.66L0 5.14v-1.66z\' fill=\'%23ffffff\' fill-opacity=\'0.02\' fill-rule=\'evenodd\'/%3E%3C/svg%3E")',
-            }}>
-              {messages.length === 0 && (
-                <div style={{ textAlign: 'center', color: 'var(--text-muted)', margin: 'auto', fontSize: '13px', background: 'var(--bg-card)', padding: '6px 12px', borderRadius: '12px', boxShadow: 'var(--shadow-sm)' }}>
-                  Start of conversation with {activeChatUser.first_name}
+            {/* In-Chat Search Bar (Collapsible) */}
+            {inChatSearchOpen && (
+              <div className="bg-[#f0f2f5] px-4 py-2 border-b border-[#d1d7db] flex items-center gap-2 animate-in slide-in-from-top-2 duration-150 z-10">
+                <Search size={16} className="text-[#54656f]" />
+                <input 
+                  type="text"
+                  placeholder={_t("Search in conversation...")}
+                  value={inChatSearchTerm}
+                  onChange={(e) => setInChatSearchTerm(e.target.value)}
+                  autoFocus
+                  className="flex-1 bg-white rounded-md px-3 py-1.5 text-sm outline-none border border-neutral-300 focus:border-[#00a884]"
+                />
+                <button 
+                  onClick={() => { setInChatSearchOpen(false); setInChatSearchTerm(''); }}
+                  className="text-[#54656f] hover:text-[#111b21] p-1"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            )}
+
+            {/* Conversation Canvas & Messages Area with WhatsApp Doodle Wallpaper */}
+            <div 
+              className="flex-1 overflow-y-auto px-4 sm:px-8 md:px-12 lg:px-16 py-4 flex flex-col relative whatsapp-scroll"
+              style={{
+                backgroundColor: '#efeae2',
+                backgroundImage: `url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23000000' fill-opacity='0.04' fill-rule='evenodd'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' /%3E%3C/g%3E%3C/svg%3E")`
+              }}
+            >
+              {/* Centered WhatsApp Conversation Stream with Balanced Left & Right Margins */}
+              <div className="w-full max-w-4xl mx-auto flex flex-col gap-2.5">
+                {/* WhatsApp Yellow Encryption Notice */}
+                <div className="mx-auto my-2 max-w-md bg-[#ffeecd] rounded-lg px-3.5 py-1.5 shadow-[0_1px_0.5px_rgba(11,20,26,.13)] text-[#54656f] text-[12.5px] text-center flex items-center justify-center gap-2">
+                  <Lock size={13} className="text-[#54656f] flex-shrink-0" />
+                  <span>{_t("Messages are end-to-end encrypted within your enterprise organization.")}</span>
                 </div>
-              )}
-              {messages.map(msg => {
-                const isMe = msg.sender_id === currentUser?.id;
-                const hasAttachment = !!msg.attachment_path;
-                const isImage = isImageFile(msg.attachment_name);
-                
-                return (
-                  <div key={msg.id} style={{ 
-                    alignSelf: isMe ? 'flex-end' : 'flex-start',
-                    background: isMe ? '#005c4b' : 'var(--bg-card)',
-                    color: isMe ? '#e9edef' : 'var(--text-primary)',
-                    padding: hasAttachment && isImage ? '4px 4px 6px 4px' : '6px 8px 6px 12px',
-                    borderRadius: '8px',
-                    borderTopRightRadius: isMe ? '0px' : '8px',
-                    borderTopLeftRadius: !isMe ? '0px' : '8px',
-                    maxWidth: '65%',
-                    fontSize: '14px',
-                    boxShadow: '0 1px 0.5px rgba(0,0,0,0.13)',
-                    lineHeight: '1.4',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    position: 'relative'
-                  }}>
-                    {hasAttachment && (
-                      <div style={{ marginBottom: msg.message ? '6px' : '0' }}>
-                        {msg.attachment_path === 'uploading...' ? (
-                          <div style={{ padding: '20px', textAlign: 'center', color: isMe ? 'rgba(255,255,255,0.7)' : 'var(--text-muted)' }}>
-                            Uploading {msg.attachment_name}...
+
+                {/* Messages Mapping */}
+                {filteredMessages.map((msg, idx) => {
+                  const isMe = msg.sender_id === currentUser?.id;
+                  const hasAttachment = !!msg.attachment_path;
+                  const isImage = isImageFile(msg.attachment_name);
+                  const prevMsg = filteredMessages[idx - 1];
+                  const showDatePill = !prevMsg || (new Date(msg.created_at).toDateString() !== new Date(prevMsg.created_at).toDateString());
+
+                  return (
+                    <React.Fragment key={msg.id}>
+                      {/* Date Pill */}
+                      {showDatePill && (
+                        <div className="mx-auto my-2 bg-white/90 text-[#54656f] text-[12px] font-medium px-3 py-1 rounded-lg shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
+                          {formatMessageDate(msg.created_at)}
+                        </div>
+                      )}
+
+                      {/* Message Bubble Container */}
+                      <div 
+                        className={`flex w-full ${isMe ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div 
+                          className={`relative max-w-[85%] sm:max-w-[70%] md:max-w-[580px] rounded-lg text-[14.2px] leading-[19px] shadow-[0_1px_0.5px_rgba(11,20,26,.13)] ${
+                            isMe 
+                              ? 'bg-[#d9fdd3] text-[#111b21] rounded-tr-none' 
+                              : 'bg-white text-[#111b21] rounded-tl-none'
+                          } ${hasAttachment && isImage ? 'p-1' : 'px-3 py-2'}`}
+                        >
+                          {/* Outgoing WhatsApp Tail */}
+                          {isMe && (
+                            <svg 
+                              className="absolute -top-0 -right-2 text-[#d9fdd3]" 
+                              width="8" 
+                              height="13" 
+                              viewBox="0 0 8 13"
+                            >
+                              <path opacity="0.13" fill="currentColor" d="M5.188 1H0v11.193l6.467-8.625C7.526 2.156 6.958 1 5.188 1z"/>
+                              <path fill="currentColor" d="M5.188 0H0v11.193l6.467-8.625C7.526 1.156 6.958 0 5.188 0z"/>
+                            </svg>
+                          )}
+
+                          {/* Incoming WhatsApp Tail */}
+                          {!isMe && (
+                            <svg 
+                              className="absolute -top-0 -left-2 text-white" 
+                              width="8" 
+                              height="13" 
+                              viewBox="0 0 8 13"
+                            >
+                              <path opacity="0.13" fill="currentColor" d="M1.533 3.568L8 12.193V1H2.812C1.042 1 .474 2.156 1.533 3.568z"/>
+                              <path fill="currentColor" d="M1.533 2.568L8 11.193V0H2.812C1.042 0 .474 1.156 1.533 2.568z"/>
+                            </svg>
+                          )}
+
+                          {/* Attachment Body */}
+                          {hasAttachment && (
+                            <div className={msg.message ? 'mb-1.5' : 'mb-0'}>
+                              {msg.attachment_path === 'uploading...' ? (
+                                <div className="p-4 text-center text-neutral-500 text-xs">
+                                  {_t("Uploading")} {msg.attachment_name}...
+                                </div>
+                              ) : isImage ? (
+                                <a 
+                                  href={`${apiBaseUrl}/${msg.attachment_path}`} 
+                                  target="_blank" 
+                                  rel="noreferrer"
+                                  className="block overflow-hidden rounded-md cursor-pointer"
+                                >
+                                  <img 
+                                    src={`${apiBaseUrl}/${msg.attachment_path}`} 
+                                    alt="attachment" 
+                                    className="max-w-full max-h-[320px] object-cover rounded-md hover:opacity-95 transition"
+                                  />
+                                </a>
+                              ) : (
+                                <a 
+                                  href={`${apiBaseUrl}/${msg.attachment_path}`} 
+                                  target="_blank" 
+                                  rel="noreferrer"
+                                  className={`flex items-center gap-3 p-3 rounded-md transition ${
+                                    isMe ? 'bg-[#c3e8be] hover:bg-[#b5deb0]' : 'bg-[#f0f2f5] hover:bg-[#e9edef]'
+                                  }`}
+                                >
+                                  <div className="w-10 h-10 rounded-md bg-[#00a884] text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+                                    <FileText size={20} />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="text-[13px] font-medium text-[#111b21] truncate">
+                                      {msg.attachment_name}
+                                    </div>
+                                    <div className="text-[11px] text-[#667781] uppercase font-semibold flex items-center gap-1">
+                                      <span>{_t("Document")}</span>
+                                    </div>
+                                  </div>
+                                  <Download size={16} className="text-[#667781] hover:text-[#111b21] flex-shrink-0" />
+                                </a>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Text Message */}
+                          {msg.message && (
+                            <div className="whitespace-pre-wrap break-words pr-16 select-text">
+                              {msg.message}
+                            </div>
+                          )}
+
+                          {/* Time & Double Check status */}
+                          <div className="flex items-center justify-end gap-1 float-right mt-1 ml-3 text-[11px] text-[#667781] select-none">
+                            <span>
+                              {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            {isMe && (
+                              <span>
+                                {msg.is_read ? (
+                                  <CheckCheck size={14} className="text-[#53bdeb]" />
+                                ) : (
+                                  <CheckCheck size={14} className="text-[#8696a0]" />
+                                )}
+                              </span>
+                            )}
                           </div>
-                        ) : isImage ? (
-                          <a href={`${apiBaseUrl}/${msg.attachment_path}`} target="_blank" rel="noreferrer">
-                            <img 
-                              src={`${apiBaseUrl}/${msg.attachment_path}`} 
-                              alt="attachment" 
-                              style={{ 
-                                maxWidth: '100%', 
-                                maxHeight: '300px', 
-                                borderRadius: '6px', 
-                                display: 'block', 
-                                cursor: 'pointer',
-                                objectFit: 'contain'
-                              }} 
-                            />
-                          </a>
-                        ) : (
-                          <a 
-                            href={`${apiBaseUrl}/${msg.attachment_path}`} 
-                            target="_blank" 
-                            rel="noreferrer"
-                            style={{ 
-                              display: 'flex', 
-                              alignItems: 'center', 
-                              gap: '10px', 
-                              background: isMe ? 'rgba(0,0,0,0.15)' : 'var(--bg-hover)', 
-                              padding: '12px', 
-                              borderRadius: '6px',
-                              textDecoration: 'none',
-                              color: 'inherit'
-                            }}
-                          >
-                            <div style={{ width: '40px', height: '40px', background: isMe ? '#00a884' : 'var(--accent-blue)', color: 'white', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                              <FileText size={20} />
-                            </div>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontWeight: 600, fontSize: '13px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {msg.attachment_name}
-                              </div>
-                              <div style={{ fontSize: '11px', opacity: 0.8, textTransform: 'uppercase' }}>
-                                Document
-                              </div>
-                            </div>
-                          </a>
-                        )}
+                        </div>
                       </div>
-                    )}
-                    
-                    {msg.message && (
-                      <span style={{ paddingRight: '50px', paddingLeft: (hasAttachment && isImage) ? '8px' : '0', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                        {msg.message}
-                      </span>
-                    )}
-                    
-                    <div style={{ 
-                      fontSize: '10px', 
-                      color: isMe ? 'rgba(255,255,255,0.7)' : 'var(--text-muted)', 
-                      textAlign: 'right', 
-                      marginTop: (hasAttachment && isImage && !msg.message) ? '-24px' : '-10px',
-                      marginBottom: (hasAttachment && isImage && !msg.message) ? '4px' : '-2px',
-                      marginRight: (hasAttachment && isImage && !msg.message) ? '4px' : '0',
-                      float: 'right',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'flex-end',
-                      gap: '4px',
-                      background: (hasAttachment && isImage && !msg.message) ? 'rgba(0,0,0,0.5)' : 'transparent',
-                      padding: (hasAttachment && isImage && !msg.message) ? '2px 6px' : '0',
-                      borderRadius: '10px',
-                      zIndex: 1
-                    }}>
-                      {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      {isMe && <CheckCheck size={12} style={{ color: msg.is_read ? '#53bdeb' : 'currentColor' }} />}
-                    </div>
-                  </div>
-                );
-              })}
-              <div ref={messagesEndRef} />
+                    </React.Fragment>
+                  );
+                })}
+                <div ref={messagesEndRef} />
+              </div>
             </div>
 
-            {/* Selected Attachment Preview Banner */}
+            {/* Selected Attachment Preview Bar */}
             {attachment && (
-              <div style={{ 
-                padding: '12px 20px', 
-                background: 'var(--bg-main)', 
-                borderTop: '1px solid var(--border)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'var(--bg-card)', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border)', flex: 1, maxWidth: '400px' }}>
-                  {isImageFile(attachment.name) ? (
-                    <img src={URL.createObjectURL(attachment)} alt="preview" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '4px' }} />
-                  ) : <FileText size={20} style={{ color: 'var(--text-secondary)' }} />}
-                  <span style={{ fontSize: '13px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>
-                    {attachment.name}
-                  </span>
-                  <button type="button" onClick={() => setAttachment(null)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex' }}>
-                    <X size={16} />
-                  </button>
+              <div className="bg-[#f0f2f5] px-4 sm:px-8 md:px-12 lg:px-16 py-2 border-t border-[#d1d7db] flex items-center justify-center z-10 animate-in slide-in-from-bottom-2">
+                <div className="w-full max-w-4xl mx-auto flex items-center justify-between">
+                  <div className="flex items-center gap-3 bg-white px-3 py-1.5 rounded-lg border border-neutral-300 max-w-md shadow-xs">
+                    {isImageFile(attachment.name) ? (
+                      <img 
+                        src={URL.createObjectURL(attachment)} 
+                        alt="preview" 
+                        className="w-9 h-9 object-cover rounded"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded bg-[#00a884] text-white flex items-center justify-center">
+                        <FileText size={18} />
+                      </div>
+                    )}
+                    <span className="text-xs font-medium text-[#111b21] truncate flex-1">
+                      {attachment.name}
+                    </span>
+                    <button 
+                      onClick={() => setAttachment(null)}
+                      className="text-[#667781] hover:text-[#111b21] p-1"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* Message Input */}
-            <div style={{ padding: '12px 20px', background: 'var(--bg-card)', borderTop: attachment ? 'none' : '1px solid var(--border)' }}>
-              <form onSubmit={handleSendMessage} style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                <input 
-                  type="file" 
-                  ref={fileInputRef}
-                  style={{ display: 'none' }}
-                  onChange={handleFileChange}
-                />
+            {/* WhatsApp Bottom Input Bar */}
+            <div className="min-h-[62px] bg-[#f0f2f5] px-4 sm:px-8 md:px-12 lg:px-16 py-2.5 flex items-center justify-center border-t border-[#d1d7db] flex-shrink-0 z-10">
+              <div className="w-full max-w-4xl mx-auto flex items-center gap-2.5 relative">
+                {/* Emoji Quick Picker Panel */}
+                {showEmojiPicker && (
+                  <div className="absolute bottom-[54px] left-0 bg-white rounded-xl shadow-2xl border border-neutral-200 p-3 w-80 z-30 animate-in fade-in zoom-in-95 duration-100">
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-neutral-100">
+                      <span className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">{_t("Quick Emojis")}</span>
+                      <button 
+                        onClick={() => setShowEmojiPicker(false)}
+                        className="text-neutral-400 hover:text-neutral-700"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-8 gap-1.5 max-h-48 overflow-y-auto whatsapp-scroll text-xl">
+                      {QUICK_EMOJIS.map((emoji, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => handleEmojiClick(emoji)}
+                          className="hover:scale-125 transition-transform p-1 rounded hover:bg-neutral-100 flex items-center justify-center"
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Attachment Dropdown Menu */}
+                {showAttachMenu && (
+                  <div className="absolute bottom-[54px] left-10 bg-white rounded-xl shadow-2xl border border-neutral-200 py-2 w-48 z-30 animate-in fade-in zoom-in-95 duration-100">
+                    <button 
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      className="w-full px-4 py-2.5 text-left text-sm text-[#111b21] hover:bg-[#f5f6f6] flex items-center gap-3"
+                    >
+                      <div className="w-7 h-7 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center">
+                        <ImageIcon size={15} />
+                      </div>
+                      <span>{_t("Photos & Videos")}</span>
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full px-4 py-2.5 text-left text-sm text-[#111b21] hover:bg-[#f5f6f6] flex items-center gap-3"
+                    >
+                      <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                        <FileText size={15} />
+                      </div>
+                      <span>{_t("Document")}</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Smile Emoji Button */}
                 <button 
-                  type="button" 
-                  onClick={() => fileInputRef.current?.click()}
-                  style={{ 
-                    background: 'none', 
-                    border: 'none', 
-                    color: attachment ? 'var(--accent-blue)' : 'var(--text-secondary)', 
-                    cursor: 'pointer', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    transition: 'color 0.2s'
+                  type="button"
+                  onClick={() => {
+                    setShowEmojiPicker(!showEmojiPicker);
+                    setShowAttachMenu(false);
                   }}
-                  title="Attach file"
+                  className={`p-2 rounded-full transition-colors cursor-pointer ${
+                    showEmojiPicker ? 'text-[#00a884] bg-neutral-200' : 'text-[#54656f] hover:text-[#111b21] hover:bg-[#00000010]'
+                  }`}
+                  title={_t("Emojis")}
                 >
-                  <Paperclip size={24} />
+                  <Smile size={22} />
                 </button>
-                <textarea 
-                  id="chat-textarea"
-                  placeholder={attachment ? "Add a caption..." : "Type a message"} 
-                  value={messageText}
-                  onChange={handleTextareaChange}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage(e);
-                    }
+
+                {/* Attachment Paperclip Button */}
+                <button 
+                  type="button"
+                  onClick={() => {
+                    setShowAttachMenu(!showAttachMenu);
+                    setShowEmojiPicker(false);
                   }}
-                  onPaste={(e) => {
-                    if (e.clipboardData.files && e.clipboardData.files.length > 0) {
-                      setAttachment(e.clipboardData.files[0]);
-                    }
-                  }}
-                  rows={1}
-                  style={{ 
-                    flex: 1, 
-                    padding: '12px 16px', 
-                    borderRadius: '8px', 
-                    border: 'none',
-                    background: 'var(--bg-hover)',
-                    color: 'var(--text-primary)',
-                    outline: 'none',
-                    fontSize: '14px',
-                    resize: 'none',
-                    minHeight: '44px',
-                    maxHeight: '150px',
-                    fontFamily: 'inherit',
-                    lineHeight: '1.4',
-                    overflowY: 'auto'
-                  }}
-                />
-                <button type="submit" style={{ 
-                  width: '40px', 
-                  height: '40px', 
-                  borderRadius: '50%', 
-                  background: (messageText.trim() || attachment) ? '#00a884' : 'var(--bg-hover)', 
-                  color: (messageText.trim() || attachment) ? 'white' : 'var(--text-muted)', 
-                  border: 'none', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  cursor: (messageText.trim() || attachment) ? 'pointer' : 'default',
-                  transition: 'all 0.2s'
-                }}>
-                  <Send size={18} style={{ marginLeft: (messageText.trim() || attachment) ? '-2px' : '0' }} />
+                  className={`p-2 rounded-full transition-colors cursor-pointer ${
+                    showAttachMenu ? 'text-[#00a884] bg-neutral-200' : 'text-[#54656f] hover:text-[#111b21] hover:bg-[#00000010]'
+                  }`}
+                  title={_t("Attach file")}
+                >
+                  <Paperclip size={22} />
                 </button>
-              </form>
+
+                {/* Input Form with Rounded Box */}
+                <form 
+                  onSubmit={handleSendMessage}
+                  className="flex-1 flex items-center gap-2"
+                >
+                  <textarea 
+                    ref={textareaRef}
+                    id="chat-textarea"
+                    rows={1}
+                    placeholder={attachment ? "Add a caption..." : "Type a message"}
+                    value={messageText}
+                    onChange={handleTextareaChange}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendMessage(e);
+                      }
+                    }}
+                    onPaste={(e) => {
+                      if (e.clipboardData.files && e.clipboardData.files.length > 0) {
+                        setAttachment(e.clipboardData.files[0]);
+                      }
+                    }}
+                    className="flex-1 bg-white rounded-lg px-4 py-2.5 text-[15px] text-[#111b21] placeholder-[#667781] outline-none shadow-xs border border-transparent focus:border-neutral-300 resize-none max-h-32 whatsapp-scroll font-normal"
+                  />
+
+                  {/* Send Button or Mic Button */}
+                  {messageText.trim() || attachment ? (
+                    <button 
+                      type="submit"
+                      className="w-10 h-10 rounded-full bg-[#00a884] hover:bg-[#008f6f] text-white flex items-center justify-center flex-shrink-0 shadow-md transition active:scale-95 cursor-pointer"
+                      title={_t("Send")}
+                    >
+                      <Send size={18} className="-ml-0.5" />
+                    </button>
+                  ) : (
+                    <button 
+                      type="button"
+                      className="w-10 h-10 rounded-full text-[#54656f] hover:text-[#111b21] hover:bg-[#00000010] flex items-center justify-center flex-shrink-0 transition cursor-pointer"
+                      title={_t("Voice message")}
+                      onClick={() => {
+                        setMessageText('🎤 [Voice note]');
+                      }}
+                    >
+                      <Mic size={22} />
+                    </button>
+                  )}
+                </form>
+              </div>
             </div>
           </>
         ) : (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', background: 'var(--bg-main)' }}>
-            <div style={{ 
-              width: '240px', 
-              height: '240px', 
-              borderRadius: '50%', 
-              background: 'var(--bg-card)', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center',
-              marginBottom: '32px',
-              boxShadow: 'var(--shadow-sm)'
-            }}>
-              <MessageSquare size={80} style={{ color: 'var(--border)', opacity: 0.5 }} />
+          /* ========================================================= */
+          /* EMPTY STATE: AUTHENTIC WHATSAPP WEB DESKTOP SCREEN */
+          /* ========================================================= */
+          <div className="flex-1 h-full bg-[#f0f2f5] flex flex-col items-center justify-center p-8 select-none relative border-b-6 border-[#25d366]">
+            <div className="max-w-[500px] text-center flex flex-col items-center -mt-8">
+              
+              {/* WhatsApp Web Laptop & Device Vector Artwork */}
+              <div className="relative w-64 h-48 mb-8 flex items-center justify-center">
+                {/* Outer Glow */}
+                <div className="absolute inset-0 bg-[#25d366]/10 rounded-full blur-2xl" />
+
+                {/* Monitor Frame */}
+                <div className="relative w-56 h-36 bg-white rounded-xl shadow-lg border border-neutral-200 flex flex-col overflow-hidden">
+                  <div className="h-4 bg-[#f0f2f5] border-b border-neutral-200 flex items-center px-2 gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  </div>
+                  <div className="flex-1 flex p-2 gap-2 bg-[#efeae2]/50">
+                    <div className="w-12 bg-neutral-200/60 rounded-sm" />
+                    <div className="flex-1 flex flex-col gap-1.5 justify-center">
+                      <div className="h-2 w-3/4 bg-white rounded shadow-xs" />
+                      <div className="h-2 w-1/2 bg-[#d9fdd3] self-end rounded shadow-xs" />
+                      <div className="h-2 w-2/3 bg-white rounded shadow-xs" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Phone Frame overlay */}
+                <div className="absolute -bottom-2 right-4 w-16 h-28 bg-neutral-900 rounded-xl shadow-2xl p-1 border-2 border-white flex flex-col">
+                  <div className="w-4 h-1 bg-neutral-700 mx-auto rounded-full mb-1" />
+                  <div className="flex-1 bg-[#efeae2] rounded-md p-1 flex flex-col justify-end gap-1">
+                    <div className="h-1.5 w-full bg-white rounded" />
+                    <div className="h-1.5 w-3/4 bg-[#25d366] self-end rounded" />
+                  </div>
+                </div>
+
+                {/* WhatsApp Circular Badge */}
+                <div className="absolute -top-2 left-6 w-11 h-11 bg-[#25d366] text-white rounded-full flex items-center justify-center shadow-lg ring-4 ring-white animate-bounce duration-1000">
+                  <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
+                    <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.311.045-.698.059-1.146-.086-.27-.086-.621-.214-1.074-.413-1.888-.829-3.118-2.766-3.212-2.893-.095-.127-.772-1.029-.772-1.962 0-.933.489-1.393.663-1.583.174-.191.38-.239.506-.239.13 0 .26.002.373.007.12.006.279-.045.437.334.162.388.552 1.346.601 1.444.049.098.082.213.017.342-.066.13-.098.21-.195.325-.098.115-.205.257-.293.345-.098.098-.201.205-.086.402.114.197.508.837 1.09 1.355.751.669 1.385.876 1.582.974.197.098.312.082.427-.049.115-.131.492-.574.623-.771.13-.197.261-.164.44-.098.179.066 1.135.535 1.33.633.195.098.326.147.374.229.048.082.048.475-.096.88z"/>
+                  </svg>
+                </div>
+              </div>
+
+              <h2 className="text-[32px] font-light text-[#41525d] mb-3">
+                {_t("SAR WhatsApp Web")}
+              </h2>
+              
+              <p className="text-[14px] text-[#667781] leading-relaxed mb-6 max-w-[420px]">
+                {_t("Send and receive real-time messages, share documents, and collaborate securely across your organization.")}
+              </p>
+
+              <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-full border border-neutral-200 text-xs text-[#54656f] shadow-xs">
+                <ShieldCheck size={16} className="text-[#00a884]" />
+                <span>{_t("Enterprise grade encryption active")}</span>
+              </div>
             </div>
-            <h3 style={{ fontSize: '24px', fontWeight: 300, color: 'var(--text-primary)', marginBottom: '12px' }}>SAR Web</h3>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>Send and receive messages securely across your organization.</p>
+
+            {/* Bottom Lock Notice */}
+            <div className="absolute bottom-6 flex items-center gap-1.5 text-xs text-[#8696a0]">
+              <Lock size={12} />
+              <span>{_t("End-to-end encrypted within your enterprise organization")}</span>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* CONTACT INFO SLIDE-OUT DRAWER (WHATSAPP WEB STYLE) */}
+        {/* ========================================================= */}
+        {showInfoDrawer && activeChatUser && (
+          <div className="absolute top-0 right-0 bottom-0 w-full max-w-[400px] bg-[#f0f2f5] border-l border-[#d1d7db] shadow-2xl z-30 flex flex-col animate-in slide-in-from-right duration-200">
+            {/* Drawer Header */}
+            <div className="h-[60px] bg-[#f0f2f5] px-5 flex items-center gap-6 border-b border-[#d1d7db] flex-shrink-0">
+              <button 
+                onClick={() => setShowInfoDrawer(false)}
+                className="text-[#54656f] hover:text-[#111b21] cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+              <span className="text-[16px] font-medium text-[#111b21]">
+                {_t("Contact info")}
+              </span>
+            </div>
+
+            {/* Drawer Content */}
+            <div className="flex-1 overflow-y-auto whatsapp-scroll divide-y-8 divide-[#f0f2f5]">
+              {/* Profile Card */}
+              <div className="bg-white p-6 flex flex-col items-center">
+                {activeChatUser.profile_photo ? (
+                  <img 
+                    src={activeChatUser.profile_photo.startsWith('http') ? activeChatUser.profile_photo : `${apiBaseUrl}/${activeChatUser.profile_photo}`}
+                    alt=""
+                    className="w-44 h-44 rounded-full object-cover shadow-md mb-4 border-2 border-neutral-100"
+                  />
+                ) : (
+                  <div className="w-44 h-44 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold text-5xl shadow-md mb-4 border-2 border-neutral-100">
+                    {activeChatUser.first_name?.charAt(0)}{activeChatUser.last_name?.charAt(0)}
+                  </div>
+                )}
+                
+                <h3 className="text-[20px] font-semibold text-[#111b21] mb-1 text-center">
+                  {activeChatUser.first_name} {activeChatUser.last_name}
+                </h3>
+                
+                <p className="text-[14px] text-[#667781] mb-5 text-center">
+                  {activeChatUser.email}
+                </p>
+
+                {/* Call Action Pills */}
+                <div className="flex items-center gap-4">
+                  <button 
+                    onClick={() => handleCallInitiate(false)}
+                    className="flex flex-col items-center gap-1.5 text-[#008069] hover:opacity-80 transition cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-full border border-neutral-200 bg-[#f0f2f5] flex items-center justify-center">
+                      <Phone size={18} />
+                    </div>
+                    <span className="text-xs font-medium">{_t("Audio")}</span>
+                  </button>
+
+                  <button 
+                    onClick={() => handleCallInitiate(true)}
+                    className="flex flex-col items-center gap-1.5 text-[#008069] hover:opacity-80 transition cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-full border border-neutral-200 bg-[#f0f2f5] flex items-center justify-center">
+                      <VideoIcon size={18} />
+                    </div>
+                    <span className="text-xs font-medium">{_t("Video")}</span>
+                  </button>
+
+                  <button 
+                    onClick={() => handleCopyContactInfo(activeChatUser.email)}
+                    className="flex flex-col items-center gap-1.5 text-[#008069] hover:opacity-80 transition cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-full border border-neutral-200 bg-[#f0f2f5] flex items-center justify-center">
+                      {copiedText ? <Check size={18} className="text-[#00a884]" /> : <Copy size={18} />}
+                    </div>
+                    <span className="text-xs font-medium">{copiedText ? _t("Copied") : _t("Copy")}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* About & Role Card */}
+              <div className="bg-white p-5">
+                <div className="text-[13px] text-[#008069] font-medium mb-1.5">
+                  {_t("About & Designation")}
+                </div>
+                <div className="text-[15px] text-[#111b21] font-medium mb-1">
+                  {activeChatUser.role}
+                </div>
+                <div className="text-[13px] text-[#667781]">
+                  {activeChatUser.role === 'Superadmin' ? _t("System Platform Superadmin") : (activeChatUser.tenant_name || 'Organization Workspace')}
+                </div>
+              </div>
+
+              {/* Contact Details Card */}
+              <div className="bg-white p-5 space-y-4">
+                <div className="text-[13px] text-[#008069] font-medium">
+                  {_t("Contact Details")}
+                </div>
+                <div>
+                  <div className="text-xs text-[#667781] mb-0.5">{_t("Email Address")}</div>
+                  <div className="text-sm font-medium text-[#111b21] select-text">{activeChatUser.email}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#667781] mb-0.5">{_t("Phone Number")}</div>
+                  <div className="text-sm font-medium text-[#111b21] select-text">{activeChatUser.contact || activeChatUser.phone || 'Not specified'}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-[#667781] mb-0.5">{_t("Organization Tenant")}</div>
+                  <div className="text-sm font-medium text-[#111b21]">{activeChatUser.tenant_name || 'System Platform'}</div>
+                </div>
+              </div>
+
+              {/* Encryption & Security Card */}
+              <div className="bg-white p-5">
+                <div className="flex items-start gap-3">
+                  <Lock size={18} className="text-[#54656f] mt-0.5" />
+                  <div>
+                    <div className="text-sm font-medium text-[#111b21] mb-0.5">{_t("Encryption")}</div>
+                    <div className="text-xs text-[#667781] leading-relaxed">
+                      {_t("Messages and calls are end-to-end encrypted. Nobody outside of this chat can read or listen to them.")}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </div>
-
-      {/* Contact Info Modal */}
-      {showInfoModal && activeChatUser && (
-        <div style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          backdropFilter: 'blur(2px)'
-        }}>
-          <div style={{
-            background: 'var(--bg-card)',
-            width: '360px',
-            borderRadius: '12px',
-            border: '1px solid var(--border)',
-            boxShadow: 'var(--shadow-xl)',
-            overflow: 'hidden',
-            animation: 'fadeIn 0.2s ease-out'
-          }}>
-            <div style={{ padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button onClick={() => setShowInfoModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex' }}>
-                <X size={20} />
-              </button>
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>Contact info</h3>
-              <div style={{ width: '20px' }}></div>
-            </div>
-            
-            <div style={{ padding: '24px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'var(--bg-main)' }}>
-              {activeChatUser.profile_photo ? (
-                <img 
-                  src={activeChatUser.profile_photo.startsWith('http') ? activeChatUser.profile_photo : `${apiBaseUrl}/${activeChatUser.profile_photo}`}
-                  alt=""
-                  onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
-                  style={{ width: '140px', height: '140px', borderRadius: '50%', objectFit: 'cover', marginBottom: '16px', boxShadow: 'var(--shadow-md)' }}
-                />
-              ) : null}
-              <div style={{ 
-                display: activeChatUser.profile_photo ? 'none' : 'flex',
-                width: '140px', 
-                height: '140px', 
-                borderRadius: '50%', 
-                background: 'var(--gradient-blue)', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                color: 'white', 
-                fontSize: '48px', 
-                fontWeight: 600,
-                marginBottom: '16px',
-                boxShadow: 'var(--shadow-md)'
-              }}>
-                {activeChatUser.first_name?.charAt(0)}{activeChatUser.last_name?.charAt(0)}
-              </div>
-              <h2 style={{ margin: '0 0 4px 0', fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {activeChatUser.first_name} {activeChatUser.last_name}
-              </h2>
-              <div style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '12px' }}>{activeChatUser.email}</div>
-            </div>
-            
-            <div style={{ padding: '20px', background: 'var(--bg-card)' }}>
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '4px' }}>Role</div>
-                <div style={{ fontSize: '15px', color: 'var(--text-primary)' }}>{activeChatUser.role}</div>
-              </div>
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '4px' }}>Tenant Organization</div>
-                <div style={{ fontSize: '15px', color: 'var(--text-primary)' }}>
-                  {activeChatUser.role === 'Superadmin' ? 'System Platform' : (activeChatUser.tenant_name || 'System')}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '4px' }}>Phone Number</div>
-                <div style={{ fontSize: '15px', color: 'var(--text-primary)' }}>{activeChatUser.contact || 'Not provided'}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );

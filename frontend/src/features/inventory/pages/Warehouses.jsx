@@ -1,14 +1,44 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useInventory } from '../context/InventoryContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { 
-  Plus, Edit3, Trash2, X, Warehouse, MapPin, 
-  ArrowLeftRight, Settings2, ShieldCheck, Activity
+  Plus, 
+  Edit3, 
+  Trash2, 
+  Warehouse, 
+  MapPin, 
+  ArrowLeftRight, 
+  Activity, 
+  RotateCcw,
+  CheckCircle2,
+  AlertTriangle,
+  Boxes
 } from 'lucide-react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Input,
+  Badge,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
+
+function intval(v) {
+  const p = parseInt(v, 10);
+  return isNaN(p) ? 0 : p;
+}
 
 const Warehouses = () => {
-  const { tenantId, warehouses, products, refreshSharedData, toast, currencySymbol } = useInventory();
+  const { t: _t } = useI18n();
+  const { tenantId, warehouses, products, refreshSharedData, toast } = useInventory();
 
   const [activeWarehouse, setActiveWarehouse] = useState(null);
   const [warehouseStock, setWarehouseStock] = useState([]);
@@ -98,7 +128,7 @@ const Warehouses = () => {
   const handleAdjustSubmit = (e) => {
     e.preventDefault();
     if (adjustForm.quantity === 0) {
-      toast.error("Please enter a non-zero adjustment quantity.");
+      toast.error(_t("Please enter a non-zero adjustment quantity."));
       return;
     }
 
@@ -131,11 +161,11 @@ const Warehouses = () => {
   const handleTransferSubmit = (e) => {
     e.preventDefault();
     if (!transferForm.target_warehouse_id) {
-      toast.error("Please select a destination warehouse.");
+      toast.error(_t("Please select a destination warehouse."));
       return;
     }
     if (transferForm.quantity <= 0) {
-      toast.error("Please enter a positive transfer quantity.");
+      toast.error(_t("Please enter a positive transfer quantity."));
       return;
     }
 
@@ -190,386 +220,520 @@ const Warehouses = () => {
     setShowTransferModal(true);
   };
 
-  const inputStyle = {
-    width: '100%', padding: '10px 12px', background: 'var(--bg-input)',
-    border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-    color: 'var(--text-primary)', fontSize: '13px', outline: 'none'
-  };
-  const labelStyle = { fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' };
-
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
       
-      {/* Warehouses Grid */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)' }}>
-          Warehouse Locations
-        </h3>
-        <button className="add-lead-btn" onClick={openWarehouseAdd} style={{ gap: '6px' }}>
-          <Plus size={16} /> Add Warehouse
-        </button>
+      {/* Header bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Warehouse Locations & Stock Control")}
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+            {_t("Manage physical warehouses, stock quantities, internal transfers, and inventory adjustments.")}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={refreshSharedData}
+            className="h-9 gap-1.5"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>{_t("Refresh")}</span>
+          </Button>
+
+          <Button 
+            size="sm" 
+            onClick={openWarehouseAdd}
+            className="h-9 gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{_t("Add Warehouse")}</span>
+          </Button>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+      {/* Warehouses Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {warehouses.length === 0 ? (
-          <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px dashed var(--border)', borderRadius: 'var(--radius-lg)' }}>
-            No warehouses registered yet. Add a warehouse to begin managing stocks.
+          <div className="col-span-full text-center py-12 text-neutral-400 text-xs border border-dashed border-neutral-200 dark:border-neutral-800 rounded-xl">
+            {_t("No warehouses registered yet. Click \"Add Warehouse\" to create your first facility.")}
           </div>
         ) : warehouses.map(w => {
           const isActive = activeWarehouse && activeWarehouse.id === w.id;
           return (
-            <div 
+            <Card 
               key={w.id}
               onClick={() => setActiveWarehouse(w)}
-              style={{
-                background: 'var(--bg-card)',
-                borderRadius: 'var(--radius-lg)',
-                border: isActive ? '1px solid var(--accent-cyan)' : '1px solid var(--border)',
-                padding: '20px',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '12px',
-                boxShadow: isActive ? '0 0 10px -2px rgba(34, 211, 238, 0.2)' : 'var(--shadow-sm)',
-                transition: 'all 0.2s ease'
-              }}
+              className={`cursor-pointer transition-all border shadow-xs hover:shadow-md ${
+                isActive 
+                  ? 'border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/20 dark:bg-blue-950/10' 
+                  : 'border-neutral-200/80 dark:border-neutral-800 hover:border-neutral-300'
+              }`}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{
-                    width: '40px', height: '40px', borderRadius: 'var(--radius-md)',
-                    background: isActive ? 'rgba(34, 211, 238, 0.1)' : 'rgba(255,255,255,0.03)',
-                    color: isActive ? 'var(--accent-cyan)' : 'var(--text-muted)',
-                    display: 'flex', alignItems: 'center', justifyCenter: 'center',
-                    justifyContent: 'center', border: `1px solid ${isActive ? 'rgba(34, 211, 238, 0.2)' : 'var(--border)'}`
-                  }}>
-                    <Warehouse size={20} />
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className={`h-10 w-10 rounded-lg flex items-center justify-center shrink-0 border ${
+                      isActive 
+                        ? 'bg-blue-600 text-white border-blue-600' 
+                        : 'bg-neutral-100 text-neutral-600 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700'
+                    }`}>
+                      <Warehouse className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm">
+                        {w.name}
+                      </h4>
+                      {w.location && (
+                        <span className="text-[11px] text-neutral-500 flex items-center gap-1 mt-0.5">
+                          <MapPin className="h-3 w-3" />
+                          <span>{w.location}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '15px', color: 'var(--text-white)', fontWeight: 600 }}>{w.name}</h4>
-                    {w.location && (
-                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                        <MapPin size={11} /> {w.location}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: '2px' }} onClick={e => e.stopPropagation()}>
-                  <button onClick={() => openWarehouseEdit(w)} style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', cursor: 'pointer', padding: '4px' }}><Edit3 size={13} /></button>
-                  <button onClick={() => handleWarehouseDelete(w.id)} style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', padding: '4px' }}><Trash2 size={13} /></button>
-                </div>
-              </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: 'var(--text-muted)', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
-                <span>Stock: <strong style={{ color: 'var(--text-primary)' }}>{w.total_items || 0} items</strong></span>
-                <span>Types: <strong style={{ color: 'var(--text-primary)' }}>{w.unique_products || 0} items</strong></span>
-                <span style={{
-                  fontSize: '9.5px',
-                  padding: '1px 6px',
-                  borderRadius: '10px',
-                  fontWeight: 600,
-                  color: w.status === 'Active' ? 'var(--accent-green)' : 'var(--text-muted)',
-                  background: w.status === 'Active' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(255,255,255,0.05)',
-                  border: `1px solid ${w.status === 'Active' ? 'rgba(16, 185, 129, 0.2)' : 'var(--border)'}`
-                }}>{w.status}</span>
-              </div>
-            </div>
+                  <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => openWarehouseEdit(w)} 
+                      className="h-7 w-7 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/50"
+                      title={_t("Edit Warehouse")}
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => handleWarehouseDelete(w.id)} 
+                      className="h-7 w-7 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50"
+                      title={_t("Delete Warehouse")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800/80 text-xs">
+                  <span className="text-neutral-500">
+                    {_t("Stock:")} <strong className="text-neutral-800 dark:text-neutral-200">{w.total_items || 0} {_t("items")}</strong>
+                  </span>
+                  <span className="text-neutral-500">
+                    {_t("SKUs:")} <strong className="text-neutral-800 dark:text-neutral-200">{w.unique_products || 0}</strong>
+                  </span>
+                  <Badge 
+                    variant="outline" 
+                    className={`text-[10px] px-2 py-0.5 border ${
+                      w.status === 'Active' 
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' 
+                        : 'bg-neutral-100 text-neutral-500 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-400'
+                    }`}
+                  >
+                    {w.status}
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
           );
         })}
       </div>
 
       {/* Selected Warehouse Stock Details */}
       {activeWarehouse && (
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px'
-        }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Activity size={18} style={{ color: 'var(--accent-cyan)' }} />
-            Stock Levels in {activeWarehouse.name}
-          </h3>
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm overflow-hidden">
+          <CardHeader className="p-4 border-b border-neutral-100 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4.5 w-4.5 text-blue-600" />
+              <div>
+                <CardTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                  {_t("Stock Allocated at")} {activeWarehouse.name}
+                </CardTitle>
+                <CardDescription className="text-xs text-neutral-500">
+                  {_t("Current SKU inventory, reorder thresholds, adjustments, and inter-warehouse transfers")}
+                </CardDescription>
+              </div>
+            </div>
 
-          <div className="table-wrapper" style={{ borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', overflowX: 'auto' }}>
-            <table className="leads-table">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>SKU</th>
-                  <th>Category</th>
-                  <th style={{ textAlign: 'center' }}>Reorder Level</th>
-                  <th style={{ textAlign: 'center' }}>Current Stock</th>
-                  <th style={{ textAlign: 'center' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingStock ? (
-                  <tr><td colSpan="6" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>Loading warehouse stock...</td></tr>
-                ) : warehouseStock.length === 0 ? (
+            <Button 
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (products.length === 0) {
+                  toast.error(_t("Please add products to the catalog first."));
+                  return;
+                }
+                openAdjustModal({ product_id: products[0].id, product_name: products[0].name, product_sku: products[0].sku, quantity: 0 });
+              }}
+              className="h-8 text-xs gap-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{_t("Map / Add SKU Stock")}</span>
+            </Button>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-200/80 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400">
                   <tr>
-                    <td colSpan="6" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                      No inventory mapped in this warehouse. Use Adjust Stock to add items manually.
-                    </td>
+                    <th className="py-2.5 px-4 font-semibold">{_t("Product")}</th>
+                    <th className="py-2.5 px-4 font-semibold">{_t("SKU")}</th>
+                    <th className="py-2.5 px-4 font-semibold">{_t("Category")}</th>
+                    <th className="py-2.5 px-4 font-semibold text-center">{_t("Reorder Threshold")}</th>
+                    <th className="py-2.5 px-4 font-semibold text-center">{_t("Available Stock")}</th>
+                    <th className="py-2.5 px-4 font-semibold text-center">{_t("Stock Operations")}</th>
                   </tr>
-                ) : warehouseStock.map((item) => {
-                  const qty = Number(item.quantity) || 0;
-                  const limit = Number(item.reorder_level) || 0;
-                  const isLow = qty <= limit;
-                  return (
-                    <tr key={item.product_id}>
-                      <td style={{ fontWeight: 600, color: 'var(--text-white)' }}>{item.product_name}</td>
-                      <td>{item.product_sku}</td>
-                      <td>{item.product_category}</td>
-                      <td style={{ textAlign: 'center' }}>{item.reorder_level}</td>
-                      <td style={{ textAlign: 'center', fontWeight: 700 }}>
-                        <span style={{
-                          color: isLow ? 'var(--accent-orange)' : 'var(--accent-green)',
-                          background: isLow ? 'rgba(249, 115, 22, 0.08)' : 'rgba(16, 185, 129, 0.08)',
-                          padding: '2px 8px',
-                          borderRadius: '4px',
-                          border: isLow ? '1px solid rgba(249, 115, 22, 0.2)' : '1px solid rgba(16, 185, 129, 0.2)'
-                        }}>
-                          {qty} items
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-                          <button 
-                            className="modal-btn secondary"
-                            onClick={() => openAdjustModal(item)}
-                            style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 600 }}
-                          >
-                            Adjust Stock
-                          </button>
-                          <button 
-                            className="modal-btn secondary"
-                            onClick={() => openTransferModal(item)}
-                            style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', borderColor: 'rgba(34, 211, 238, 0.2)', color: 'var(--accent-cyan)' }}
-                          >
-                            <ArrowLeftRight size={11} /> Transfer Stock
-                          </button>
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-neutral-200/60 dark:divide-neutral-800/60 text-neutral-700 dark:text-neutral-300">
+                  {loadingStock ? (
+                    <tr>
+                      <td colSpan="6" className="text-center py-10 text-neutral-400 text-xs">
+                        {_t("Loading warehouse stock levels...")}
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          
-          {/* Quick stock mapper helper */}
-          {warehouseStock.length === 0 && !loadingStock && (
-            <div style={{
-              marginTop: '10px',
-              padding: '16px',
-              background: 'rgba(255,255,255,0.02)',
-              border: '1px dashed var(--border)',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center'
-            }}>
-              <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>Quickly map an existing catalog product to this warehouse:</span>
-              <button 
-                className="modal-btn primary"
-                onClick={() => {
-                  if (products.length === 0) {
-                    toast.error("Please add products to the catalog first.");
-                    return;
-                  }
-                  openAdjustModal({ product_id: products[0].id, product_name: products[0].name, product_sku: products[0].sku, quantity: 0 });
-                }}
-                style={{ padding: '8px 16px', fontSize: '12px' }}
-              >
-                Map Initial Stock
-              </button>
+                  ) : warehouseStock.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="text-center py-10 text-neutral-400 text-xs">
+                        {_t("No inventory allocated in this warehouse yet. Click \"Map / Add SKU Stock\" above to add products.")}
+                      </td>
+                    </tr>
+                  ) : warehouseStock.map((item) => {
+                    const qty = Number(item.quantity) || 0;
+                    const limit = Number(item.reorder_level) || 0;
+                    const isLow = qty <= limit;
+
+                    return (
+                      <tr key={item.product_id} className="hover:bg-neutral-50/60 dark:hover:bg-neutral-900/40 transition-colors">
+                        <td className="py-2.5 px-4 font-semibold text-neutral-900 dark:text-neutral-100">
+                          {item.product_name}
+                        </td>
+                        <td className="py-2.5 px-4 font-mono text-[11px] text-neutral-500">
+                          {item.product_sku}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <Badge variant="outline" className="text-[11px] font-normal border-neutral-200 dark:border-neutral-800">
+                            {item.product_category}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-4 text-center font-medium">
+                          {item.reorder_level}
+                        </td>
+                        <td className="py-2.5 px-4 text-center">
+                          <Badge 
+                            variant="outline" 
+                            className={`text-[11px] font-semibold border ${
+                              isLow 
+                                ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400' 
+                                : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
+                            }`}
+                          >
+                            {qty} {_t("items")}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-4 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => openAdjustModal(item)}
+                              className="h-7 text-xs px-2.5 text-neutral-700 dark:text-neutral-300"
+                            >
+                              {_t("Adjust Stock")}
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => openTransferModal(item)}
+                              className="h-7 text-xs px-2.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 border-blue-200 dark:border-blue-900 gap-1"
+                            >
+                              <ArrowLeftRight className="h-3 w-3" />
+                              <span>{_t("Transfer")}</span>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Warehouse CREATE/EDIT Modal */}
-      {showWarehouseModal && createPortal(
-        <div className="modal-overlay" onClick={() => setShowWarehouseModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '400px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">{editingWarehouse ? 'Edit Warehouse' : 'Add Warehouse'}</h2>
-              <button className="modal-close" onClick={() => setShowWarehouseModal(false)}><X size={20} /></button>
+      {showWarehouseModal && (
+        <Dialog open={showWarehouseModal} onOpenChange={setShowWarehouseModal}>
+          <form onSubmit={handleWarehouseSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {editingWarehouse ? _t("Edit Warehouse Facility") : _t("Register New Warehouse")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Setup location tags and operational status for your storage facility.")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Warehouse Name *")}
+                </label>
+                <Input 
+                  value={warehouseForm.name} 
+                  onChange={e => setWarehouseForm({ ...warehouseForm, name: e.target.value })} 
+                  required 
+                  placeholder={_t("e.g. Central Warehouse / Hub A")} 
+                  className="h-8.5 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Location / Address")}
+                </label>
+                <Input 
+                  value={warehouseForm.location} 
+                  onChange={e => setWarehouseForm({ ...warehouseForm, location: e.target.value })} 
+                  placeholder={_t("e.g. Dallas, TX or Sector 18, Gurugram")} 
+                  className="h-8.5 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Operational Status")}
+                </label>
+                <select 
+                  value={warehouseForm.status} 
+                  onChange={e => setWarehouseForm({ ...warehouseForm, status: e.target.value })}
+                  className="w-full h-8.5 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+                >
+                  <option value="Active">{_t("Active")}</option>
+                  <option value="Inactive">{_t("Inactive")}</option>
+                </select>
+              </div>
             </div>
-            <form onSubmit={handleWarehouseSubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div>
-                  <label style={labelStyle}>Warehouse Name *</label>
-                  <input style={inputStyle} value={warehouseForm.name} onChange={e => setWarehouseForm({ ...warehouseForm, name: e.target.value })} required placeholder="e.g. Central Warehouse" />
-                </div>
-                <div>
-                  <label style={labelStyle}>Location / Address</label>
-                  <input style={inputStyle} value={warehouseForm.location} onChange={e => setWarehouseForm({ ...warehouseForm, location: e.target.value })} placeholder="e.g. Dallas, TX" />
-                </div>
-                <div>
-                  <label style={labelStyle}>Status</label>
-                  <select style={inputStyle} value={warehouseForm.status} onChange={e => setWarehouseForm({ ...warehouseForm, status: e.target.value })}>
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowWarehouseModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">{editingWarehouse ? 'Update' : 'Create'}</button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+
+            <DialogFooter className="pt-2">
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowWarehouseModal(false)}
+                className="h-8.5 text-xs"
+              >
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                type="submit" 
+                size="sm" 
+                className="h-8.5 px-4 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                {editingWarehouse ? _t("Update Facility") : _t("Create Warehouse")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
 
       {/* ADJUST STOCK MODAL */}
-      {showAdjustModal && selectedProductStock && createPortal(
-        <div className="modal-overlay" onClick={() => setShowAdjustModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '420px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Adjust Stock Level</h2>
-              <button className="modal-close" onClick={() => setShowAdjustModal(false)}><X size={20} /></button>
+      {showAdjustModal && selectedProductStock && (
+        <Dialog open={showAdjustModal} onOpenChange={setShowAdjustModal}>
+          <form onSubmit={handleAdjustSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Adjust Physical Stock Level")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Manually reconcile inventory counts, add stock-ins, or write off damaged goods.")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3.5 text-xs">
+              <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 space-y-1">
+                <div className="text-neutral-500">
+                  {_t("Facility:")} <strong className="text-neutral-900 dark:text-neutral-100">{activeWarehouse.name}</strong>
+                </div>
+                <div className="text-neutral-500">
+                  {_t("Product:")} <strong className="text-neutral-900 dark:text-neutral-100">{selectedProductStock.product_name} ({selectedProductStock.product_sku})</strong>
+                </div>
+                <div className="text-neutral-500">
+                  {_t("Current Count:")} <strong className="text-neutral-900 dark:text-neutral-100">{selectedProductStock.quantity || 0} {_t("items")}</strong>
+                </div>
+              </div>
+
+              {selectedProductStock.quantity === undefined && (
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Select Catalog Product *")}
+                  </label>
+                  <select 
+                    value={selectedProductStock.product_id}
+                    onChange={e => {
+                      const found = products.find(p => p.id === intval(e.target.value));
+                      setSelectedProductStock({ product_id: e.target.value, product_name: found?.name, product_sku: found?.sku });
+                    }}
+                    className="w-full h-8.5 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
+                  >
+                    {products.map(p => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Quantity Change *")}
+                </label>
+                <Input 
+                  type="number" 
+                  value={adjustForm.quantity} 
+                  onChange={e => setAdjustForm({ ...adjustForm, quantity: intval(e.target.value) })}
+                  placeholder={_t("e.g. +20 to add, -10 to reduce")}
+                  required 
+                  className="h-8.5 text-xs font-mono"
+                />
+                <span className="text-[11px] text-neutral-400 block">
+                  {_t("Positive number adds stock (+). Negative number subtracts stock (-).")}
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Adjustment Reason / Remarks *")}
+                </label>
+                <Input 
+                  value={adjustForm.remarks} 
+                  onChange={e => setAdjustForm({ ...adjustForm, remarks: e.target.value })} 
+                  placeholder={_t("e.g. Audit correction, physical stock count discrepancy")}
+                  required
+                  className="h-8.5 text-xs"
+                />
+              </div>
             </div>
-            <form onSubmit={handleAdjustSubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ background: 'var(--bg-hover)', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', fontSize: '13px' }}>
-                  <div style={{ color: 'var(--text-muted)' }}>Warehouse: <strong style={{ color: 'var(--text-primary)' }}>{activeWarehouse.name}</strong></div>
-                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Product: <strong style={{ color: 'var(--text-primary)' }}>{selectedProductStock.product_name} ({selectedProductStock.product_sku})</strong></div>
-                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Current Stock: <strong style={{ color: 'var(--text-primary)' }}>{selectedProductStock.quantity || 0} items</strong></div>
-                </div>
 
-                {/* If mapping new stock */}
-                {selectedProductStock.quantity === undefined && (
-                  <div>
-                    <label style={labelStyle}>Select Catalog Product *</label>
-                    <select 
-                      style={inputStyle} 
-                      value={selectedProductStock.product_id}
-                      onChange={e => {
-                        const found = products.find(p => p.id === intval(e.target.value));
-                        setSelectedProductStock({ product_id: e.target.value, product_name: found?.name, product_sku: found?.sku });
-                      }}
-                    >
-                      {products.map(p => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <label style={labelStyle}>Quantity Change *</label>
-                  <input 
-                    type="number" 
-                    style={inputStyle} 
-                    value={adjustForm.quantity} 
-                    onChange={e => setAdjustForm({ ...adjustForm, quantity: intval(e.target.value) })}
-                    placeholder="e.g. +20 to add, -10 to reduce"
-                    required 
-                  />
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                    Enter positive numbers to stock-in. Enter negative numbers to stock-out.
-                  </span>
-                </div>
-
-                <div>
-                  <label style={labelStyle}>Remarks / Reason *</label>
-                  <input 
-                    style={inputStyle} 
-                    value={adjustForm.remarks} 
-                    onChange={e => setAdjustForm({ ...adjustForm, remarks: e.target.value })} 
-                    placeholder="e.g. Monthly audit adjustment / Damaged goods"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowAdjustModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">Save Adjustment</button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+            <DialogFooter className="pt-2">
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowAdjustModal(false)}
+                className="h-8.5 text-xs"
+              >
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                type="submit" 
+                size="sm" 
+                className="h-8.5 px-4 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                {_t("Save Adjustment")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
 
       {/* TRANSFER STOCK MODAL */}
-      {showTransferModal && selectedProductStock && createPortal(
-        <div className="modal-overlay" onClick={() => setShowTransferModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '420px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Transfer Warehouse Stock</h2>
-              <button className="modal-close" onClick={() => setShowTransferModal(false)}><X size={20} /></button>
+      {showTransferModal && selectedProductStock && (
+        <Dialog open={showTransferModal} onOpenChange={setShowTransferModal}>
+          <form onSubmit={handleTransferSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Transfer Stock Between Warehouses")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Move inventory seamlessly from")} {activeWarehouse.name} {_t("to another active facility.")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3.5 text-xs">
+              <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 space-y-1">
+                <div className="text-neutral-500">
+                  {_t("Source:")} <strong className="text-neutral-900 dark:text-neutral-100">{activeWarehouse.name}</strong>
+                </div>
+                <div className="text-neutral-500">
+                  {_t("Product:")} <strong className="text-neutral-900 dark:text-neutral-100">{selectedProductStock.product_name}</strong>
+                </div>
+                <div className="text-neutral-500">
+                  {_t("Available to Move:")} <strong className="text-neutral-900 dark:text-neutral-100">{selectedProductStock.quantity} {_t("items")}</strong>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Destination Warehouse *")}
+                </label>
+                <select 
+                  value={transferForm.target_warehouse_id} 
+                  onChange={e => setTransferForm({ ...transferForm, target_warehouse_id: e.target.value })}
+                  required
+                  className="w-full h-8.5 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
+                >
+                  <option value="">{_t("Select Destination Warehouse")}</option>
+                  {warehouses.filter(w => w.id !== activeWarehouse.id && w.status === 'Active').map(w => (
+                    <option key={w.id} value={w.id}>{w.name} ({w.location || 'Default'})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Transfer Quantity *")}
+                </label>
+                <Input 
+                  type="number" 
+                  min="1"
+                  max={selectedProductStock.quantity}
+                  value={transferForm.quantity} 
+                  onChange={e => setTransferForm({ ...transferForm, quantity: intval(e.target.value) })}
+                  required 
+                  className="h-8.5 text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Transfer Notes")}
+                </label>
+                <Input 
+                  value={transferForm.remarks} 
+                  onChange={e => setTransferForm({ ...transferForm, remarks: e.target.value })} 
+                  placeholder={_t("e.g. Inter-branch replenishment")}
+                  className="h-8.5 text-xs"
+                />
+              </div>
             </div>
-            <form onSubmit={handleTransferSubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ background: 'var(--bg-hover)', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', fontSize: '13px' }}>
-                  <div style={{ color: 'var(--text-muted)' }}>From Warehouse: <strong style={{ color: 'var(--text-primary)' }}>{activeWarehouse.name}</strong></div>
-                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Product: <strong style={{ color: 'var(--text-primary)' }}>{selectedProductStock.product_name}</strong></div>
-                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Available Stock: <strong style={{ color: 'var(--text-primary)' }}>{selectedProductStock.quantity} items</strong></div>
-                </div>
 
-                <div>
-                  <label style={labelStyle}>To Warehouse *</label>
-                  <select 
-                    style={inputStyle} 
-                    value={transferForm.target_warehouse_id} 
-                    onChange={e => setTransferForm({ ...transferForm, target_warehouse_id: e.target.value })}
-                    required
-                  >
-                    <option value="">Select Destination Warehouse</option>
-                    {warehouses.filter(w => w.id !== activeWarehouse.id && w.status === 'Active').map(w => (
-                      <option key={w.id} value={w.id}>{w.name} ({w.location})</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label style={labelStyle}>Transfer Quantity *</label>
-                  <input 
-                    type="number" 
-                    min="1"
-                    max={selectedProductStock.quantity}
-                    style={inputStyle} 
-                    value={transferForm.quantity} 
-                    onChange={e => setTransferForm({ ...transferForm, quantity: intval(e.target.value) })}
-                    required 
-                  />
-                </div>
-
-                <div>
-                  <label style={labelStyle}>Remarks</label>
-                  <input 
-                    style={inputStyle} 
-                    value={transferForm.remarks} 
-                    onChange={e => setTransferForm({ ...transferForm, remarks: e.target.value })} 
-                    placeholder="e.g. Stock replenishment"
-                  />
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowTransferModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">Transfer Stock</button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+            <DialogFooter className="pt-2">
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowTransferModal(false)}
+                className="h-8.5 text-xs"
+              >
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                type="submit" 
+                size="sm" 
+                className="h-8.5 px-4 text-xs bg-blue-600 hover:bg-blue-700 text-white"
+              >
+                {_t("Transfer Stock")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
 
     </div>
   );
 };
-
-// Simple integer conversion helper
-function intval(v) {
-  const p = parseInt(v, 10);
-  return isNaN(p) ? 0 : p;
-}
 
 export default Warehouses;

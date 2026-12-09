@@ -1,9 +1,21 @@
 import { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { apiBaseUrl } from '../../../utils/env.js';
-import { Search, Filter, RefreshCw, Calendar } from 'lucide-react';
+import { Search, RotateCcw, Calendar, History, ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Input,
+  Badge
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const StockLogs = () => {
+  const { t: _t } = useI18n();
   const { tenantId, warehouses } = useInventory();
 
   const [logs, setLogs] = useState([]);
@@ -45,143 +57,161 @@ const StockLogs = () => {
   });
 
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
       
-      {/* Filters & Search Toolbar */}
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '20px',
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '16px',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', flex: 1 }}>
-          <div className="leads-search" style={{ margin: 0, minWidth: '240px' }}>
-            <Search size={16} />
-            <input
-              type="text"
-              placeholder="Search by product name, SKU, remarks..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-            />
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>Type:</span>
-            <select
-              style={{ padding: '8px 12px', background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontSize: '13px', outline: 'none' }}
-              value={typeFilter}
-              onChange={e => setTypeFilter(e.target.value)}
-            >
-              <option value="ALL">All Transactions</option>
-              <option value="IN">IN (Supply/Receipts)</option>
-              <option value="OUT">OUT (Shipments/Sales)</option>
-              <option value="TRANSFER">TRANSFER (Inter-warehouse)</option>
-              <option value="ADJUSTMENT">ADJUSTMENT (Audits)</option>
-            </select>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>Warehouse:</span>
-            <select
-              style={{ padding: '8px 12px', background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontSize: '13px', outline: 'none' }}
-              value={warehouseFilter}
-              onChange={e => setWarehouseFilter(e.target.value)}
-            >
-              <option value="ALL">All Warehouses</option>
-              {warehouses.map(w => (
-                <option key={w.id} value={w.id}>{w.name}</option>
-              ))}
-            </select>
-          </div>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Stock Movement & Transaction Logs")}
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+            {_t("Complete audit trail of all warehouse inwards, outward shipments, transfers, and inventory reconciliations.")}
+          </p>
         </div>
 
-        <button 
-          className="modal-btn secondary" 
+        <Button 
+          variant="outline" 
+          size="sm" 
           onClick={fetchLogs}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', fontSize: '13px' }}
+          className="h-9 gap-1.5 shrink-0"
         >
-          <RefreshCw size={14} /> Refresh Logs
-        </button>
+          <RotateCcw className="h-4 w-4" />
+          <span>{_t("Refresh Logs")}</span>
+        </Button>
       </div>
 
-      {/* Logs Table */}
-      <div className="table-wrapper" style={{ borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflowX: 'auto' }}>
-        <table className="leads-table">
-          <thead>
-            <tr>
-              <th>Timestamp</th>
-              <th>Product Details</th>
-              <th>Warehouse</th>
-              <th style={{ textAlign: 'center' }}>Quantity Change</th>
-              <th>Transaction Type</th>
-              <th>Remarks / Activity History</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading stock logs...</td></tr>
-            ) : filteredLogs.length === 0 ? (
-              <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                  No stock movements found matching filter options.
-                </td>
-              </tr>
-            ) : filteredLogs.map((log) => {
-              let badgeColor = 'var(--text-muted)';
-              let badgeBg = 'rgba(255,255,255,0.05)';
-              if (log.type === 'IN') { badgeColor = 'var(--accent-green)'; badgeBg = 'rgba(16, 185, 129, 0.1)'; }
-              if (log.type === 'OUT') { badgeColor = 'var(--accent-red)'; badgeBg = 'rgba(239, 68, 68, 0.1)'; }
-              if (log.type === 'TRANSFER') { badgeColor = 'var(--accent-blue)'; badgeBg = 'rgba(59, 130, 246, 0.1)'; }
-              if (log.type === 'ADJUSTMENT') { badgeColor = 'var(--accent-yellow)'; badgeBg = 'rgba(245, 158, 11, 0.1)'; }
+      {/* Filters & Search Toolbar */}
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm">
+        <CardContent className="p-4">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-stretch sm:items-center justify-between">
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
+              <Input
+                type="text"
+                placeholder={_t("Search by product name, SKU, remarks...")}
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="pl-9 h-9 text-xs"
+              />
+            </div>
 
-              return (
-                <tr key={log.id}>
-                  <td style={{ fontSize: '13px', whiteSpace: 'nowrap' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)' }}>
-                      <Calendar size={13} style={{ color: 'var(--text-muted)' }} />
-                      {new Date(log.created_at).toLocaleString()}
-                    </span>
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--text-white)' }}>{log.product_name}</div>
-                    <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '2px', fontWeight: 600 }}>SKU: {log.product_sku}</div>
-                  </td>
-                  <td style={{ fontSize: '13px' }}>{log.warehouse_name || 'N/A'}</td>
-                  <td style={{ 
-                    textAlign: 'center', 
-                    fontSize: '14px', 
-                    fontWeight: 800, 
-                    color: log.quantity_changed > 0 ? 'var(--accent-green)' : 'var(--accent-red)' 
-                  }}>
-                    {log.quantity_changed > 0 ? `+${log.quantity_changed}` : log.quantity_changed}
-                  </td>
-                  <td>
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: '10px',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      background: badgeBg,
-                      color: badgeColor,
-                      border: `1px solid ${badgeColor}33`
-                    }}>
-                      {log.type}
-                    </span>
-                  </td>
-                  <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)', maxWidth: '280px', wordBreak: 'break-word' }}>
-                    {log.remarks || '—'}
-                  </td>
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-neutral-500 font-medium">{_t("Type:")}</span>
+                <select
+                  value={typeFilter}
+                  onChange={e => setTypeFilter(e.target.value)}
+                  className="h-9 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+                >
+                  <option value="ALL">{_t("All Transactions")}</option>
+                  <option value="IN">{_t("IN (Supply/Receipts)")}</option>
+                  <option value="OUT">{_t("OUT (Shipments/Sales)")}</option>
+                  <option value="TRANSFER">{_t("TRANSFER (Inter-warehouse)")}</option>
+                  <option value="ADJUSTMENT">{_t("ADJUSTMENT (Audits)")}</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-neutral-500 font-medium">{_t("Warehouse:")}</span>
+                <select
+                  value={warehouseFilter}
+                  onChange={e => setWarehouseFilter(e.target.value)}
+                  className="h-9 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+                >
+                  <option value="ALL">{_t("All Warehouses")}</option>
+                  {warehouses.map(w => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Logs Table Card */}
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm overflow-hidden">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-200/80 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400">
+                <tr>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Timestamp")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Product Details")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Warehouse")}</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">{_t("Quantity Delta")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Transaction Type")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Remarks / Activity Notes")}</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-neutral-200/60 dark:divide-neutral-800/60 text-neutral-700 dark:text-neutral-300">
+                {loading ? (
+                  <tr>
+                    <td colSpan="6" className="text-center py-12 text-neutral-400 text-xs">
+                      {_t("Loading stock audit logs...")}
+                    </td>
+                  </tr>
+                ) : filteredLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="text-center py-12 text-neutral-400 text-xs">
+                      {_t("No stock movements found matching filter parameters.")}
+                    </td>
+                  </tr>
+                ) : filteredLogs.map((log) => {
+                  let badgeClass = "border-neutral-200 text-neutral-600";
+                  if (log.type === 'IN') { 
+                    badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"; 
+                  } else if (log.type === 'OUT') { 
+                    badgeClass = "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-800"; 
+                  } else if (log.type === 'TRANSFER') { 
+                    badgeClass = "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800"; 
+                  } else if (log.type === 'ADJUSTMENT') { 
+                    badgeClass = "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800"; 
+                  }
+
+                  const isPositive = Number(log.quantity_changed) > 0;
+
+                  return (
+                    <tr key={log.id} className="hover:bg-neutral-50/60 dark:hover:bg-neutral-900/40 transition-colors">
+                      <td className="py-2.5 px-4 whitespace-nowrap text-neutral-500">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="h-3 w-3 text-neutral-400" />
+                          <span>{new Date(log.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span>
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <div className="font-semibold text-neutral-900 dark:text-neutral-100">
+                          {log.product_name}
+                        </div>
+                        <div className="text-[10px] text-neutral-400 font-mono">
+                          {_t("SKU:")} {log.product_sku}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 font-medium text-neutral-700 dark:text-neutral-300">
+                        {log.warehouse_name || 'N/A'}
+                      </td>
+                      <td className="py-2.5 px-4 text-center font-bold">
+                        <span className={isPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+                          {isPositive ? `+${log.quantity_changed}` : log.quantity_changed}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <Badge variant="outline" className={`text-[10px] uppercase font-semibold px-2 py-0.5 border ${badgeClass}`}>
+                          {log.type}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-4 text-neutral-500 max-w-sm truncate">
+                        {log.remarks || '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
 
     </div>
   );

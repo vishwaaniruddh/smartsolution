@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_17"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg17" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#1E293B"/>
+  <stop offset="100%" stop-color="#090E1A"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_17)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg17)"/>
+        <path d="M512 204 C368 204 268 308 268 450 C268 624 512 832 512 832 C512 832 756 624 756 450 C756 308 656 204 512 204 Z" fill="#2563EB"/>
+        <polygon points="512,318 624,578 512,516 400,578" fill="#FFFFFF"/>
+      
+</g>
+</svg>

@@ -9,8 +9,10 @@ import {
   MessageSquare, Users, PhoneOff, Lock, Unlock,
   UserCheck, UserX, Send, X, LogOut
 } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 
 const MeetingRoom = () => {
+  const { t: _t } = useI18n();
   const { meetingCode } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -51,11 +53,18 @@ const MeetingRoom = () => {
 
   const userName = user ? `${user.first_name} ${user.last_name}` : 'Guest';
 
+  const getAuthHeaders = () => ({
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${localStorage.getItem('crm_token')}`
+  });
+
   // Fetch meeting info
   useEffect(() => {
     const fetchMeeting = async () => {
       try {
-        const res = await fetch(`${apiBaseUrl}/core/meetings.php?action=get&code=${meetingCode}`);
+        const res = await fetch(`${apiBaseUrl}/core/meetings.php?action=get&code=${meetingCode}`, {
+          headers: getAuthHeaders()
+        });
         const data = await res.json();
         if (data.success) {
           setMeeting(data.data);
@@ -118,7 +127,7 @@ const MeetingRoom = () => {
       // API join request
       const res = await fetch(`${apiBaseUrl}/core/meetings.php?action=join`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ code: meetingCode })
       });
       const data = await res.json();
@@ -134,7 +143,11 @@ const MeetingRoom = () => {
       if (data.participant_status === 'in_lobby') {
         setPhase('lobby');
         // Send lobby request via socket
-        globalSocket?.emit('meeting:lobby-request', { meetingCode, userName });
+        globalSocket?.emit('meeting:lobby-request', { 
+          meetingCode, 
+          userName, 
+          participantId: data.participant?.id 
+        });
 
         // Listen for admission
         globalSocket?.on('meeting:admitted', () => {
@@ -478,7 +491,7 @@ const MeetingRoom = () => {
     globalSocket?.emit('meeting:admit', { socketId: lobbyUser.socketId, meetingCode });
     fetch(`${apiBaseUrl}/core/meetings.php?action=admit`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ participant_id: lobbyUser.participantId })
     });
     setLobbyUsers(prev => prev.filter(u => u.socketId !== lobbyUser.socketId));
@@ -520,7 +533,7 @@ const MeetingRoom = () => {
     // API leave
     fetch(`${apiBaseUrl}/core/meetings.php?action=leave`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ meeting_code: meetingCode })
     });
   };
@@ -530,7 +543,7 @@ const MeetingRoom = () => {
     globalSocket?.emit('meeting:end', { meetingCode });
     fetch(`${apiBaseUrl}/core/meetings.php?action=end`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(),
       body: JSON.stringify({ meeting_code: meetingCode })
     });
     leaveMeeting();
@@ -566,9 +579,9 @@ const MeetingRoom = () => {
       <div style={S.fullCenter}>
         <div style={S.errorBox}>
           <X size={40} color="#ef4444" style={{ marginBottom: '12px' }} />
-          <h2 style={{ margin: '0 0 8px', color: '#fff' }}>Cannot Join Meeting</h2>
+          <h2 style={{ margin: '0 0 8px', color: '#fff' }}>{_t("Cannot Join Meeting")}</h2>
           <p style={{ color: '#9ca3af', margin: '0 0 20px' }}>{errorMsg}</p>
-          <button style={S.primaryBtn} onClick={() => navigate('/meetings')}>Back to Meetings</button>
+          <button style={S.primaryBtn} onClick={() => navigate('/meetings')}>{_t("Back to Meetings")}</button>
         </div>
       </div>
     );
@@ -580,9 +593,9 @@ const MeetingRoom = () => {
       <div style={S.fullCenter}>
         <div style={S.errorBox}>
           <PhoneOff size={40} color="#9ca3af" style={{ marginBottom: '12px' }} />
-          <h2 style={{ margin: '0 0 8px', color: '#fff' }}>Meeting Ended</h2>
-          <p style={{ color: '#9ca3af', margin: '0 0 20px' }}>This meeting has ended.</p>
-          <button style={S.primaryBtn} onClick={() => navigate('/meetings')}>Back to Meetings</button>
+          <h2 style={{ margin: '0 0 8px', color: '#fff' }}>{_t("Meeting Ended")}</h2>
+          <p style={{ color: '#9ca3af', margin: '0 0 20px' }}>{_t("This meeting has ended.")}</p>
+          <button style={S.primaryBtn} onClick={() => navigate('/meetings')}>{_t("Back to Meetings")}</button>
         </div>
       </div>
     );
@@ -593,7 +606,7 @@ const MeetingRoom = () => {
     return (
       <div style={S.fullCenter}>
         <div style={S.previewCard}>
-          <h2 style={S.previewTitle}>Ready to join?</h2>
+          <h2 style={S.previewTitle}>{_t("Ready to join?")}</h2>
           <p style={S.previewSub}>{meeting?.title || meetingCode}</p>
 
           <div style={S.previewVideoWrap}>
@@ -637,7 +650,7 @@ const MeetingRoom = () => {
           </div>
 
           <button style={S.joinNowBtn} onClick={handleJoinMeeting}>
-            Join Now
+            {_t("Join Now")}
           </button>
         </div>
       </div>
@@ -650,10 +663,10 @@ const MeetingRoom = () => {
       <div style={S.fullCenter}>
         <div style={S.errorBox}>
           <div style={S.lobbySpinner} />
-          <h2 style={{ margin: '16px 0 8px', color: '#fff' }}>Waiting to be admitted</h2>
-          <p style={{ color: '#9ca3af', margin: '0 0 20px' }}>The host will let you in soon...</p>
+          <h2 style={{ margin: '16px 0 8px', color: '#fff' }}>{_t("Waiting to be admitted")}</h2>
+          <p style={{ color: '#9ca3af', margin: '0 0 20px' }}>{_t("The host will let you in soon...")}</p>
           <button style={{ ...S.secondaryBtn }} onClick={() => { navigate('/meetings'); }}>
-            <LogOut size={14} /> Leave
+            <LogOut size={14} /> {_t("Leave")}
           </button>
         </div>
       </div>
@@ -663,6 +676,19 @@ const MeetingRoom = () => {
   // Meeting room
   return (
     <div style={S.roomContainer}>
+      {isHost && lobbyUsers.length > 0 && (
+        <div style={S.lobbyAlertBanner}>
+          <div style={S.lobbyAlertContent}>
+            <span style={S.lobbyAlertText}>
+              <strong>{lobbyUsers[0].userName}</strong> {_t("wants to join the meeting.")}
+            </span>
+            <div style={S.lobbyAlertActions}>
+              <button style={S.lobbyAlertAdmit} onClick={() => admitUser(lobbyUsers[0])}>{_t("Admit")}</button>
+              <button style={S.lobbyAlertDeny} onClick={() => denyUser(lobbyUsers[0])}>{_t("Deny")}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Top bar */}
       <div style={S.topBar}>
         <div style={S.topLeft}>
@@ -674,7 +700,7 @@ const MeetingRoom = () => {
             <Users size={14} /> {totalPeers}
           </span>
           {lobbyUsers.length > 0 && (
-            <span style={S.lobbyBadge}>{lobbyUsers.length} waiting</span>
+            <span style={S.lobbyBadge}>{lobbyUsers.length} {_t("waiting")}</span>
           )}
         </div>
       </div>
@@ -702,7 +728,7 @@ const MeetingRoom = () => {
               </div>
             )}
             <div style={S.tileLabel}>
-              <span>{userName} (You)</span>
+              <span>{userName} {_t("(You)")}</span>
               {!isMicOn && <MicOff size={12} color="#ef4444" />}
             </div>
           </div>
@@ -717,7 +743,7 @@ const MeetingRoom = () => {
         {showChat && (
           <div style={S.sidePanel}>
             <div style={S.sidePanelHeader}>
-              <h3 style={S.sidePanelTitle}>Chat</h3>
+              <h3 style={S.sidePanelTitle}>{_t("Chat")}</h3>
               <button style={S.closePanel} onClick={() => setShowChat(false)}><X size={18} /></button>
             </div>
             <div style={S.chatMessages}>
@@ -734,7 +760,7 @@ const MeetingRoom = () => {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && sendChat()}
-                placeholder="Type a message..."
+                placeholder={_t("Type a message...")}
                 style={S.chatInput}
               />
               <button style={S.chatSendBtn} onClick={sendChat}>
@@ -747,14 +773,14 @@ const MeetingRoom = () => {
         {showParticipants && (
           <div style={S.sidePanel}>
             <div style={S.sidePanelHeader}>
-              <h3 style={S.sidePanelTitle}>Participants ({totalPeers})</h3>
+              <h3 style={S.sidePanelTitle}>{_t("Participants (")}{totalPeers})</h3>
               <button style={S.closePanel} onClick={() => setShowParticipants(false)}><X size={18} /></button>
             </div>
             <div style={S.participantsList}>
               {/* Lobby queue */}
               {lobbyUsers.length > 0 && (
                 <div style={S.lobbySection}>
-                  <h4 style={S.lobbySectionTitle}>Waiting ({lobbyUsers.length})</h4>
+                  <h4 style={S.lobbySectionTitle}>{_t("Waiting (")}{lobbyUsers.length})</h4>
                   {lobbyUsers.map((lu) => (
                     <div key={lu.socketId} style={S.lobbyItem}>
                       <span style={S.participantName}>{lu.userName}</span>
@@ -769,14 +795,14 @@ const MeetingRoom = () => {
 
               {/* Current participants */}
               <div style={S.participantItem}>
-                <span style={S.participantName}>{userName} (You)</span>
-                {isHost && <span style={S.hostBadge}>Host</span>}
+                <span style={S.participantName}>{userName} {_t("(You)")}</span>
+                {isHost && <span style={S.hostBadge}>{_t("Host")}</span>}
               </div>
               {[...peers.entries()].map(([socketId, peer]) => (
                 <div key={socketId} style={S.participantItem}>
                   <span style={S.participantName}>{peer.userName}</span>
                   {isHost && (
-                    <button style={S.kickBtn} onClick={() => kickUser(socketId)} title="Remove">
+                    <button style={S.kickBtn} onClick={() => kickUser(socketId)} title={_t("Remove")}>
                       <UserX size={14} />
                     </button>
                   )}
@@ -790,31 +816,31 @@ const MeetingRoom = () => {
       {/* Bottom control bar */}
       <div style={S.bottomBar}>
         <div style={S.controlsCenter}>
-          <button style={{ ...S.controlBtn, background: isMicOn ? 'rgba(255,255,255,0.1)' : 'rgba(239,68,68,0.25)' }} onClick={toggleMic} title={isMicOn ? 'Mute' : 'Unmute'}>
+          <button style={{ ...S.controlBtn, background: isMicOn ? 'rgba(255,255,255,0.1)' : 'rgba(239,68,68,0.25)' }} onClick={toggleMic} title={isMicOn ? _t("Mute") : _t("Unmute")}>
             {isMicOn ? <Mic size={20} color="#fff" /> : <MicOff size={20} color="#ef4444" />}
           </button>
-          <button style={{ ...S.controlBtn, background: isCamOn ? 'rgba(255,255,255,0.1)' : 'rgba(239,68,68,0.25)' }} onClick={toggleCam} title={isCamOn ? 'Camera Off' : 'Camera On'}>
+          <button style={{ ...S.controlBtn, background: isCamOn ? 'rgba(255,255,255,0.1)' : 'rgba(239,68,68,0.25)' }} onClick={toggleCam} title={isCamOn ? _t("Camera Off") : _t("Camera On")}>
             {isCamOn ? <Video size={20} color="#fff" /> : <VideoOff size={20} color="#ef4444" />}
           </button>
-          <button style={{ ...S.controlBtn, background: isScreenSharing ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.1)' }} onClick={toggleScreenShare} title="Share Screen">
+          <button style={{ ...S.controlBtn, background: isScreenSharing ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.1)' }} onClick={toggleScreenShare} title={_t("Share Screen")}>
             {isScreenSharing ? <MonitorOff size={20} color="#6366f1" /> : <Monitor size={20} color="#fff" />}
           </button>
-          <button style={{ ...S.controlBtn, background: showChat ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.1)' }} onClick={() => { setShowChat(!showChat); setShowParticipants(false); }} title="Chat">
+          <button style={{ ...S.controlBtn, background: showChat ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.1)' }} onClick={() => { setShowChat(!showChat); setShowParticipants(false); }} title={_t("Chat")}>
             <MessageSquare size={20} color={showChat ? '#6366f1' : '#fff'} />
           </button>
-          <button style={{ ...S.controlBtn, background: showParticipants ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.1)' }} onClick={() => { setShowParticipants(!showParticipants); setShowChat(false); }} title="Participants">
+          <button style={{ ...S.controlBtn, background: showParticipants ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.1)' }} onClick={() => { setShowParticipants(!showParticipants); setShowChat(false); }} title={_t("Participants")}>
             <Users size={20} color={showParticipants ? '#6366f1' : '#fff'} />
           </button>
 
           {isHost && (
-            <button style={{ ...S.controlBtn, background: 'rgba(239,68,68,0.15)' }} onClick={endMeeting} title="End Meeting for All">
+            <button style={{ ...S.controlBtn, background: 'rgba(239,68,68,0.15)' }} onClick={endMeeting} title={_t("End Meeting for All")}>
               <PhoneOff size={20} color="#ef4444" />
             </button>
           )}
 
           <button style={S.leaveBtn} onClick={handleLeave}>
             <LogOut size={18} />
-            <span>Leave</span>
+            <span>{_t("Leave")}</span>
           </button>
         </div>
       </div>
@@ -1263,6 +1289,55 @@ const S = {
     borderRadius: '6px',
     color: '#fff',
     padding: '4px 8px',
+    cursor: 'pointer'
+  },
+  lobbyAlertBanner: {
+    position: 'absolute',
+    top: '70px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    zIndex: 11000,
+    width: '90%',
+    maxWidth: '400px',
+    padding: '12px 16px',
+    background: 'rgba(30, 41, 59, 0.95)',
+    backdropFilter: 'blur(10px)',
+    border: '1px solid rgba(245, 158, 11, 0.5)',
+    borderRadius: '12px',
+    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.5)'
+  },
+  lobbyAlertContent: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px'
+  },
+  lobbyAlertText: {
+    color: '#fff',
+    fontSize: '14px'
+  },
+  lobbyAlertActions: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '8px'
+  },
+  lobbyAlertAdmit: {
+    background: '#10b981',
+    border: 'none',
+    borderRadius: '6px',
+    color: '#fff',
+    padding: '6px 14px',
+    fontSize: '13px',
+    fontWeight: 600,
+    cursor: 'pointer'
+  },
+  lobbyAlertDeny: {
+    background: '#ef4444',
+    border: 'none',
+    borderRadius: '6px',
+    color: '#fff',
+    padding: '6px 14px',
+    fontSize: '13px',
+    fontWeight: 600,
     cursor: 'pointer'
   }
 };

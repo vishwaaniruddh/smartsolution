@@ -2,11 +2,30 @@ import { useState, useEffect } from 'react';
 import { useInventory } from '../context/InventoryContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { 
-  Truck, Search, Play, RefreshCw, CheckCircle2, 
-  MapPin, Clock, ShieldCheck, ArrowRightLeft
+  Truck, 
+  Search, 
+  Play, 
+  RotateCcw, 
+  CheckCircle2, 
+  MapPin, 
+  ArrowRight,
+  Package,
+  Clock
 } from 'lucide-react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Input,
+  Badge
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const CourierTracker = () => {
+  const { t: _t } = useI18n();
   const { tenantId, toast } = useInventory();
 
   const [shipments, setShipments] = useState([]);
@@ -75,264 +94,188 @@ const CourierTracker = () => {
   });
 
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
       
-      {/* Search and Filters Toolbar */}
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '20px',
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '16px',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', flex: 1 }}>
-          <div className="leads-search" style={{ margin: 0, minWidth: '240px' }}>
-            <Search size={16} />
-            <input
-              type="text"
-              placeholder="Search by tracking number, courier, origin..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-            />
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>Status:</span>
-            <select
-              style={{ padding: '8px 12px', background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontSize: '13px', outline: 'none' }}
-              value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value)}
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="Dispatched">Dispatched</option>
-              <option value="In Transit">In Transit</option>
-              <option value="Out for Delivery">Out for Delivery</option>
-              <option value="Delivered">Delivered</option>
-              <option value="Returned">Returned</option>
-            </select>
-          </div>
+      {/* Header bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Logistics & Courier Tracking Hub")}
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+            {_t("Real-time multi-carrier shipment milestones, tracking numbers, and waypoint progression.")}
+          </p>
         </div>
 
-        <button 
-          className="modal-btn secondary" 
+        <Button 
+          variant="outline" 
+          size="sm" 
           onClick={fetchShipments}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', fontSize: '13px' }}
+          className="h-9 gap-1.5 shrink-0"
         >
-          <RefreshCw size={14} /> Refresh Shipments
-        </button>
+          <RotateCcw className="h-4 w-4" />
+          <span>{_t("Refresh Shipments")}</span>
+        </Button>
       </div>
 
+      {/* Search and Filters Toolbar */}
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm">
+        <CardContent className="p-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-neutral-400" />
+              <Input
+                type="text"
+                placeholder={_t("Search by tracking number, courier, origin, destination...")}
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="pl-9 h-9 text-xs"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 self-end sm:self-center">
+              <span className="text-xs text-neutral-500 font-medium">{_t("Status:")}</span>
+              <select
+                value={statusFilter}
+                onChange={e => setStatusFilter(e.target.value)}
+                className="h-9 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+              >
+                <option value="ALL">{_t("All Statuses")}</option>
+                <option value="Dispatched">{_t("Dispatched")}</option>
+                <option value="In Transit">{_t("In Transit")}</option>
+                <option value="Out for Delivery">{_t("Out for Delivery")}</option>
+                <option value="Delivered">{_t("Delivered")}</option>
+                <option value="Returned">{_t("Returned")}</option>
+              </select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Courier Tracker Cards Container */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div className="space-y-4">
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading shipment trackers...</div>
+          <div className="text-center py-12 text-neutral-400 text-xs">
+            {_t("Loading active shipment trackers...")}
+          </div>
         ) : filteredShipments.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px dashed var(--border)', borderRadius: 'var(--radius-lg)' }}>
-            No courier shipments tracked currently. Generate purchase orders to trigger courier tracking automatically.
+          <div className="text-center py-12 text-neutral-400 text-xs border border-dashed border-neutral-200 dark:border-neutral-800 rounded-xl">
+            {_t("No courier shipments tracked currently. Dispatching Purchase Orders or Sales Orders will automatically generate tracking records here.")}
           </div>
         ) : filteredShipments.map((shipment) => {
           const currentStep = getStatusStep(shipment.status);
           const steps = ['Dispatched', 'In Transit', 'Out for Delivery', 'Delivered'];
+          const isDelivered = shipment.status === 'Delivered';
           
           return (
-            <div 
+            <Card 
               key={shipment.id}
-              style={{
-                background: 'var(--bg-card)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '20px'
-              }}
+              className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm overflow-hidden"
             >
-              {/* Card Header Info */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <div style={{ 
-                    width: '48px', 
-                    height: '48px', 
-                    borderRadius: 'var(--radius-md)', 
-                    background: shipment.status === 'Delivered' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(34, 211, 238, 0.08)',
-                    color: shipment.status === 'Delivered' ? 'var(--accent-green)' : 'var(--accent-cyan)',
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    border: shipment.status === 'Delivered' ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid rgba(34, 211, 238, 0.2)',
-                  }}>
-                    <Truck size={24} />
-                  </div>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '15px', color: 'var(--text-white)', fontWeight: 700 }}>
-                      {shipment.name || `Shipment Entry #${shipment.id}`}
-                    </h4>
-                    <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
-                      Carrier: <strong>{shipment.courier_name}</strong> | Tracking Number: <strong style={{ color: 'var(--accent-cyan)' }}>{shipment.tracking_number}</strong>
-                    </span>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  {shipment.purchase_order_id && (
-                    <span style={{ fontSize: '11px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: '4px', color: 'var(--text-muted)' }}>
-                      PO ID: #PO-00{shipment.purchase_order_id}
-                    </span>
-                  )}
-                  {shipment.status !== 'Delivered' && shipment.status !== 'Returned' && (
-                    <button 
-                      onClick={() => handleSimulateStatus(shipment.id)}
-                      disabled={simulatingId === shipment.id}
-                      className="add-lead-btn"
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '11.5px',
-                        height: 'auto',
-                        minHeight: 0,
-                        fontWeight: 700,
-                        background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.2) 0%, rgba(59, 130, 246, 0.1) 100%)',
-                        color: 'var(--accent-cyan)',
-                        border: '1px solid rgba(34, 211, 238, 0.2)',
-                        gap: '6px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <Play size={11} /> 
-                      {simulatingId === shipment.id ? 'Simulating...' : 'Run Simulation Step'}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Progress stepped timeline graphic */}
-              <div style={{ 
-                display: 'grid', 
-                gridTemplateColumns: 'repeat(4, 1fr)', 
-                position: 'relative', 
-                padding: '12px 0 0 0',
-                marginTop: '10px'
-              }}>
-                {/* Horizontal connector line */}
-                <div style={{
-                  position: 'absolute',
-                  top: '20px',
-                  left: '12.5%',
-                  width: '75%',
-                  height: '4px',
-                  background: 'var(--border)',
-                  zIndex: 1
-                }} />
-                
-                {/* Active progress connector line */}
-                {currentStep > 1 && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '20px',
-                    left: '12.5%',
-                    width: `${((currentStep - 1) / 3) * 75}%`,
-                    height: '4px',
-                    background: 'var(--accent-cyan)',
-                    zIndex: 2,
-                    transition: 'width 0.4s cubic-bezier(0.4, 0, 0.2, 1)'
-                  }} />
-                )}
-
-                {/* Steps Nodes */}
-                {steps.map((st, idx) => {
-                  const stepNum = idx + 1;
-                  const isCompleted = stepNum < currentStep;
-                  const isActive = stepNum === currentStep;
-                  
-                  let nodeColor = 'var(--border)';
-                  let nodeIconBg = 'var(--bg-card)';
-                  let textColor = 'var(--text-muted)';
-                  let fontWeight = 500;
-
-                  if (isCompleted) {
-                    nodeColor = 'var(--accent-cyan)';
-                    nodeIconBg = 'var(--accent-cyan)';
-                    textColor = 'var(--text-secondary)';
-                  } else if (isActive) {
-                    nodeColor = 'var(--accent-cyan)';
-                    nodeIconBg = 'var(--bg-card)';
-                    textColor = 'var(--text-white)';
-                    fontWeight = 700;
-                  }
-
-                  return (
-                    <div 
-                      key={idx} 
-                      style={{ 
-                        display: 'flex', 
-                        flexDirection: 'column', 
-                        alignItems: 'center', 
-                        zIndex: 3, 
-                        textAlign: 'center',
-                        position: 'relative' 
-                      }}
-                    >
-                      {/* Circle node */}
-                      <div style={{
-                        width: '20px',
-                        height: '20px',
-                        borderRadius: '50%',
-                        background: nodeIconBg,
-                        border: `4px solid ${nodeColor}`,
-                        boxShadow: isActive ? '0 0 8px var(--accent-cyan)' : 'none',
-                        transition: 'all 0.3s ease',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}>
-                        {isCompleted && (
-                          <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#000' }} />
-                        )}
-                      </div>
-                      
-                      {/* Step Text */}
-                      <span style={{ 
-                        marginTop: '10px', 
-                        fontSize: '11.5px', 
-                        fontWeight: fontWeight, 
-                        color: textColor 
-                      }}>
-                        {st}
-                      </span>
+              <CardContent className="p-5 space-y-5">
+                {/* Card Header Info */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <div className={`h-11 w-11 rounded-lg flex items-center justify-center shrink-0 border ${
+                      isDelivered 
+                        ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' 
+                        : 'bg-cyan-50 text-cyan-600 border-cyan-200 dark:bg-cyan-950/40 dark:text-cyan-400 dark:border-cyan-800'
+                    }`}>
+                      <Truck className="h-5 w-5" />
                     </div>
-                  );
-                })}
-              </div>
+                    <div>
+                      <h4 className="font-semibold text-neutral-900 dark:text-neutral-100 text-sm">
+                        {shipment.name || `Shipment Consignment #${shipment.id}`}
+                      </h4>
+                      <div className="text-xs text-neutral-500 flex items-center gap-2 mt-0.5 flex-wrap">
+                        <span>{_t("Carrier:")} <strong className="text-neutral-700 dark:text-neutral-300">{shipment.courier_name}</strong></span>
+                        <span>•</span>
+                        <span>{_t("AWB Tracking:")} <strong className="font-mono text-cyan-700 dark:text-cyan-400">{shipment.tracking_number}</strong></span>
+                      </div>
+                    </div>
+                  </div>
 
-              {/* Courier origin & destination detail bar */}
-              <div style={{ 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                alignItems: 'center', 
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                padding: '12px 16px',
-                fontSize: '13px',
-                marginTop: '6px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <MapPin size={13} style={{ color: 'var(--text-muted)' }} />
-                  Origin: <strong style={{ color: 'var(--text-primary)' }}>{shipment.origin || 'Supplier Location'}</strong>
+                  <div className="flex items-center gap-2 self-end sm:self-center">
+                    {shipment.purchase_order_id && (
+                      <Badge variant="outline" className="text-[11px] font-mono border-neutral-200 dark:border-neutral-800">
+                        {_t("PO Ref: #PO-00")}{shipment.purchase_order_id}
+                      </Badge>
+                    )}
+                    {!isDelivered && shipment.status !== 'Returned' && (
+                      <Button 
+                        size="sm"
+                        onClick={() => handleSimulateStatus(shipment.id)}
+                        disabled={simulatingId === shipment.id}
+                        className="h-7 text-xs px-2.5 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+                      >
+                        <Play className="h-3 w-3" />
+                        <span>{simulatingId === shipment.id ? 'Advancing...' : 'Advance Status'}</span>
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
-                <div style={{ color: 'var(--text-muted)' }}><ArrowRightLeft size={14} /></div>
+                {/* Progress Stepper Timeline Graphic */}
+                <div className="relative pt-3 pb-2 px-4 sm:px-12">
+                  <div className="absolute top-[22px] left-[15%] right-[15%] h-1 bg-neutral-200 dark:bg-neutral-800 z-0" />
+                  
+                  {currentStep > 1 && (
+                    <div 
+                      className="absolute top-[22px] left-[15%] h-1 bg-blue-600 transition-all duration-500 z-0" 
+                      style={{ width: `${((currentStep - 1) / 3) * 70}%` }}
+                    />
+                  )}
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <MapPin size={13} style={{ color: 'var(--accent-cyan)' }} />
-                  Destination: <strong style={{ color: 'var(--text-primary)' }}>{shipment.destination || 'Primary Warehouse'}</strong>
+                  <div className="grid grid-cols-4 relative z-10 text-center">
+                    {steps.map((st, idx) => {
+                      const stepNum = idx + 1;
+                      const isCompleted = stepNum < currentStep;
+                      const isActive = stepNum === currentStep;
+
+                      return (
+                        <div key={idx} className="flex flex-col items-center">
+                          <div className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 transition-all ${
+                            isCompleted 
+                              ? 'bg-blue-600 border-blue-600 text-white' 
+                              : isActive 
+                                ? 'bg-white dark:bg-neutral-900 border-blue-600 text-blue-600 ring-4 ring-blue-500/20' 
+                                : 'bg-white dark:bg-neutral-900 border-neutral-300 dark:border-neutral-700 text-neutral-400'
+                          }`}>
+                            {isCompleted ? '✓' : stepNum}
+                          </div>
+                          
+                          <span className={`text-[11px] mt-2 font-medium ${
+                            isActive 
+                              ? 'text-neutral-900 dark:text-neutral-100 font-semibold' 
+                              : isCompleted 
+                                ? 'text-neutral-700 dark:text-neutral-300' 
+                                : 'text-neutral-400'
+                          }`}>
+                            {st}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-            </div>
+                {/* Courier origin & destination detail bar */}
+                <div className="flex flex-col sm:flex-row justify-between items-center gap-2 p-3 rounded-lg border border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/40 text-xs text-neutral-600 dark:text-neutral-400">
+                  <div className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-neutral-400" />
+                    <span>{_t("Origin:")} <strong className="text-neutral-800 dark:text-neutral-200">{shipment.origin || 'Supplier Facility'}</strong></span>
+                  </div>
+
+                  <ArrowRight className="h-3.5 w-3.5 text-neutral-400 hidden sm:block" />
+
+                  <div className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-cyan-600" />
+                    <span>{_t("Destination:")} <strong className="text-neutral-800 dark:text-neutral-200">{shipment.destination || 'Main Warehouse'}</strong></span>
+                  </div>
+                </div>
+
+              </CardContent>
+            </Card>
           );
         })}
       </div>

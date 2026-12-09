@@ -1,7 +1,8 @@
 import { useAuth } from '../../../../context/AuthContext';
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { apiBaseUrl } from '../../../../utils/env.js';
+import { apiBaseUrl, crmFetch } from '../../../../utils/env.js';
+import { useI18n } from '../../../../i18n/I18nContext';
 
 const validateEmail = (email) => {
   if (!email) return true;
@@ -29,6 +30,7 @@ const CustomLeadForm = ({
   currencySymbol = '₹',
   saving = false
 }) => {
+  const { t: _t } = useI18n();
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -52,7 +54,7 @@ const CustomLeadForm = ({
     const currentUser = userStr ? JSON.parse(userStr) : null;
     const tenantId = currentUser?.tenant_id || localStorage.getItem('crm_tenant_id') || '1';
 
-    fetch(`${apiBaseUrl}/lead-sources?tenant_id=${tenantId}`)
+    crmFetch(`${apiBaseUrl}/lead-sources`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data && data.data.length > 0) {
@@ -141,7 +143,11 @@ const CustomLeadForm = ({
       ...form,
       value: form.value === '' ? 0.00 : parseFloat(form.value),
       delegation_status: form.agent === 'Unassigned' ? 'None' : form.delegation_status,
-      remarks: packedRemarks
+      remarks: packedRemarks,
+      custom_fields: {
+        company_size: form.company_size,
+        industry_sector: form.industry_sector
+      }
     };
     onSubmit(payload);
   };
@@ -163,20 +169,20 @@ const CustomLeadForm = ({
           <ShieldCheck size={20} style={{ color: 'var(--accent-green)' }} />
           <div>
             <h4 style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-white)', fontWeight: 600 }}>
-              Globex Enterprise Form Override
+              {_t("Globex Enterprise Form Override")}
             </h4>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              Custom fields and layouts are automatically applied to this workspace.
+              {_t("Custom fields and layouts are automatically applied to this workspace.")}
             </span>
           </div>
         </div>
 
         <div className="form-group">
-          <label className="form-label">Lead Name</label>
+          <label className="form-label">{_t("Lead Name")}</label>
           <input
             type="text"
             required
-            placeholder="e.g. Globex Account or Prospect Name"
+            placeholder={_t("e.g. Globex Account or Prospect Name")}
             className={`form-control ${errors.name ? 'is-invalid' : ''}`}
             value={form.name}
             onChange={(e) => {
@@ -190,10 +196,10 @@ const CustomLeadForm = ({
 
         <div className="form-row">
           <div className="form-group">
-            <label className="form-label">Email Address</label>
+            <label className="form-label">{_t("Email Address")}</label>
             <input
               type="email"
-              placeholder="e.g. john@globex.com"
+              placeholder={_t("e.g. john@globex.com")}
               className={`form-control ${errors.email ? 'is-invalid' : ''}`}
               value={form.email || ''}
               onChange={(e) => {
@@ -205,7 +211,7 @@ const CustomLeadForm = ({
           </div>
 
           <div className="form-group">
-            <label className="form-label">Contact Number</label>
+            <label className="form-label">{_t("Contact Number")}</label>
             <input
               type="text"
               placeholder="e.g. +1 (555) 012-3456"
@@ -229,15 +235,15 @@ const CustomLeadForm = ({
           marginBottom: '20px'
         }}>
           <h5 style={{ margin: '0 0 12px 0', fontSize: '12.5px', color: 'var(--accent-green)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Globex Enterprise Fields
+            {_t("Globex Enterprise Fields")}
           </h5>
           <div className="form-row" style={{ marginBottom: 0 }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Company Size</label>
+              <label className="form-label">{_t("Company Size")}</label>
               <input
                 type="number"
                 min="1"
-                placeholder="Number of employees"
+                placeholder={_t("Number of employees")}
                 className="form-control"
                 value={form.company_size}
                 onChange={(e) => setForm({ ...form, company_size: e.target.value })}
@@ -245,19 +251,19 @@ const CustomLeadForm = ({
               />
             </div>
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Industry Sector</label>
+              <label className="form-label">{_t("Industry Sector")}</label>
               <select
                 className="form-control"
                 value={form.industry_sector}
                 onChange={(e) => setForm({ ...form, industry_sector: e.target.value })}
                 style={{ borderColor: 'rgba(34, 197, 94, 0.2)' }}
               >
-                <option>Technology</option>
-                <option>Finance</option>
-                <option>Healthcare</option>
-                <option>Manufacturing</option>
-                <option>Logistics</option>
-                <option>Other</option>
+                <option>{_t("Technology")}</option>
+                <option>{_t("Finance")}</option>
+                <option>{_t("Healthcare")}</option>
+                <option>{_t("Manufacturing")}</option>
+                <option>{_t("Logistics")}</option>
+                <option>{_t("Other")}</option>
               </select>
             </div>
           </div>
@@ -265,7 +271,7 @@ const CustomLeadForm = ({
 
         <div className="form-row">
           <div className="form-group">
-            <label className="form-label">Source</label>
+            <label className="form-label">{_t("Source")}</label>
             <select
               className="form-control"
               value={form.source}
@@ -281,23 +287,27 @@ const CustomLeadForm = ({
           </div>
 
           <div className="form-group">
-            <label className="form-label">Status</label>
+            <label className="form-label">{_t("Status")}</label>
             <select
               className="form-control"
               value={form.status}
               onChange={(e) => setForm({ ...form, status: e.target.value })}
             >
-              <option>New</option>
-              <option>Contacted</option>
-              <option>Qualified</option>
-              <option>Closed</option>
-              <option>Lost</option>
+              <option>{_t("New")}</option>
+              <option>{_t("Contacted")}</option>
+              {initialData && (
+                <>
+                  <option>{_t("Qualified")}</option>
+                  <option>{_t("Closed")}</option>
+                  <option>{_t("Lost")}</option>
+                </>
+              )}
             </select>
           </div>
         </div>
 
         <div className="form-group">
-          <label className="form-label">Estimated Value ({currencySymbol})</label>
+          <label className="form-label">{_t("Estimated Value (")}{currencySymbol})</label>
           <input
             type="number"
             min="0"
@@ -310,10 +320,10 @@ const CustomLeadForm = ({
         </div>
 
         <div className="form-group">
-          <label className="form-label">Remarks</label>
+          <label className="form-label">{_t("Remarks")}</label>
           <textarea
             rows="3"
-            placeholder="Globex-specific notes and details..."
+            placeholder={_t("Globex-specific notes and details...")}
             className="form-control"
             style={{ resize: 'vertical' }}
             value={form.remarks || ''}
@@ -324,7 +334,7 @@ const CustomLeadForm = ({
         {showAgentAssignment && (
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label">Assign Agent</label>
+              <label className="form-label">{_t("Assign Agent")}</label>
               <select
                 className="form-control"
                 value={form.agent}
@@ -340,15 +350,15 @@ const CustomLeadForm = ({
 
             {form.agent !== 'Unassigned' && (
               <div className="form-group">
-                <label className="form-label">Delegation Status</label>
+                <label className="form-label">{_t("Delegation Status")}</label>
                 <select
                   className="form-control"
                   value={form.delegation_status}
                   onChange={(e) => setForm({ ...form, delegation_status: e.target.value })}
                 >
-                  <option>Pending</option>
-                  <option>Accepted</option>
-                  <option>Rejected</option>
+                  <option>{_t("Pending")}</option>
+                  <option>{_t("Accepted")}</option>
+                  <option>{_t("Rejected")}</option>
                 </select>
               </div>
             )}
@@ -358,7 +368,7 @@ const CustomLeadForm = ({
 
       <div className="modal-footer">
         <button type="button" className="modal-btn secondary" onClick={onCancel}>
-          Cancel
+          {_t("Cancel")}
         </button>
         <button
           type="submit"

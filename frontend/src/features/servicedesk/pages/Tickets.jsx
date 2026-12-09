@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useServiceDesk } from '../context/ServiceDeskContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { Plus, Eye, Trash2, CheckCircle2, UserCheck, X, Search, Filter, ChevronDown, Ticket, Paperclip, RefreshCw, Calendar, DollarSign, PlusCircle, Trash } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const PRIORITY_COLORS = {
   Critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.12)' },
@@ -20,6 +21,7 @@ const STATUS_COLORS = {
 };
 
 export default function Tickets({ myTicketsOnly = false }) {
+  const { t: _t } = useI18n();
   const { tenantId, user, toast, confirm, categories, agents } = useServiceDesk();
   const navigate = useNavigate();
 
@@ -281,18 +283,18 @@ export default function Tickets({ myTicketsOnly = false }) {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-          {myTicketsOnly ? 'Tickets you have raised.' : `All support tickets across your organization.`}
-          {totalRecords > 0 && <span style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}> ({totalRecords} total)</span>}
+          {myTicketsOnly ? _t("Tickets you have raised.") : `All support tickets across your organization.`}
+          {totalRecords > 0 && <span style={{ color: 'var(--accent-cyan)', fontWeight: 600 }}> ({totalRecords} {_t("total)")}</span>}
         </p>
         <button className="add-lead-btn" onClick={() => setShowAddModal(true)} style={{ gap: '8px' }}>
-          <Plus size={16} /> Raise New Ticket
+          <Plus size={16} /> {_t("Raise New Ticket")}
         </button>
       </div>
 
       {/* Filters */}
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
         <div style={{ display: 'flex', gap: '8px', flex: 1, minWidth: '200px' }}>
-          <input type="text" className="form-control" placeholder="Search tickets, subject, requester..." value={search}
+          <input type="text" className="form-control" placeholder={_t("Search tickets, subject, requester...")} value={search}
             onChange={e => setSearch(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { setPage(1); fetchTickets(1, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, limit); } }}
             style={{ fontSize: '13px', height: '36px' }}
@@ -305,46 +307,46 @@ export default function Tickets({ myTicketsOnly = false }) {
 
         <select className="form-control" value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); fetchTickets(1, search, e.target.value, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, limit); }}
           style={{ fontSize: '13px', height: '36px', width: '120px' }}>
-          <option value="">All Status</option>
+          <option value="">{_t("All Status")}</option>
           {['Open','In Progress','On Hold','Resolved','Closed'].map(s => <option key={s} value={s}>{s}</option>)}
         </select>
 
         <select className="form-control" value={priorityFilter} onChange={e => { setPriorityFilter(e.target.value); setPage(1); fetchTickets(1, search, statusFilter, e.target.value, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, limit); }}
           style={{ fontSize: '13px', height: '36px', width: '120px' }}>
-          <option value="">All Priority</option>
+          <option value="">{_t("All Priority")}</option>
           {['Critical','High','Medium','Low'].map(p => <option key={p} value={p}>{p}</option>)}
         </select>
 
         <select className="form-control" value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); fetchTickets(1, search, statusFilter, priorityFilter, e.target.value, dateFrom, dateTo, assignedFilter, slaFilter, limit); }}
           style={{ fontSize: '13px', height: '36px', width: '130px' }}>
-          <option value="">All Categories</option>
+          <option value="">{_t("All Categories")}</option>
           {categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
         </select>
 
         <select className="form-control" value={assignedFilter} onChange={e => { setAssignedFilter(e.target.value); setPage(1); fetchTickets(1, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, e.target.value, slaFilter, limit); }}
           style={{ fontSize: '13px', height: '36px', width: '130px' }}>
-          <option value="">All Agents</option>
+          <option value="">{_t("All Agents")}</option>
           {agents.map(a => <option key={a.id} value={a.id}>{a.first_name} {a.last_name}</option>)}
         </select>
 
         <select className="form-control" value={slaFilter} onChange={e => { setSlaFilter(e.target.value); setPage(1); fetchTickets(1, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, e.target.value, limit); }}
           style={{ fontSize: '13px', height: '36px', width: '120px' }}>
-          <option value="">SLA Status</option>
-          <option value="breached">Breached</option>
-          <option value="met">Met / Normal</option>
+          <option value="">{_t("SLA Status")}</option>
+          <option value="breached">{_t("Breached")}</option>
+          <option value="met">{_t("Met / Normal")}</option>
         </select>
 
         <input type="date" className="form-control" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1); fetchTickets(1, search, statusFilter, priorityFilter, categoryFilter, e.target.value, dateTo, assignedFilter, slaFilter, limit); }}
-          style={{ fontSize: '13px', height: '36px', width: '130px' }} title="From date" />
+          style={{ fontSize: '13px', height: '36px', width: '130px' }} title={_t("From date")} />
 
         <input type="date" className="form-control" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1); fetchTickets(1, search, statusFilter, priorityFilter, categoryFilter, dateFrom, e.target.value, assignedFilter, slaFilter, limit); }}
-          style={{ fontSize: '13px', height: '36px', width: '130px' }} title="To date" />
+          style={{ fontSize: '13px', height: '36px', width: '130px' }} title={_t("To date")} />
 
         <select className="form-control" value={limit} onChange={e => { setLimit(parseInt(e.target.value)); setPage(1); fetchTickets(1, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, parseInt(e.target.value)); }}
           style={{ fontSize: '13px', height: '36px', width: '95px' }}>
-          <option value="10">10 / pg</option>
-          <option value="25">25 / pg</option>
-          <option value="50">50 / pg</option>
+          <option value="10">{_t("10 / pg")}</option>
+          <option value="25">{_t("25 / pg")}</option>
+          <option value="50">{_t("50 / pg")}</option>
         </select>
 
         {(search || statusFilter || priorityFilter || categoryFilter || dateFrom || dateTo || assignedFilter || slaFilter) && (
@@ -352,11 +354,11 @@ export default function Tickets({ myTicketsOnly = false }) {
             setSearch(''); setStatusFilter(''); setPriorityFilter(''); setCategoryFilter(''); setDateFrom(''); setDateTo(''); setAssignedFilter(''); setSlaFilter('');
             setPage(1); fetchTickets(1, '', '', '', '', '', '', '', '', limit);
           }} style={{ height: '36px', padding: '0 12px', minHeight: 0 }}>
-            Reset
+            {_t("Reset")}
           </button>
         )}
 
-        <button className="modal-btn secondary" onClick={() => fetchTickets(page, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, limit)} style={{ height: '36px', padding: '0 10px', minHeight: 0 }} title="Refresh">
+        <button className="modal-btn secondary" onClick={() => fetchTickets(page, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, limit)} style={{ height: '36px', padding: '0 10px', minHeight: 0 }} title={_t("Refresh")}>
           <RefreshCw size={14} />
         </button>
       </div>
@@ -364,13 +366,13 @@ export default function Tickets({ myTicketsOnly = false }) {
       {/* Bulk Actions Bar */}
       {selected.length > 0 && isAdmin && (
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.3)', padding: '10px 16px', borderRadius: 'var(--radius-md)' }}>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#60a5fa' }}>{selected.length} ticket(s) selected</span>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: '#60a5fa' }}>{selected.length} {_t("ticket(s) selected")}</span>
           <div style={{ marginLeft: 'auto', display: 'flex', gap: '8px' }}>
-            <button className="modal-btn secondary" onClick={() => handleBulkAction('resolve')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px' }}>✔ Resolve</button>
-            <button className="modal-btn secondary" onClick={() => handleBulkAction('close')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px' }}>✕ Close</button>
-            <button className="modal-btn secondary" onClick={() => handleBulkAction('assign')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px' }}>👤 Assign</button>
-            <button onClick={() => handleBulkAction('delete')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 600 }}>🗑 Delete</button>
-            <button className="modal-btn secondary" onClick={() => setSelected([])} style={{ height: '32px', padding: '0 10px', minHeight: 0, fontSize: '12px' }}>Clear</button>
+            <button className="modal-btn secondary" onClick={() => handleBulkAction('resolve')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px' }}>{_t("✔ Resolve")}</button>
+            <button className="modal-btn secondary" onClick={() => handleBulkAction('close')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px' }}>{_t("✕ Close")}</button>
+            <button className="modal-btn secondary" onClick={() => handleBulkAction('assign')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px' }}>{_t("👤 Assign")}</button>
+            <button onClick={() => handleBulkAction('delete')} style={{ height: '32px', padding: '0 12px', minHeight: 0, fontSize: '12px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontWeight: 600 }}>{_t("🗑 Delete")}</button>
+            <button className="modal-btn secondary" onClick={() => setSelected([])} style={{ height: '32px', padding: '0 10px', minHeight: 0, fontSize: '12px' }}>{_t("Clear")}</button>
           </div>
         </div>
       )}
@@ -381,25 +383,25 @@ export default function Tickets({ myTicketsOnly = false }) {
           <thead>
             <tr>
               {isAdmin && <th style={{ width: '40px' }}><input type="checkbox" checked={allSelected} onChange={toggleAll} style={{ cursor: 'pointer' }} /></th>}
-              <th>Ticket ID</th>
-              <th>Subject</th>
-              <th>Category</th>
-              <th>Priority</th>
-              <th>Status</th>
-              <th>Requester</th>
-              <th>Assigned To</th>
-              <th>SLA Due</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
+              <th>{_t("Ticket ID")}</th>
+              <th>{_t("Subject")}</th>
+              <th>{_t("Category")}</th>
+              <th>{_t("Priority")}</th>
+              <th>{_t("Status")}</th>
+              <th>{_t("Requester")}</th>
+              <th>{_t("Assigned To")}</th>
+              <th>{_t("SLA Due")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={isAdmin ? 10 : 9} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>Loading tickets...</td></tr>
+              <tr><td colSpan={isAdmin ? 10 : 9} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>{_t("Loading tickets...")}</td></tr>
             ) : tickets.length === 0 ? (
               <tr><td colSpan={isAdmin ? 10 : 9} style={{ textAlign: 'center', padding: '48px', color: 'var(--text-muted)' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                   <Ticket size={40} style={{ opacity: 0.3 }} />
-                  <span>No tickets found. {myTicketsOnly ? 'Raise your first ticket!' : 'All quiet!'}</span>
+                  <span>{_t("No tickets found.")} {myTicketsOnly ? 'Raise your first ticket!' : 'All quiet!'}</span>
                 </div>
               </td></tr>
             ) : tickets.map(t => {
@@ -445,20 +447,20 @@ export default function Tickets({ myTicketsOnly = false }) {
                         style={{ background: 'none', border: 'none', color: 'var(--accent-cyan)', cursor: 'pointer', padding: '4px 6px', borderRadius: 'var(--radius-sm)' }}
                         onMouseEnter={e => e.currentTarget.style.background = 'rgba(34,211,238,0.1)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                        title="View Ticket"><Eye size={14} /></button>
+                        title={_t("View Ticket")}><Eye size={14} /></button>
                       {isAdmin && !['Resolved','Closed'].includes(t.status) && (
                         <button onClick={() => handleQuickStatus(t, 'Resolved')}
                           style={{ background: 'none', border: 'none', color: 'var(--accent-green)', cursor: 'pointer', padding: '4px 6px', borderRadius: 'var(--radius-sm)' }}
                           onMouseEnter={e => e.currentTarget.style.background = 'rgba(16,185,129,0.1)'}
                           onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                          title="Mark Resolved"><CheckCircle2 size={14} /></button>
+                          title={_t("Mark Resolved")}><CheckCircle2 size={14} /></button>
                       )}
                       {isAdmin && (
                         <button onClick={() => handleDelete(t)}
                           style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', padding: '4px 6px', borderRadius: 'var(--radius-sm)' }}
                           onMouseEnter={e => e.currentTarget.style.background = 'rgba(239,68,68,0.1)'}
                           onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                          title="Delete Ticket"><Trash2 size={14} /></button>
+                          title={_t("Delete Ticket")}><Trash2 size={14} /></button>
                       )}
                     </div>
                   </td>
@@ -473,13 +475,13 @@ export default function Tickets({ myTicketsOnly = false }) {
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.01)', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Page <strong style={{ color: 'var(--text-white)' }}>{page}</strong> of <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong> — {totalRecords} tickets
+            {_t("Page")} <strong style={{ color: 'var(--text-white)' }}>{page}</strong> {_t("of")} <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong> — {totalRecords} {_t("tickets")}
           </span>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button className="modal-btn secondary" onClick={() => { const p = page-1; setPage(p); fetchTickets(p, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, limit); }} disabled={page <= 1}
-              style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page<=1?0.4:1 }}>← Previous</button>
+              style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page<=1?0.4:1 }}>{_t("← Previous")}</button>
             <button className="modal-btn secondary" onClick={() => { const p = page+1; setPage(p); fetchTickets(p, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, assignedFilter, slaFilter, limit); }} disabled={page >= totalPages}
-              style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page>=totalPages?0.4:1 }}>Next →</button>
+              style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page>=totalPages?0.4:1 }}>{_t("Next →")}</button>
           </div>
         </div>
       )}
@@ -489,21 +491,21 @@ export default function Tickets({ myTicketsOnly = false }) {
         <div className="modal-overlay" onClick={() => setShowBulkAssign(false)}>
           <div className="modal-container" style={{ maxWidth: '400px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Bulk Assign {selected.length} Ticket(s)</h3>
+              <h3>{_t("Bulk Assign")} {selected.length} {_t("Ticket(s)")}</h3>
               <button className="modal-close-btn" onClick={() => setShowBulkAssign(false)}><X size={18} /></button>
             </div>
             <div className="modal-body">
               <div className="form-group">
-                <label className="form-label">Assign To Agent *</label>
+                <label className="form-label">{_t("Assign To Agent *")}</label>
                 <select className="form-control" value={bulkAssignTarget} onChange={e => setBulkAssignTarget(e.target.value)}>
-                  <option value="">-- Select Agent --</option>
+                  <option value="">{_t("-- Select Agent --")}</option>
                   {agents.map(a => <option key={a.id} value={a.id}>{a.first_name} {a.last_name} ({a.role})</option>)}
                 </select>
               </div>
             </div>
             <div className="modal-footer">
-              <button className="modal-btn secondary" onClick={() => setShowBulkAssign(false)}>Cancel</button>
-              <button className="modal-btn primary" onClick={handleBulkAssign}>Assign</button>
+              <button className="modal-btn secondary" onClick={() => setShowBulkAssign(false)}>{_t("Cancel")}</button>
+              <button className="modal-btn primary" onClick={handleBulkAssign}>{_t("Assign")}</button>
             </div>
           </div>
         </div>, document.body
@@ -514,7 +516,7 @@ export default function Tickets({ myTicketsOnly = false }) {
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="modal-container" style={{ maxWidth: '720px', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header" style={{ position: 'sticky', top: 0, background: 'var(--bg-card)', zIndex: 1, paddingBottom: '12px', borderBottom: '1px solid var(--border)' }}>
-              <h3>Raise New Support Ticket</h3>
+              <h3>{_t("Raise New Support Ticket")}</h3>
               <button className="modal-close-btn" onClick={() => { setShowAddModal(false); resetForm(); }}><X size={18} /></button>
             </div>
             <form onSubmit={handleCreate}>
@@ -522,32 +524,32 @@ export default function Tickets({ myTicketsOnly = false }) {
                 
                 {/* Subject */}
                 <div className="form-group">
-                  <label className="form-label">Subject *</label>
-                  <input type="text" className="form-control" placeholder="Brief description of the issue" value={newSubject} onChange={e => setNewSubject(e.target.value)} required />
+                  <label className="form-label">{_t("Subject *")}</label>
+                  <input type="text" className="form-control" placeholder={_t("Brief description of the issue")} value={newSubject} onChange={e => setNewSubject(e.target.value)} required />
                 </div>
 
                 {/* Description */}
                 <div className="form-group">
-                  <label className="form-label">Description *</label>
-                  <textarea className="form-control" rows={3} placeholder="Describe the issue in detail — steps to reproduce, impact, urgency..." value={newDesc} onChange={e => setNewDesc(e.target.value)} required style={{ resize: 'vertical' }} />
+                  <label className="form-label">{_t("Description *")}</label>
+                  <textarea className="form-control" rows={3} placeholder={_t("Describe the issue in detail — steps to reproduce, impact, urgency...")} value={newDesc} onChange={e => setNewDesc(e.target.value)} required style={{ resize: 'vertical' }} />
                 </div>
 
                 {/* Category & Priority */}
                 <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div className="form-group">
-                    <label className="form-label">Category</label>
+                    <label className="form-label">{_t("Category")}</label>
                     <select className="form-control" value={newCategory} onChange={e => setNewCategory(e.target.value)}>
                       {categories.length > 0 ? categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)
                         : ['General','IT Support','HR Query','Finance','Operations'].map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Priority</label>
+                    <label className="form-label">{_t("Priority")}</label>
                     <select className="form-control" value={newPriority} onChange={e => setNewPriority(e.target.value)}>
-                      <option value="Low">Low — 5 day SLA</option>
-                      <option value="Medium">Medium — 2 day SLA</option>
-                      <option value="High">High — 8 hour SLA</option>
-                      <option value="Critical">Critical — 2 hour SLA</option>
+                      <option value="Low">{_t("Low — 5 day SLA")}</option>
+                      <option value="Medium">{_t("Medium — 2 day SLA")}</option>
+                      <option value="High">{_t("High — 8 hour SLA")}</option>
+                      <option value="Critical">{_t("Critical — 2 hour SLA")}</option>
                     </select>
                   </div>
                 </div>
@@ -556,15 +558,15 @@ export default function Tickets({ myTicketsOnly = false }) {
                 <div className="form-row" style={{ display: 'grid', gridTemplateColumns: isAdmin ? '1fr 1fr' : '1fr', gap: '12px' }}>
                   {isAdmin && (
                     <div className="form-group">
-                      <label className="form-label">Assign To (Optional)</label>
+                      <label className="form-label">{_t("Assign To (Optional)")}</label>
                       <select className="form-control" value={newAssignedTo} onChange={e => setNewAssignedTo(e.target.value)}>
-                        <option value="">— Leave Unassigned —</option>
+                        <option value="">{_t("— Leave Unassigned —")}</option>
                         {agents.map(a => <option key={a.id} value={a.id}>{a.first_name} {a.last_name} ({a.role})</option>)}
                       </select>
                     </div>
                   )}
                   <div className="form-group">
-                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Calendar size={13} /> Preferred Visit Schedule (Optional)</label>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Calendar size={13} /> {_t("Preferred Visit Schedule (Optional)")}</label>
                     <input type="datetime-local" className="form-control" value={newSchedule} onChange={e => setNewSchedule(e.target.value)} style={{ fontSize: '13px' }} />
                   </div>
                 </div>
@@ -573,26 +575,26 @@ export default function Tickets({ myTicketsOnly = false }) {
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      ⚙ Required Materials (Optional)
+                      {_t("⚙ Required Materials (Optional)")}
                     </span>
                     <button type="button" className="modal-btn secondary" onClick={() => setNewMaterials([...newMaterials, { material_name: '', quantity: 1, unit: 'pcs' }])}
                       style={{ height: '28px', padding: '0 8px', fontSize: '12px', minHeight: 0, gap: '4px' }}>
-                      <PlusCircle size={12} /> Add Item
+                      <PlusCircle size={12} /> {_t("Add Item")}
                     </button>
                   </div>
                   {newMaterials.map((m, idx) => (
                     <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 100px 90px 40px', gap: '8px', marginBottom: '6px', alignItems: 'center' }}>
-                      <input type="text" className="form-control" placeholder="Item name (e.g. Compressor, CAT6 Cable)" value={m.material_name}
+                      <input type="text" className="form-control" placeholder={_t("Item name (e.g. Compressor, CAT6 Cable)")} value={m.material_name}
                         onChange={e => setNewMaterials(newMaterials.map((val, i) => i === idx ? { ...val, material_name: e.target.value } : val))} style={{ fontSize: '12.5px', height: '32px' }} />
-                      <input type="number" className="form-control" placeholder="Qty" value={m.quantity} min="1" step="any"
+                      <input type="number" className="form-control" placeholder={_t("Qty")} value={m.quantity} min="1" step="any"
                         onChange={e => setNewMaterials(newMaterials.map((val, i) => i === idx ? { ...val, quantity: parseFloat(e.target.value) || 1 } : val))} style={{ fontSize: '12.5px', height: '32px' }} />
                       <select className="form-control" value={m.unit}
                         onChange={e => setNewMaterials(newMaterials.map((val, i) => i === idx ? { ...val, unit: e.target.value } : val))} style={{ fontSize: '12.5px', height: '32px', padding: '0 4px' }}>
-                        <option value="pcs">pcs</option>
-                        <option value="meters">meters</option>
-                        <option value="kg">kg</option>
-                        <option value="box">box</option>
-                        <option value="liter">liter</option>
+                        <option value="pcs">{_t("pcs")}</option>
+                        <option value="meters">{_t("meters")}</option>
+                        <option value="kg">{_t("kg")}</option>
+                        <option value="box">{_t("box")}</option>
+                        <option value="liter">{_t("liter")}</option>
                       </select>
                       <button type="button" onClick={() => setNewMaterials(newMaterials.filter((_, i) => i !== idx))}
                         style={{ height: '32px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 'var(--radius-sm)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -605,26 +607,26 @@ export default function Tickets({ myTicketsOnly = false }) {
                 {/* Fund Request Section */}
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
                   <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
-                    <DollarSign size={13} /> Request Funds / Petty Cash (Optional)
+                    <DollarSign size={13} /> {_t("Request Funds / Petty Cash (Optional)")}
                   </span>
                   <div style={{ display: 'grid', gridTemplateColumns: '120px 140px 1fr', gap: '10px' }}>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>Amount</label>
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("Amount")}</label>
                       <input type="number" className="form-control" placeholder="0.00" value={newFunds.amount} min="0" step="any"
                         onChange={e => setNewFunds({ ...newFunds, amount: e.target.value })} style={{ fontSize: '12.5px', height: '32px' }} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>Payment Method</label>
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("Payment Method")}</label>
                       <select className="form-control" value={newFunds.payment_method}
                         onChange={e => setNewFunds({ ...newFunds, payment_method: e.target.value })} style={{ fontSize: '12.5px', height: '32px' }}>
-                        <option value="Cash">Cash</option>
-                        <option value="Bank Transfer">Bank Transfer</option>
-                        <option value="UPI">UPI</option>
+                        <option value="Cash">{_t("Cash")}</option>
+                        <option value="Bank Transfer">{_t("Bank Transfer")}</option>
+                        <option value="UPI">{_t("UPI")}</option>
                       </select>
                     </div>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>UPI ID / Bank details / Remarks</label>
-                      <input type="text" className="form-control" placeholder="e.g. UPI details or expense purpose" value={newFunds.payment_details}
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("UPI ID / Bank details / Remarks")}</label>
+                      <input type="text" className="form-control" placeholder={_t("e.g. UPI details or expense purpose")} value={newFunds.payment_details}
                         onChange={e => setNewFunds({ ...newFunds, payment_details: e.target.value })} style={{ fontSize: '12.5px', height: '32px' }} />
                     </div>
                   </div>
@@ -633,7 +635,7 @@ export default function Tickets({ myTicketsOnly = false }) {
                 {/* Attachments Queue Upload */}
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
                   <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
-                    <Paperclip size={13} /> Attach Photos, Videos, or Documents
+                    <Paperclip size={13} /> {_t("Attach Photos, Videos, or Documents")}
                   </label>
                   <input type="file" className="form-control" multiple onChange={e => {
                     const files = e.target.files;
@@ -652,7 +654,7 @@ export default function Tickets({ myTicketsOnly = false }) {
                   {/* Queue Display */}
                   {attachmentsQueue.length > 0 && (
                     <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px' }}>
-                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Upload Queue ({attachmentsQueue.length} files):</span>
+                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>{_t("Upload Queue (")}{attachmentsQueue.length} {_t("files):")}</span>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         {attachmentsQueue.map((item, idx) => (
                           <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 120px 1fr 40px', gap: '8px', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '6px', borderRadius: 'var(--radius-sm)' }}>
@@ -660,11 +662,11 @@ export default function Tickets({ myTicketsOnly = false }) {
                             <select className="form-control" value={item.type}
                               onChange={e => setAttachmentsQueue(attachmentsQueue.map((val, i) => i === idx ? { ...val, type: e.target.value } : val))}
                               style={{ fontSize: '11.5px', height: '28px', padding: '0 4px' }}>
-                              <option value="Before Photo">Before Photo</option>
-                              <option value="Video">Video</option>
-                              <option value="General">General Doc</option>
+                              <option value="Before Photo">{_t("Before Photo")}</option>
+                              <option value="Video">{_t("Video")}</option>
+                              <option value="General">{_t("General Doc")}</option>
                             </select>
-                            <input type="text" className="form-control" placeholder="Caption/Description" value={item.description}
+                            <input type="text" className="form-control" placeholder={_t("Caption/Description")} value={item.description}
                               onChange={e => setAttachmentsQueue(attachmentsQueue.map((val, i) => i === idx ? { ...val, description: e.target.value } : val))}
                               style={{ fontSize: '11.5px', height: '28px' }} />
                             <button type="button" onClick={() => setAttachmentsQueue(attachmentsQueue.filter((_, i) => i !== idx))}
@@ -676,13 +678,13 @@ export default function Tickets({ myTicketsOnly = false }) {
                       </div>
                     </div>
                   )}
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>Supported: Images (PNG, JPG), Videos (MP4, WEBM), PDF. Max 20MB per file.</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', marginTop: '4px' }}>{_t("Supported: Images (PNG, JPG), Videos (MP4, WEBM), PDF. Max 20MB per file.")}</span>
                 </div>
 
               </div>
               <div className="modal-footer" style={{ borderTop: '1px solid var(--border)', marginTop: '16px', paddingTop: '12px', position: 'sticky', bottom: 0, background: 'var(--bg-card)', zIndex: 1 }}>
-                <button type="button" className="modal-btn secondary" onClick={() => { setShowAddModal(false); resetForm(); }}>Cancel</button>
-                <button type="submit" className="modal-btn primary"><Ticket size={14} style={{ marginRight: '6px' }} />Submit Ticket</button>
+                <button type="button" className="modal-btn secondary" onClick={() => { setShowAddModal(false); resetForm(); }}>{_t("Cancel")}</button>
+                <button type="submit" className="modal-btn primary"><Ticket size={14} style={{ marginRight: '6px' }} />{_t("Submit Ticket")}</button>
               </div>
             </form>
           </div>

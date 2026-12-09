@@ -18,7 +18,7 @@ if ($method === 'POST') {
         }
 
         // Check if user exists
-        $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
+        $stmt = $pdo->prepare("SELECT id, tenant_id FROM users WHERE email = ?");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
 
@@ -36,9 +36,10 @@ if ($method === 'POST') {
         $stmt = $pdo->prepare("INSERT INTO password_resets (email, token, expires_at) VALUES (?, ?, ?)");
         $stmt->execute([$email, $token, $expires]);
 
-        // Send Email
+        // Send Email using tenant or fallback SMTP
         try {
-            $mail = getMailer($pdo);
+            $tenantId = !empty($user['tenant_id']) ? intval($user['tenant_id']) : 1;
+            $mail = getMailer($pdo, $tenantId);
 
             // Recipients
             $mail->addAddress($email);
@@ -57,10 +58,11 @@ if ($method === 'POST') {
             logEmailAttempt($pdo, $email, $mail->Subject, 'Success');
             echo json_encode(["success" => true, "message" => "If an account with that email exists, a password reset link has been sent."]);
         } catch (\Exception $e) {
-            logEmailAttempt($pdo, $email, 'Password Reset Request', 'Failed', $mail->ErrorInfo);
+            $errorMsg = (isset($mail) && !empty($mail->ErrorInfo)) ? $mail->ErrorInfo : $e->getMessage();
+            logEmailAttempt($pdo, $email, 'Password Reset Request', 'Failed', $errorMsg);
             // For development/debugging we return the error
             http_response_code(500);
-            echo json_encode(["success" => false, "error" => "Message could not be sent. Mailer Error: {$mail->ErrorInfo}"]);
+            echo json_encode(["success" => false, "error" => "Message could not be sent. Mailer Error: {$errorMsg}"]);
         }
 
     } elseif ($action === 'verify_and_reset') {

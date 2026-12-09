@@ -3,8 +3,10 @@ import { Save, Image as ImageIcon, Monitor } from 'lucide-react';
 import { useToast } from '../components/NotificationContext';
 import { apiBaseUrl, basePath } from '../utils/env.js';
 import { useSettings } from '../components/SettingsContext';
+import { useI18n } from '../i18n/I18nContext';
 
 const SiteBrandingSettings = ({ isSuperadmin }) => {
+  const { t: _t } = useI18n();
   const toast = useToast();
   const { refetchSettings } = useSettings();
   
@@ -46,7 +48,7 @@ const SiteBrandingSettings = ({ isSuperadmin }) => {
         }
       } catch (err) {
         console.error('Failed to load branding settings', err);
-        toast.error('Failed to load branding settings');
+        toast.error(_t("Failed to load branding settings"));
       } finally {
         setLoading(false);
       }
@@ -59,7 +61,7 @@ const SiteBrandingSettings = ({ isSuperadmin }) => {
     const file = e.target.files[0];
     if (file) {
       if (file.size > 2 * 1024 * 1024) {
-        toast.warning('Logo file size must be less than 2MB');
+        toast.warning(_t("Logo file size must be less than 2MB"));
         return;
       }
       setLogoFile(file);
@@ -101,7 +103,7 @@ const SiteBrandingSettings = ({ isSuperadmin }) => {
       }
     } catch (err) {
       console.error(err);
-      toast.error('Network error occurred while saving.');
+      toast.error(_t("Network error occurred while saving."));
     } finally {
       setSaving(false);
     }
@@ -116,16 +118,16 @@ const SiteBrandingSettings = ({ isSuperadmin }) => {
   const labelStyle = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.04em' };
 
   if (loading) {
-    return <div style={{ color: 'var(--text-muted)' }}>Loading branding settings...</div>;
+    return <div style={{ color: 'var(--text-muted)' }}>{_t("Loading branding settings...")}</div>;
   }
 
   return (
     <div className="report-card" style={{ marginBottom: 20 }}>
       <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
-        {isSuperadmin ? 'Global Site Branding' : 'Tenant Site Branding'}
+        {isSuperadmin ? _t("Global Site Branding") : _t("Tenant Site Branding")}
       </h3>
       <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 24 }}>
-        Customize your software name, logo, and login page titles.
+        {_t("Customize your software name, logo, and login page titles.")}
       </p>
 
       <form onSubmit={handleSubmit}>
@@ -134,7 +136,7 @@ const SiteBrandingSettings = ({ isSuperadmin }) => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '20px', alignItems: 'start' }}>
             {/* Logo Upload Section */}
             <div style={{ background: 'var(--bg-hover)', padding: '20px', borderRadius: 'var(--radius-lg)', textAlign: 'center', border: '1px dashed var(--border)' }}>
-              <label style={labelStyle}>Company Logo</label>
+              <label style={labelStyle}>{_t("Company Logo")}</label>
               
               <div 
                 style={{ 
@@ -168,43 +170,43 @@ const SiteBrandingSettings = ({ isSuperadmin }) => {
                   cursor: 'pointer'
                 }}
               >
-                Upload Logo
+                {_t("Upload Logo")}
               </button>
               <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px' }}>
-                Max size: 2MB. Format: PNG, JPG, WEBP.
+                {_t("Max size: 2MB. Format: PNG, JPG, WEBP.")}
               </p>
             </div>
 
             {/* Text Details Section */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label style={labelStyle}>Software Name</label>
+                <label style={labelStyle}>{_t("Software Name")}</label>
                 <input
                   type="text"
                   value={formData.software_name}
                   onChange={(e) => setFormData({ ...formData, software_name: e.target.value })}
-                  placeholder={isSuperadmin ? "SAR Software Solutions" : "Acme Corp Software"}
+                  placeholder={isSuperadmin ? _t("SAR Software Solutions") : _t("Acme Corp Software")}
                   style={inputStyle}
                 />
               </div>
               
               <div>
-                <label style={labelStyle}>Page Title</label>
+                <label style={labelStyle}>{_t("Page Title")}</label>
                 <input
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder="Welcome to the Platform"
+                  placeholder={_t("Welcome to the Platform")}
                   style={inputStyle}
                 />
               </div>
 
               <div>
-                <label style={labelStyle}>Site Description (SEO / Meta)</label>
+                <label style={labelStyle}>{_t("Site Description (SEO / Meta)")}</label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Enter a brief description..."
+                  placeholder={_t("Enter a brief description...")}
                   style={{ ...inputStyle, minHeight: '80px', resize: 'vertical' }}
                 />
               </div>
@@ -223,7 +225,7 @@ const SiteBrandingSettings = ({ isSuperadmin }) => {
               }}
             >
               <Save size={16} />
-              {saving ? 'Saving...' : 'Save Branding'}
+              {saving ? _t("Saving...") : _t("Save Branding")}
             </button>
           </div>
         </div>

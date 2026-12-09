@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_05"><rect width="1024" height="1024" rx="224"/></clipPath>
+
+</defs>
+<g clip-path="url(#clip_05)">
+
+        <rect width="1024" height="1024" rx="224" fill="#F4F4F5"/>
+        <line x1="128" y1="0" x2="128" y2="1024" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="0" y1="128" x2="1024" y2="128" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="256" y1="0" x2="256" y2="1024" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="0" y1="256" x2="1024" y2="256" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="384" y1="0" x2="384" y2="1024" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="0" y1="384" x2="1024" y2="384" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="512" y1="0" x2="512" y2="1024" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="0" y1="512" x2="1024" y2="512" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="640" y1="0" x2="640" y2="1024" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="0" y1="640" x2="1024" y2="640" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="768" y1="0" x2="768" y2="1024" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="0" y1="768" x2="1024" y2="768" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="896" y1="0" x2="896" y2="1024" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+<line x1="0" y1="896" x2="1024" y2="896" stroke="#18181B" stroke-opacity="0.055" stroke-width="2"/>
+        <path d="M312 248 H504 C664 248 748 350 748 512 C748 674 664 776 504 776 H312 V390" stroke="#09090B" stroke-width="84" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="312" cy="248" r="56" fill="#EA580C"/>
+      
+</g>
+</svg>

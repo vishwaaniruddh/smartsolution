@@ -33,17 +33,22 @@ export const InventoryProvider = ({ children }) => {
 
   const fetchSharedData = () => {
     setLoadingShared(true);
-    Promise.all([
-      fetch(`${apiBaseUrl}/inventory/warehouses?tenant_id=${tenantId}`).then(r => r.json()),
-      fetch(`${apiBaseUrl}/inventory/products?tenant_id=${tenantId}`).then(r => r.json()),
-      fetch(`${apiBaseUrl}/inventory/suppliers?tenant_id=${tenantId}`).then(r => r.json())
-    ]).then(([wRes, pRes, sRes]) => {
-      if (wRes.success) setWarehouses(wRes.data || []);
-      if (pRes.success) setProducts(pRes.data || []);
-      if (sRes.success) setSuppliers(sRes.data || []);
-    }).catch(err => {
-      console.error("Error fetching shared inventory data:", err);
-    }).finally(() => {
+    const fetchW = fetch(`${apiBaseUrl}/inventory/warehouses?tenant_id=${tenantId}`)
+      .then(r => r.json())
+      .then(wRes => { if (wRes.success) setWarehouses(wRes.data || []); })
+      .catch(err => console.error("Error fetching warehouses:", err));
+
+    const fetchP = fetch(`${apiBaseUrl}/inventory/products?tenant_id=${tenantId}`)
+      .then(r => r.json())
+      .then(pRes => { if (pRes.success) setProducts(pRes.data || []); })
+      .catch(err => console.error("Error fetching products:", err));
+
+    const fetchS = fetch(`${apiBaseUrl}/inventory/suppliers?tenant_id=${tenantId}`)
+      .then(r => r.json())
+      .then(sRes => { if (sRes.success) setSuppliers(sRes.data || []); })
+      .catch(err => console.error("Error fetching suppliers:", err));
+
+    Promise.allSettled([fetchW, fetchP, fetchS]).finally(() => {
       setLoadingShared(false);
     });
   };

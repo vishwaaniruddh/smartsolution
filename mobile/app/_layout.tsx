@@ -1,0 +1,43 @@
+import React from 'react';
+import { View } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+import { AuthProvider } from '../src/context/AuthContext';
+import { I18nProvider, useI18n } from '../src/i18n/I18nContext';
+import { LocationTrackingProvider } from '../src/context/LocationTrackingContext';
+import { LocationRequiredGate } from '../src/components/location/LocationRequiredGate';
+
+function RootStack() {
+  const { colors } = useTheme();
+  const { isRTL } = useI18n();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, direction: isRTL ? 'rtl' : 'ltr' }}>
+      <StatusBar style={colors.isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.bg },
+        }}
+      />
+      <LocationRequiredGate />
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <I18nProvider>
+            <LocationTrackingProvider>
+              <RootStack />
+            </LocationTrackingProvider>
+          </I18nProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

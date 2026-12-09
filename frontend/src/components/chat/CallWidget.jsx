@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, Volume2, VolumeX, Maximize2, Minimize2, Lock } from 'lucide-react';
 import { apiBaseUrl } from '../../utils/env';
+import { useI18n } from '../../i18n/I18nContext';
 
 const STUN_SERVERS = {
   iceServers: [
@@ -17,6 +18,7 @@ const CallWidget = ({
   callData,        // { peerId, peerName, isVideo, isIncoming, offer }
   setCallData
 }) => {
+  const { t: _t } = useI18n();
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
   const [isMuted, setIsMuted] = useState(false);
@@ -459,10 +461,10 @@ const CallWidget = ({
         <div 
           style={styles.lockedScreenOverlay} 
           onDoubleClick={() => setIsScreenLocked(false)}
-          title="Double tap to unlock"
+          title={_t("Double tap to unlock")}
         >
           <Lock size={32} color="rgba(255,255,255,0.3)" style={{ marginBottom: '16px' }} />
-          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>Screen Locked<br/>Double tap to unlock</p>
+          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>{_t("Screen Locked")}<br/>{_t("Double tap to unlock")}</p>
         </div>
       )}
       <div style={styles.container}>
@@ -489,10 +491,10 @@ const CallWidget = ({
             {/* Answer / Reject Controls for incoming calls */}
             {callState === 'ringing' && (
               <div style={styles.actionButtonsRow}>
-                <button onClick={acceptCall} style={{ ...styles.btnRound, background: '#10b981' }} title="Accept">
+                <button onClick={acceptCall} style={{ ...styles.btnRound, background: '#10b981' }} title={_t("Accept")}>
                   <Phone size={24} color="#fff" />
                 </button>
-                <button onClick={rejectCall} style={{ ...styles.btnRound, background: '#ef4444' }} title="Reject">
+                <button onClick={rejectCall} style={{ ...styles.btnRound, background: '#ef4444' }} title={_t("Reject")}>
                   <PhoneOff size={24} color="#fff" />
                 </button>
               </div>
@@ -501,7 +503,7 @@ const CallWidget = ({
             {/* Cancel Call for dialing caller */}
             {callState === 'dialing' && (
               <div style={styles.actionButtonsRow}>
-                <button onClick={endCall} style={{ ...styles.btnRound, background: '#ef4444' }} title="Cancel">
+                <button onClick={endCall} style={{ ...styles.btnRound, background: '#ef4444' }} title={_t("Cancel")}>
                   <PhoneOff size={24} color="#fff" />
                 </button>
               </div>
@@ -527,7 +529,7 @@ const CallWidget = ({
                       />
                     ) : (
                       <div style={styles.videoPlaceholder}>
-                        Waiting for remote video stream...
+                        {_t("Waiting for remote video stream...")}
                       </div>
                     )}
                   </div>
@@ -578,7 +580,7 @@ const CallWidget = ({
                 <button 
                   onClick={toggleCamera} 
                   style={{ ...styles.controlBtn, background: isCameraOff ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255,255,255,0.08)' }}
-                  title={isCameraOff ? "Turn Camera On" : "Turn Camera Off"}
+                  title={isCameraOff ? _t("Turn Camera On") : _t("Turn Camera Off")}
                 >
                   {isCameraOff ? <VideoOff size={18} color="#ef4444" /> : <Video size={18} color="#fff" />}
                 </button>
@@ -587,7 +589,7 @@ const CallWidget = ({
               <button 
                 onClick={() => setIsScreenLocked(true)} 
                 style={{ ...styles.controlBtn, background: 'rgba(255,255,255,0.08)' }}
-                title="Lock Screen"
+                title={_t("Lock Screen")}
               >
                 <Lock size={18} color="#fff" />
               </button>
@@ -595,7 +597,7 @@ const CallWidget = ({
               <button 
                 onClick={toggleSpeaker} 
                 style={{ ...styles.controlBtn, background: isSpeaker ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.08)' }}
-                title={isSpeaker ? "Speakerphone On" : "Speakerphone Off"}
+                title={isSpeaker ? _t("Speakerphone On") : _t("Speakerphone Off")}
               >
                 {isSpeaker ? <Volume2 size={18} color="#fff" /> : <VolumeX size={18} color="#fff" />}
               </button>
@@ -603,7 +605,7 @@ const CallWidget = ({
               <button 
                 onClick={toggleMute} 
                 style={{ ...styles.controlBtn, background: isMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255,255,255,0.08)' }}
-                title={isMuted ? "Unmute Mic" : "Mute Mic"}
+                title={isMuted ? _t("Unmute Mic") : _t("Mute Mic")}
               >
                 {isMuted ? <MicOff size={18} color="#ef4444" /> : <Mic size={18} color="#fff" />}
               </button>
@@ -611,10 +613,10 @@ const CallWidget = ({
               <button 
                 onClick={endCall} 
                 style={{ ...styles.controlBtn, background: '#ef4444', borderRadius: '12px', padding: '10px 20px', width: 'auto' }}
-                title="End Call"
+                title={_t("End Call")}
               >
                 <PhoneOff size={18} color="#fff" style={{ marginRight: '6px' }} />
-                <span style={{ color: '#fff', fontSize: '13px', fontWeight: 600 }}>End</span>
+                <span style={{ color: '#fff', fontSize: '13px', fontWeight: 600 }}>{_t("End")}</span>
               </button>
             </div>
           </div>

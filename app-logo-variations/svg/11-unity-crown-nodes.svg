@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_11"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg11" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#312E81"/>
+  <stop offset="100%" stop-color="#0F172A"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_11)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg11)"/>
+        <line x1="512" y1="680" x2="292" y2="396" stroke="#818CF8" stroke-width="28" stroke-linecap="round"/>
+        <line x1="512" y1="680" x2="512" y2="284" stroke="#38BDF8" stroke-width="28" stroke-linecap="round"/>
+        <line x1="512" y1="680" x2="732" y2="396" stroke="#34D399" stroke-width="28" stroke-linecap="round"/>
+        <line x1="292" y1="396" x2="512" y2="284" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="14"/>
+        <line x1="512" y1="284" x2="732" y2="396" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="14"/>
+        <circle cx="292" cy="396" r="68" fill="#818CF8"/>
+        <circle cx="512" cy="284" r="76" fill="#38BDF8"/>
+        <circle cx="732" cy="396" r="68" fill="#34D399"/>
+        <circle cx="512" cy="680" r="108" fill="#FFFFFF"/>
+        <circle cx="512" cy="680" r="48" fill="#1E1B4B"/>
+      
+</g>
+</svg>

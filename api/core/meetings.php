@@ -19,14 +19,14 @@ if (!$token) {
 }
 
 $decoded = jwt_decode($token);
-if (!$decoded || !isset($decoded->id)) {
+if (!$decoded || !isset($decoded['user_id'])) {
     http_response_code(401);
     echo json_encode(["success" => false, "error" => "Unauthorized - Invalid token"]);
     exit();
 }
 
-$current_user_id = $decoded->id;
-$current_tenant_id = isset($decoded->tenant_id) ? $decoded->tenant_id : null;
+$current_user_id = $decoded['user_id'];
+$current_tenant_id = isset($decoded['tenant_id']) ? $decoded['tenant_id'] : null;
 
 $action = isset($_GET['action']) ? $_GET['action'] : '';
 
@@ -193,7 +193,7 @@ switch ($method) {
 
                 // Determine access
                 $is_host = ($meeting['created_by'] == $current_user_id);
-                $is_same_tenant = ($current_tenant_id && $meeting['tenant_id'] && $current_tenant_id == $meeting['tenant_id']);
+                $is_same_tenant = (($current_tenant_id ?: null) === ($meeting['tenant_id'] ?: null));
 
                 $participant_status = 'in_lobby'; // default: lobby
 

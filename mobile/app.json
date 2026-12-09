@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Dhurandhar ERP",
+    "slug": "dhurandhar-erp",
+    "version": "1.0.0",
+    "scheme": "dhurandhar",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.sarsspl.dhurandhar",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Dhurandhar ERP requires your live GPS location to verify visits, attendance, and field activity.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow Dhurandhar ERP to capture background location updates so routes stay tracked reliably.",
+        "UIBackgroundModes": [
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.sarsspl.dhurandhar",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#FAF7F0",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-local-authentication",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Dhurandhar ERP to capture background location updates continuously.",
+          "locationAlwaysPermission": "Allow Dhurandhar ERP to track location even when minimized.",
+          "locationWhenInUsePermission": "Dhurandhar ERP requires GPS location to be enabled.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

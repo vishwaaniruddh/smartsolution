@@ -1,47 +1,57 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutGrid, Sparkles, Users, Wallet, Package, LogOut, Lock, ShieldCheck, ArrowRight, Headphones } from 'lucide-react';
+import {
+  LayoutGrid, Sparkles, Users, Wallet, Package, LogOut,
+  Lock, ShieldCheck, ArrowRight, Headphones, Send,
+  RefreshCw, CheckCircle2, ChevronRight
+} from 'lucide-react';
 import { basePath, apiBaseUrl } from '../utils/env.js';
 import { useToast } from '../components/NotificationContext';
 import { useSettings } from '../components/SettingsContext';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import ImpersonationBanner from '../components/layout/ImpersonationBanner';
+import { Card, CardContent } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
 
 const appVisuals = {
   'crm': {
     icon: Sparkles,
-    color: '#38bdf8', // cyan
-    bg: 'rgba(56, 189, 248, 0.1)',
-    border: 'rgba(56, 189, 248, 0.25)',
+    accent: 'text-sky-400',
+    borderHover: 'hover:border-sky-500/50',
     launchPath: '/feature/leads'
   },
   'hrms': {
     icon: Users,
-    color: '#60a5fa', // blue
-    bg: 'rgba(96, 165, 250, 0.1)',
-    border: 'rgba(96, 165, 250, 0.25)',
+    accent: 'text-blue-400',
+    borderHover: 'hover:border-blue-500/50',
     launchPath: '/feature/hrms'
   },
   'accounting': {
     icon: Wallet,
-    color: '#c084fc', // purple
-    bg: 'rgba(192, 132, 252, 0.1)',
-    border: 'rgba(192, 132, 252, 0.25)',
+    accent: 'text-purple-400',
+    borderHover: 'hover:border-purple-500/50',
     launchPath: '/feature/accounting'
   },
   'inventory': {
     icon: Package,
-    color: '#fb923c', // orange
-    bg: 'rgba(251, 146, 60, 0.1)',
-    border: 'rgba(251, 146, 60, 0.25)',
+    accent: 'text-amber-400',
+    borderHover: 'hover:border-amber-500/50',
     launchPath: '/feature/inventory'
   },
   'servicedesk': {
     icon: Headphones,
-    color: '#a78bfa', // violet
-    bg: 'rgba(167, 139, 250, 0.1)',
-    border: 'rgba(167, 139, 250, 0.25)',
+    accent: 'text-indigo-400',
+    borderHover: 'hover:border-indigo-500/50',
     launchPath: '/feature/servicedesk'
+  },
+  'messaging': {
+    icon: Send,
+    accent: 'text-emerald-400',
+    borderHover: 'hover:border-emerald-500/50',
+    launchPath: '/feature/messaging'
   }
 };
 
@@ -50,6 +60,7 @@ const SelectApp = () => {
   const toast = useToast();
   const { settings } = useSettings();
   const { user, logout } = useAuth();
+  const { t } = useI18n();
 
   const [dbApps, setDbApps] = useState([]);
   const [launchingApp, setLaunchingApp] = useState(null);
@@ -69,9 +80,8 @@ const SelectApp = () => {
   const appsData = dbApps.map(app => {
     const visuals = appVisuals[app.id] || {
       icon: LayoutGrid,
-      color: '#ffffff',
-      bg: 'rgba(255, 255, 255, 0.1)',
-      border: 'rgba(255, 255, 255, 0.25)',
+      accent: 'text-neutral-300',
+      borderHover: 'hover:border-neutral-600',
       launchPath: '#'
     };
     return { ...app, ...visuals };
@@ -91,13 +101,13 @@ const SelectApp = () => {
   const handleLaunchApp = (app) => {
     const hasAccess = isSuperadmin || userApps.includes(app.id);
     if (!hasAccess) {
-      toast.warning(`Access to ${app.name} is not provisioned for your tenant workspace. Please contact your system administrator.`);
+      toast.warning(`Access to ${app.name} is not provisioned for your tenant workspace.`);
       return;
     }
 
     localStorage.setItem('crm_active_app', app.id);
     setLaunchingApp(app);
-    
+
     setTimeout(() => {
       if (app.id === 'crm' && user.role === 'Sales Associate') {
         localStorage.setItem('crm_active_agent', `${user.first_name} ${user.last_name}`);
@@ -105,7 +115,7 @@ const SelectApp = () => {
       } else {
         navigate(app.launchPath);
       }
-    }, 1500);
+    }, 1200);
   };
 
   const handleLogout = () => {
@@ -113,598 +123,197 @@ const SelectApp = () => {
     navigate('/login');
   };
 
+  const isImpersonating = !!localStorage.getItem('crm_superadmin_token');
+
   return (
-    <>
-      <style>
-        {`
-          @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-          
-          :root {
-            --bg-dark: #020617;
-            --glass-bg: rgba(15, 23, 42, 0.6);
-            --glass-border: rgba(255, 255, 255, 0.08);
-            --glass-hover: rgba(255, 255, 255, 0.12);
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --accent: #6366f1;
-            --accent-hover: #818cf8;
-          }
+    <div className="min-h-screen w-full bg-neutral-950 text-neutral-100 flex flex-col justify-between relative overflow-x-hidden font-sans">
+      {/* Background Subtle Grid Texture */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.12),rgba(255,255,255,0))] pointer-events-none" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293715_1px,transparent_1px),linear-gradient(to_bottom,#1f293715_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none" />
 
-          .select-app-wrapper {
-            min-height: 100vh;
-            width: 100vw;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            font-family: 'Outfit', 'Inter', sans-serif;
-            background: var(--bg-dark);
-            position: relative;
-            overflow-x: hidden;
-            overflow-y: auto;
-            padding: 40px 24px;
-            box-sizing: border-box;
-            gap: 24px;
-          }
-
-          /* --- Background Animations --- */
-          .mesh-bg {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            overflow: hidden;
-            z-index: 0;
-            pointer-events: none;
-          }
-          .mesh-orb {
-            position: absolute;
-            border-radius: 50%;
-            filter: blur(90px);
-            opacity: 0.4;
-            animation: float 20s infinite alternate ease-in-out;
-          }
-          .orb-1 {
-            top: -10%; left: -10%; width: 50vw; height: 50vw;
-            background: radial-gradient(circle, rgba(99,102,241,0.2) 0%, transparent 60%);
-          }
-          .orb-2 {
-            bottom: -20%; right: -10%; width: 60vw; height: 60vw;
-            background: radial-gradient(circle, rgba(236,72,153,0.15) 0%, transparent 60%);
-            animation-duration: 25s;
-            animation-direction: alternate-reverse;
-          }
-          .orb-3 {
-            top: 30%; left: 40%; width: 40vw; height: 40vw;
-            background: radial-gradient(circle, rgba(14,165,233,0.15) 0%, transparent 60%);
-            animation-duration: 22s;
-          }
-          .grid-overlay {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-            background-size: 40px 40px;
-            z-index: 1;
-            pointer-events: none;
-          }
-
-          /* --- Header Bar --- */
-          .header-bar {
-            width: 100%;
-            max-width: 100%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            z-index: 2;
-            animation: fadeInDown 0.5s ease-out;
-          }
-          .header-brand {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-          }
-          .header-logo {
-            width: 48px;
-            height: 48px;
-            border-radius: 12px;
-            background: rgba(255,255,255,0.03);
-            border: 1px solid var(--glass-border);
-            padding: 6px;
-            backdrop-filter: blur(10px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .header-logo img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-          }
-          .header-titles h1 {
-            font-size: 22px;
-            font-weight: 800;
-            color: var(--text-primary);
-            margin: 0 0 4px 0;
-            letter-spacing: -0.02em;
-          }
-          .header-titles span {
-            font-size: 13px;
-            color: var(--text-secondary);
-            font-weight: 500;
-          }
-          .header-titles strong {
-            color: #38bdf8;
-            font-weight: 600;
-          }
-          .btn-logout {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            color: #fca5a5;
-            padding: 10px 18px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            backdrop-filter: blur(10px);
-          }
-          .btn-logout:hover {
-            background: rgba(239, 68, 68, 0.2);
-            transform: translateY(-2px);
-          }
-
-          /* --- Main Glass Card --- */
-          .glass-main {
-            width: 100%;
-            max-width: 100%;
-            background: var(--glass-bg);
-            border: 1px solid var(--glass-border);
-            border-radius: 32px;
-            padding: 48px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.05);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            z-index: 2;
-            animation: fadeInUp 0.5s ease-out 0.1s both;
-            box-sizing: border-box;
-          }
-
-          .welcome-section {
-            margin-bottom: 40px;
-          }
-          .welcome-section h2 {
-            font-size: 32px;
-            font-weight: 800;
-            color: var(--text-primary);
-            margin: 0 0 12px 0;
-            letter-spacing: -0.02em;
-          }
-          .welcome-section p {
-            font-size: 16px;
-            color: var(--text-secondary);
-            margin: 0;
-            max-width: 100%;
-            line-height: 1.6;
-          }
-
-          /* --- App Grid --- */
-          .app-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 24px;
-          }
-
-          .app-card {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid var(--glass-border);
-            border-radius: 20px;
-            padding: 24px;
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            position: relative;
-            overflow: hidden;
-            cursor: pointer;
-          }
-          .app-card.locked {
-            cursor: not-allowed;
-            opacity: 0.6;
-            background: rgba(0,0,0,0.2);
-            border: 1px dashed rgba(255,255,255,0.1);
-          }
-          .app-card:not(.locked):hover {
-            transform: translateY(-4px);
-            background: rgba(255,255,255,0.04);
-            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5);
-          }
-          
-          .app-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-          }
-          .app-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .status-badge {
-            font-size: 11px;
-            padding: 4px 10px;
-            border-radius: 12px;
-            font-weight: 700;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-          }
-          .status-badge.provisioned {
-            background: rgba(16, 185, 129, 0.1);
-            color: #34d399;
-            border: 1px solid rgba(16, 185, 129, 0.2);
-          }
-          .status-badge.locked {
-            background: rgba(239, 68, 68, 0.1);
-            color: #fca5a5;
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            display: flex;
-            align-items: center;
-            gap: 4px;
-          }
-
-          .app-info h3 {
-            font-size: 18px;
-            font-weight: 700;
-            color: var(--text-primary);
-            margin: 0 0 6px 0;
-          }
-          .app-info .category {
-            font-size: 12px;
-            color: var(--accent);
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            display: block;
-            margin-bottom: 12px;
-          }
-          .app-info p {
-            font-size: 14px;
-            color: var(--text-secondary);
-            line-height: 1.5;
-            margin: 0;
-          }
-
-          .app-btn {
-            width: 100%;
-            padding: 12px 16px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            transition: all 0.2s;
-          }
-          .app-btn.launch {
-            color: #020617;
-            border: none;
-            cursor: pointer;
-          }
-          .app-btn.locked {
-            background: rgba(255, 255, 255, 0.05);
-            color: var(--text-secondary);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            cursor: not-allowed;
-          }
-
-          /* --- Empty State --- */
-          .empty-state {
-            background: rgba(239, 68, 68, 0.05);
-            border: 1px dashed rgba(239, 68, 68, 0.3);
-            padding: 40px;
-            border-radius: 20px;
-            text-align: center;
-          }
-          .empty-state h3 {
-            color: var(--text-primary);
-            font-size: 18px;
-            margin: 16px 0 8px 0;
-          }
-          .empty-state p {
-            color: var(--text-secondary);
-            font-size: 14px;
-            margin: 0;
-          }
-
-          /* --- Loader Styles --- */
-          .loader-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            background: var(--bg-dark);
-            position: relative;
-            animation: fadeIn 0.4s ease-out;
-            overflow: hidden;
-            font-family: 'Outfit', 'Inter', sans-serif;
-            z-index: 100;
-          }
-          .loader-content {
-            position: relative;
-            width: 120px;
-            height: 120px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1;
-          }
-          .pulse-ring {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-          }
-          .logo-circle {
-            width: 90px;
-            height: 90px;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.05);
-            border: 1px solid var(--glass-border);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1;
-            box-shadow: 0 0 40px rgba(0,0,0,0.5);
-            backdrop-filter: blur(10px);
-          }
-          .logo-circle img {
-            width: 50px;
-            height: 50px;
-            object-fit: contain;
-            filter: drop-shadow(0 0 10px rgba(255,255,255,0.2));
-          }
-          .loader-text {
-            margin-top: 32px;
-            text-align: center;
-            animation: fadeInUp 0.4s ease-out 0.2s both;
-            z-index: 1;
-          }
-          .loader-text h2 {
-            font-size: 26px;
-            font-weight: 800;
-            color: var(--text-primary);
-            margin: 0 0 8px 0;
-            letter-spacing: -0.02em;
-          }
-          .loader-text p {
-            margin: 0;
-            font-size: 15px;
-            font-weight: 500;
-          }
-
-          /* --- Keyframes --- */
-          @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          @keyframes fadeInDown {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-          }
-          @keyframes float {
-            0% { transform: translate(0, 0); }
-            100% { transform: translate(50px, 30px); }
-          }
-          @keyframes pulse-ring {
-            0% { transform: scale(0.8); opacity: 0.5; }
-            80% { transform: scale(1.5); opacity: 0; }
-            100% { transform: scale(1.5); opacity: 0; }
-          }
-
-          @media (max-width: 768px) {
-            .select-app-wrapper {
-              padding: 20px 16px;
-            }
-            .header-bar {
-              flex-direction: column;
-              align-items: flex-start;
-              gap: 16px;
-            }
-            .btn-logout {
-              width: 100%;
-              justify-content: center;
-            }
-            .glass-main {
-              padding: 32px 20px;
-              border-radius: 24px;
-            }
-            .welcome-section h2 {
-              font-size: 26px;
-            }
-          }
-        `}
-      </style>
-
+      {/* Top Banner if impersonating */}
       <ImpersonationBanner />
 
-      {launchingApp ? (
-        <div className="loader-container">
-          <div className="mesh-bg">
-            <div className="mesh-orb orb-1"></div>
-            <div className="mesh-orb orb-2"></div>
-            <div className="mesh-orb orb-3"></div>
-          </div>
-          <div className="grid-overlay"></div>
-          
-          <div className="loader-content">
-            <div className="pulse-ring" style={{ background: launchingApp.color }}></div>
-            <div className="logo-circle">
-               <img src={settings?.logo_url ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}` : `${basePath}/sarlogoremovebg.png`} alt="Logo" />
-            </div>
-          </div>
-          <div className="loader-text">
-            <h2>{settings?.software_name || 'Loading Workspace...'}</h2>
-            <p style={{ color: launchingApp.color }}>Launching {launchingApp.name}...</p>
-          </div>
-        </div>
-      ) : (
-        <div className="select-app-wrapper">
-          {/* Animated Mesh Background */}
-          <div className="mesh-bg">
-            <div className="mesh-orb orb-1"></div>
-            <div className="mesh-orb orb-2"></div>
-            <div className="mesh-orb orb-3"></div>
-          </div>
-
-          {/* Grid Overlay */}
-          <div className="grid-overlay"></div>
-
-          {/* Header Bar */}
-          <div className="header-bar">
-            <div className="header-brand">
-              <div className="header-logo">
-                <img src={settings?.logo_url ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}` : `${basePath}/sarlogoremovebg.png`} alt="Logo" />
+      {/* Main Container */}
+      <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 flex flex-col justify-center">
+        {launchingApp ? (
+          /* Sleek Minimal App Launch Transition */
+          <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in duration-300">
+            <div className="relative mb-6">
+              <div className="h-16 w-16 rounded-2xl bg-neutral-900 border border-neutral-700 flex items-center justify-center shadow-xl">
+                <launchingApp.icon className={`h-8 w-8 ${launchingApp.accent} animate-pulse`} />
               </div>
-              <div className="header-titles">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <h1>{settings?.software_name || 'Dhurandhar Setu'}</h1>
-                  {localStorage.getItem('crm_superadmin_token') && (
-                    <span style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      background: 'rgba(239, 68, 68, 0.15)',
-                      color: '#fca5a5',
-                      padding: '4px 10px',
-                      borderRadius: '12px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      border: '1px solid rgba(239, 68, 68, 0.3)'
-                    }}>
-                      <ShieldCheck size={12} /> Impersonating
-                    </span>
-                  )}
+              <div className="absolute -inset-2 rounded-2xl bg-neutral-800/40 blur-lg -z-10" />
+            </div>
+            <h2 className="text-xl font-bold tracking-tight text-neutral-100">
+              {t("Launching")} {launchingApp.name}
+            </h2>
+            <p className="text-xs text-neutral-400 mt-1 flex items-center gap-1.5">
+              <RefreshCw className="h-3.5 w-3.5 animate-spin text-neutral-400" />
+              {t("Preparing your workspace environment...")}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-6">
+            {/* Header Navigation Bar */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 border-b border-neutral-800/80">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-neutral-900 border border-neutral-800 p-1.5 flex items-center justify-center flex-shrink-0">
+                  <img
+                    src={settings?.logo_url ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}` : `${basePath}/sarlogoremovebg.png`}
+                    alt="Logo"
+                    className="h-full w-full object-contain"
+                  />
                 </div>
-                <span>
-                  Tenant Workspace: <strong>{user.tenant_name || 'Superadmin Console'}</strong>
-                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-base sm:text-lg font-bold tracking-tight text-neutral-100">
+                      {settings?.software_name || 'SAR Enterprise'}
+                    </h1>
+                    {isImpersonating && (
+                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0 uppercase">
+                        {t("Impersonating")}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="text-xs text-neutral-400 mt-0.5 flex items-center gap-1.5">
+                    <span>{t("Workspace:")}</span>
+                    <span className="font-medium text-neutral-200">
+                      {user.tenant_name || (isSuperadmin ? 'Superadmin Console' : 'Default Workspace')}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-              {localStorage.getItem('crm_superadmin_token') && (
-                <button 
-                  onClick={() => {
-                    const suToken = localStorage.getItem('crm_superadmin_token');
-                    // We need auth.login to take the token
-                    localStorage.setItem('crm_token', suToken);
-                    localStorage.removeItem('crm_superadmin_token');
-                    window.location.href = basePath + '/superadmin/tenants';
-                  }} 
-                  className="btn-logout"
-                  style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#fca5a5', border: '1px solid rgba(239, 68, 68, 0.2)' }}
+              {/* User Action Controls */}
+              <div className="flex items-center gap-2 self-end sm:self-auto">
+                <LanguageSwitcher variant="auth" />
+                {isImpersonating && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const suToken = localStorage.getItem('crm_superadmin_token');
+                      localStorage.setItem('crm_token', suToken);
+                      localStorage.removeItem('crm_superadmin_token');
+                      window.location.href = basePath + '/superadmin/tenants';
+                    }}
+                    className="h-8 text-xs border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-400 gap-1.5"
+                  >
+                    <LogOut className="h-3.5 w-3.5" /> {t("Return to Superadmin")}
+                  </Button>
+                )}
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="h-8 text-xs border-neutral-800 bg-neutral-900/60 hover:bg-neutral-800 text-neutral-300 gap-1.5"
                 >
-                  <LogOut size={16} />
-                  Return to Admin
-                </button>
-              )}
-              <button onClick={handleLogout} className="btn-logout">
-                <LogOut size={16} />
-                Sign Out
-              </button>
-            </div>
-          </div>
-
-          {/* Main Glass Card */}
-          <div className="glass-main">
-            <div className="welcome-section">
-              <div>
-                <h2>Welcome back, {user.first_name}!</h2>
-                <p>Choose an enterprise application to open your customized dashboard and workspace.</p>
+                  <LogOut className="h-3.5 w-3.5" /> {t("Sign Out")}
+                </Button>
               </div>
             </div>
 
+            {/* Welcome & Directive */}
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-100">
+                {t('Welcome back')}, {user.first_name || t('User')}
+              </h2>
+              <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                {t('Select an enterprise application to enter your customized module workspace.')}
+              </p>
+            </div>
+
+            {/* App Grid */}
             {userApps.length === 0 && !isSuperadmin ? (
-              <div className="empty-state">
-                <ShieldCheck size={40} style={{ color: '#ef4444', margin: '0 auto' }} />
-                <h3>No Applications Provisioned</h3>
-                <p>Your tenant workspace currently does not have access to any modules. Please contact your Superadmin to allocate applications.</p>
-              </div>
+              <Card className="border-neutral-800 bg-neutral-900/40 p-8 text-center">
+                <ShieldCheck className="h-10 w-10 text-neutral-500 mx-auto mb-3" />
+                <h3 className="text-sm font-semibold text-neutral-200">{t("No Applications Provisioned")}</h3>
+                <p className="text-xs text-neutral-400 mt-1 max-w-sm mx-auto">
+                  {t("Your tenant account does not have assigned application modules yet. Please contact your organization administrator.")}
+                </p>
+              </Card>
             ) : (
-              <div className="app-grid">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {sortedApps.map(app => {
                   const hasAccess = isSuperadmin || userApps.includes(app.id);
+                  const Icon = app.icon;
+
                   return (
-                    <div 
+                    <div
                       key={app.id}
                       onClick={() => hasAccess && handleLaunchApp(app)}
-                      className={`app-card ${!hasAccess ? 'locked' : ''}`}
-                      style={hasAccess ? { '--hover-color': app.color } : {}}
-                      onMouseEnter={e => {
-                        if (hasAccess) {
-                          e.currentTarget.style.borderColor = app.color;
-                        }
-                      }}
-                      onMouseLeave={e => {
-                        if (hasAccess) {
-                          e.currentTarget.style.borderColor = 'var(--glass-border)';
-                        }
-                      }}
+                      className={`group relative rounded-xl border p-4 transition-all duration-200 flex flex-col justify-between ${
+                        hasAccess
+                          ? `border-neutral-800 bg-neutral-900/50 hover:bg-neutral-900 ${app.borderHover} cursor-pointer shadow-sm`
+                          : 'border-neutral-800/40 bg-neutral-950/40 opacity-50 cursor-not-allowed'
+                      }`}
                     >
-                      <div className="app-header">
-                        <div className="app-icon" style={{ background: app.bg, border: `1px solid ${app.border}`, color: app.color }}>
-                          <app.icon size={22} />
+                      <div>
+                        {/* Top: Icon & Status Badge */}
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="h-9 w-9 rounded-lg bg-neutral-800/80 border border-neutral-700/60 flex items-center justify-center text-neutral-200 group-hover:border-neutral-600 transition-colors">
+                            <Icon className={`h-4.5 w-4.5 ${hasAccess ? app.accent : 'text-neutral-500'}`} />
+                          </div>
+
+                          {hasAccess ? (
+                            <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-500/30 text-emerald-400 bg-emerald-500/10">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 mr-1.5 inline-block" />
+                              {t("Ready")}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-neutral-700 text-neutral-400 bg-neutral-800/40">
+                              <Lock className="h-2.5 w-2.5 mr-1 text-neutral-500 inline-block" />
+                              {t("Locked")}
+                            </Badge>
+                          )}
                         </div>
+
+                        {/* Middle: Title, Category, Description */}
+                        <div>
+                          <div className="flex items-baseline justify-between">
+                            <h3 className="text-sm font-semibold text-neutral-100 group-hover:text-white transition-colors">
+                              {app.name}
+                            </h3>
+                          </div>
+                          <span className={`text-[10px] font-medium uppercase tracking-wider block mt-0.5 ${hasAccess ? app.accent : 'text-neutral-500'}`}>
+                            {app.category || 'Module'}
+                          </span>
+                          <p className="text-xs text-neutral-400 mt-2 line-clamp-2 leading-relaxed">
+                            {app.description || 'Enterprise workspace module.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Bottom Action */}
+                      <div className="mt-4 pt-3 border-t border-neutral-800/60">
                         {hasAccess ? (
-                          <span className="status-badge provisioned">Provisioned</span>
+                          <div className="flex items-center justify-between text-xs font-medium text-neutral-300 group-hover:text-neutral-100 transition-colors">
+                            <span>{t("Open Workspace")}</span>
+                            <ArrowRight className="h-3.5 w-3.5 transform group-hover:translate-x-1 transition-transform" />
+                          </div>
                         ) : (
-                          <span className="status-badge locked"><Lock size={12} /> Locked</span>
+                          <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+                            <Lock className="h-3 w-3" />
+                            <span>{t("Upgrade to access")}</span>
+                          </div>
                         )}
                       </div>
-
-                      <div className="app-info" style={{ flexGrow: 1 }}>
-                        <h3>{app.name}</h3>
-                        <span className="category" style={{ color: app.color }}>{app.category}</span>
-                        <p>{app.description}</p>
-                      </div>
-
-                      {hasAccess ? (
-                        <button 
-                          className="app-btn launch"
-                          style={{ background: app.color }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleLaunchApp(app);
-                          }}
-                        >
-                          Launch Workspace <ArrowRight size={16} />
-                        </button>
-                      ) : (
-                        <button className="app-btn locked" disabled>
-                          <Lock size={14} /> Locked Module
-                        </button>
-                      )}
                     </div>
                   );
                 })}
               </div>
             )}
           </div>
-        </div>
-      )}
-    </>
+        )}
+      </div>
+
+      {/* Minimal Footer */}
+      <div className="relative z-10 py-4 text-center border-t border-neutral-800/60 text-[11px] text-neutral-400">
+        {t("SAR Software Solutions &copy;")} {new Date().getFullYear()} {t("• Multitenant Enterprise Suite")}
+      </div>
+    </div>
   );
 };
 

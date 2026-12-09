@@ -165,6 +165,21 @@ switch ($method) {
             $lb->execute([$employee_id, $lt['id'], $lt['default_days'], $lt['default_days'], $year, $tenant_id]);
         }
 
+        // Auto-seed onboarding tasks
+        $onboarding_defaults = [
+            ['Personal & Emergency Contact Verification', 'General'],
+            ['Bank Account & PAN Information Submission', 'Finance'],
+            ['Upload Identity & Address Proof (Aadhaar / Passport)', 'Documents'],
+            ['Upload Educational & Experience Certificates', 'Documents'],
+            ['Sign & Return Offer / Appointment Letter', 'HR'],
+            ['IT Workstation, Work Email & Software Setup', 'IT'],
+            ['Company Policy Orientation & Team Introduction', 'Orientation']
+        ];
+        $stmtOnboard = $pdo->prepare("INSERT INTO hrms_onboarding_checklists (employee_id, task_name, category, is_completed, tenant_id) VALUES (?, ?, ?, 0, ?)");
+        foreach ($onboarding_defaults as $od) {
+            $stmtOnboard->execute([$employee_id, $od[0], $od[1], $tenant_id]);
+        }
+
         syncHRMSToUser($pdo, $tenant_id, $email, $first_name, $last_name, $phone, $gender);
 
         echo json_encode(["success" => true, "message" => "Employee created.", "id" => $employee_id, "emp_code" => $emp_code]);

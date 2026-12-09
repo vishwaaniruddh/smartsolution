@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_36"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg36" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#4F46E5"/>
+  <stop offset="50%" stop-color="#9333EA"/>
+  <stop offset="100%" stop-color="#06B6D4"/>
+</linearGradient>
+<radialGradient id="gl36" cx="320" cy="280" r="560" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#F472B6" stop-opacity="0.9"/>
+  <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<g clip-path="url(#clip_36)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg36)"/>
+        <circle cx="320" cy="280" r="460" fill="url(#gl36)"/>
+        <rect x="208" y="208" width="608" height="608" rx="140" fill="#FFFFFF" fill-opacity="0.2" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="6"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M352 308 H504 C626 308 692 384 692 512 C692 640 626 716 504 716 H352 Z M452 394 V630 H500 C568 630 600 588 600 512 C600 436 568 394 500 394 Z" fill="#FFFFFF"/>
+      
+</g>
+</svg>

@@ -1,21 +1,69 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { useHRMS } from '../context/HRMSContext';
 import { useAuth } from '../../../context/AuthContext';
-import { Calendar, Clock, ChevronLeft, ChevronRight, Save } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import {
+  Calendar, Clock, ChevronLeft, ChevronRight, Save,
+  Search, RefreshCw, Users, CheckCircle2,
+  FileSpreadsheet, Upload, Download,
+  Fingerprint, Settings, AlertTriangle, XCircle,
+  Wifi, Sliders, Copy, CheckCheck,
+  Server, Activity, Check, Plus, Edit2, Trash2,
+  ShieldCheck, Zap, Terminal, Radio, HelpCircle, Eye
+} from 'lucide-react';
+import { Card, CardContent } from '../../../components/ui/card';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Select } from '../../../components/ui/select';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../components/ui/dialog';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const statusOptions = ['Present', 'Absent', 'Half-Day', 'Late', 'On Leave'];
+
 const statusConfig = {
-  'Present': { color: 'var(--accent-emerald)', bg: 'rgba(16, 185, 129, 0.1)', icon: '✓' },
-  'Absent': { color: 'var(--accent-red)', bg: 'rgba(239, 68, 68, 0.1)', icon: '✗' },
-  'Half-Day': { color: 'var(--accent-orange)', bg: 'rgba(249, 115, 22, 0.1)', icon: '½' },
-  'Late': { color: 'var(--accent-yellow)', bg: 'rgba(245, 158, 11, 0.1)', icon: '⏰' },
-  'On Leave': { color: 'var(--accent-purple)', bg: 'rgba(139, 92, 246, 0.1)', icon: '🏖' },
+  'Present': {
+    color: 'text-emerald-500 dark:text-emerald-400',
+    border: 'border-emerald-500/30',
+    bg: 'bg-emerald-500/10',
+    badgeVariant: 'success',
+    indicator: 'bg-emerald-500'
+  },
+  'Absent': {
+    color: 'text-rose-500 dark:text-rose-400',
+    border: 'border-rose-500/30',
+    bg: 'bg-rose-500/10',
+    badgeVariant: 'destructive',
+    indicator: 'bg-rose-500'
+  },
+  'Half-Day': {
+    color: 'text-orange-500 dark:text-orange-400',
+    border: 'border-orange-500/30',
+    bg: 'bg-orange-500/10',
+    badgeVariant: 'warning',
+    indicator: 'bg-orange-500'
+  },
+  'Late': {
+    color: 'text-amber-500 dark:text-amber-400',
+    border: 'border-amber-500/30',
+    bg: 'bg-amber-500/10',
+    badgeVariant: 'warning',
+    indicator: 'bg-amber-500'
+  },
+  'On Leave': {
+    color: 'text-purple-500 dark:text-purple-400',
+    border: 'border-purple-500/30',
+    bg: 'bg-purple-500/10',
+    badgeVariant: 'purple',
+    indicator: 'bg-purple-500'
+  }
 };
 
 const Attendance = () => {
+  const { t: _t } = useI18n();
   const { toast, tenantId } = useHRMS();
-
   const { user } = useAuth();
   const isHRMSAdmin = ['Admin', 'Manager', 'Superadmin'].includes(user?.role);
 
@@ -24,18 +72,270 @@ const Attendance = () => {
   const [attendanceMap, setAttendanceMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [viewMode, setViewMode] = useState('daily'); // 'daily' or 'calendar'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialView = searchParams.get('view') || 'daily';
+  const [viewMode, setViewMode] = useState(initialView); // 'daily', 'calendar', or 'biometric'
+
+  useEffect(() => {
+    const v = searchParams.get('view');
+    if (v && ['daily', 'calendar', 'biometric'].includes(v)) {
+      setViewMode(v);
+    }
+  }, [searchParams]);
+
+  const handleViewChange = (v) => {
+    setViewMode(v);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set('view', v);
+      return next;
+    });
+  };
+
   const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth() + 1);
   const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
   const [calendarData, setCalendarData] = useState([]);
   const [selectedEmpForCalendar, setSelectedEmpForCalendar] = useState(isHRMSAdmin ? '' : 'me');
 
-  // Fetch employees
+  // Search & Filters for Daily View
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterDept, setFilterDept] = useState('');
+
+  // -------------------------------------------------------------
+  // EXCEL / CSV IMPORT STATES
+  // -------------------------------------------------------------
+  const [showExcelModal, setShowExcelModal] = useState(false);
+  const [excelFile, setExcelFile] = useState(null);
+  const [excelDragging, setExcelDragging] = useState(false);
+  const [excelRecords, setExcelRecords] = useState([]);
+  const [excelImporting, setExcelImporting] = useState(false);
+  const [excelSummary, setExcelSummary] = useState(null);
+
+  // -------------------------------------------------------------
+  // BIOMETRIC PUNCH LOG & MACHINE SYNC STATES
+  // -------------------------------------------------------------
+  const [showBiometricModal, setShowBiometricModal] = useState(false);
+  const [biometricTab, setBiometricTab] = useState('file'); // 'file' or 'device'
+  const [bioFile, setBioFile] = useState(null);
+  const [bioDragging, setBioDragging] = useState(false);
+  const [bioProcessedList, setBioProcessedList] = useState([]);
+  const [bioImporting, setBioImporting] = useState(false);
+  const [deviceSyncing, setDeviceSyncing] = useState(false);
+  const [devicePingResult, setDevicePingResult] = useState(null);
+
+  // -------------------------------------------------------------
+  // BIOMETRIC MACHINE FLEET HUB & CLOUD ADMS STATES
+  // -------------------------------------------------------------
+  const [bioDevices, setBioDevices] = useState([]);
+  const [bioSummary, setBioSummary] = useState(null);
+  const [bioPunchLogs, setBioPunchLogs] = useState([]);
+  const [bioLogsLoading, setBioLogsLoading] = useState(false);
+  const [bioSubTab, setBioSubTab] = useState('devices'); // 'devices' | 'punches' | 'cloud'
+  const [showAddDeviceModal, setShowAddDeviceModal] = useState(false);
+  const [showSimulateModal, setShowSimulateModal] = useState(false);
+  const [editingDevice, setEditingDevice] = useState(null);
+  const [pingingDeviceId, setPingingDeviceId] = useState(null);
+  const [syncingDeviceId, setSyncingDeviceId] = useState(null);
+  const [pingResultBadge, setPingResultBadge] = useState({});
+  const [logFilterDevice, setLogFilterDevice] = useState('All');
+  const [logFilterStatus, setLogFilterStatus] = useState('All');
+  const [logSearch, setLogSearch] = useState('');
+
+  const [deviceForm, setDeviceForm] = useState({
+    device_name: '',
+    serial_number: '',
+    brand: 'ZKTeco',
+    model_name: 'SilkBio-101TC Face & Finger',
+    device_ip: '192.168.1.201',
+    device_port: 4370,
+    comm_key: '0',
+    connection_type: 'ADMS_Cloud_Push',
+    location: 'HQ Main Reception',
+    notes: ''
+  });
+
+  const [simulateForm, setSimulateForm] = useState({
+    device_id: '',
+    biometric_id: '',
+    verify_type: 'Face',
+    punch_state: 'Check-In',
+    punch_time: new Date().toISOString().replace('T', ' ').substring(0, 19)
+  });
+
+  const fetchBioDevices = useCallback(() => {
+    fetch(`${apiBaseUrl}/hrms/biometric-devices?tenant_id=${tenantId}`)
+      .then(r => r.json())
+      .then(d => { if (d.success) setBioDevices(d.data || []); });
+  }, [tenantId]);
+
+  const fetchBioSummary = useCallback(() => {
+    fetch(`${apiBaseUrl}/hrms/biometric-devices?action=summary&tenant_id=${tenantId}`)
+      .then(r => r.json())
+      .then(d => { if (d.success) setBioSummary(d.data); });
+  }, [tenantId]);
+
+  const fetchBioPunchLogs = useCallback(() => {
+    setBioLogsLoading(true);
+    let url = `${apiBaseUrl}/hrms/biometric-devices?action=punch_logs&tenant_id=${tenantId}&limit=50`;
+    if (logFilterDevice !== 'All') url += `&device_id=${logFilterDevice}`;
+    if (logFilterStatus !== 'All') url += `&sync_status=${logFilterStatus}`;
+    if (logSearch) url += `&search=${encodeURIComponent(logSearch)}`;
+
+    fetch(url)
+      .then(r => r.json())
+      .then(d => { if (d.success) setBioPunchLogs(d.data || []); })
+      .finally(() => setBioLogsLoading(false));
+  }, [tenantId, logFilterDevice, logFilterStatus, logSearch]);
+
+  const handleTestPingDevice = (device) => {
+    setPingingDeviceId(device.id);
+    fetch(`${apiBaseUrl}/hrms/biometric-devices?action=test_ping&tenant_id=${tenantId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: device.id, device_ip: device.device_ip, device_port: device.device_port })
+    })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success) {
+          toast.success(d.message || 'Handshake successful');
+          setPingResultBadge(prev => ({ ...prev, [device.id]: `${d.latency_ms}ms` }));
+          fetchBioDevices();
+          fetchBioSummary();
+        } else {
+          toast.error(d.error || 'Connection failed');
+        }
+      })
+      .catch(() => toast.error(_t("Connection test failed")))
+      .finally(() => setPingingDeviceId(null));
+  };
+
+  const handleSyncDevice = (device) => {
+    setSyncingDeviceId(device.id);
+    fetch(`${apiBaseUrl}/hrms/biometric-devices?action=sync_now&tenant_id=${tenantId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: device.id })
+    })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success) {
+          toast.success(d.message);
+          fetchBioDevices();
+          fetchBioSummary();
+          fetchBioPunchLogs();
+        } else {
+          toast.error(d.error || 'Sync failed');
+        }
+      })
+      .catch(() => toast.error(_t("Sync request failed")))
+      .finally(() => setSyncingDeviceId(null));
+  };
+
+  const handleSaveDevice = (e) => {
+    e.preventDefault();
+    const isEdit = !!editingDevice;
+    const method = isEdit ? 'PUT' : 'POST';
+    const payload = isEdit ? { ...deviceForm, id: editingDevice.id } : deviceForm;
+
+    fetch(`${apiBaseUrl}/hrms/biometric-devices?tenant_id=${tenantId}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success) {
+          toast.success(isEdit ? 'Device updated.' : 'Biometric terminal registered successfully.');
+          setShowAddDeviceModal(false);
+          setEditingDevice(null);
+          fetchBioDevices();
+          fetchBioSummary();
+        } else {
+          toast.error(d.error || 'Failed to save device');
+        }
+      })
+      .catch(() => toast.error(_t("Server error")));
+  };
+
+  const handleDeleteDevice = (id) => {
+    if (!window.confirm('Are you sure you want to deactivate this biometric machine?')) return;
+    fetch(`${apiBaseUrl}/hrms/biometric-devices?id=${id}&tenant_id=${tenantId}`, { method: 'DELETE' })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success) {
+          toast.success(_t("Device deactivated."));
+          fetchBioDevices();
+          fetchBioSummary();
+        } else {
+          toast.error(d.error || 'Failed to deactivate');
+        }
+      });
+  };
+
+  const handleSimulatePunch = (e) => {
+    e.preventDefault();
+    fetch(`${apiBaseUrl}/hrms/biometric-devices?action=simulate_punch&tenant_id=${tenantId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(simulateForm)
+    })
+      .then(r => r.json())
+      .then(d => {
+        if (d.success) {
+          toast.success(d.message);
+          setShowSimulateModal(false);
+          fetchBioSummary();
+          fetchBioPunchLogs();
+          fetchDailyAttendance();
+        } else {
+          toast.error(d.error || 'Simulation failed');
+        }
+      })
+      .catch(() => toast.error(_t("Server error")));
+  };
+
   useEffect(() => {
+    if (viewMode === 'biometric') {
+      fetchBioDevices();
+      fetchBioSummary();
+      fetchBioPunchLogs();
+    }
+  }, [viewMode, fetchBioDevices, fetchBioSummary, fetchBioPunchLogs]);
+
+  // -------------------------------------------------------------
+  // ATTENDANCE & BIOMETRIC SETTINGS STATES
+  // -------------------------------------------------------------
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [settingsTab, setSettingsTab] = useState('shift'); // 'shift', 'biometric', 'webhook'
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [testPingLoading, setTestPingLoading] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [settingsForm, setSettingsForm] = useState({
+    shift_start: '09:30:00',
+    shift_end: '18:30:00',
+    grace_minutes: 15,
+    half_day_hours: 4.5,
+    full_day_hours: 8.0,
+    overtime_threshold: 9.0,
+    biometric_device_brand: 'ZKTeco',
+    biometric_device_ip: '192.168.1.201',
+    biometric_device_port: 4370,
+    biometric_device_key: '',
+    auto_sync_enabled: 0,
+    webhook_secret: ''
+  });
+
+  // Fetch active employees
+  const fetchEmployees = useCallback(() => {
     fetch(`${apiBaseUrl}/hrms/employees?tenant_id=${tenantId}&status=Active`)
       .then(r => r.json())
       .then(data => { if (data.success) setEmployees(data.data || []); });
   }, [tenantId]);
+
+  useEffect(() => {
+    fetchEmployees();
+  }, [fetchEmployees]);
 
   // Fetch attendance for selected date
   const fetchDailyAttendance = useCallback(() => {
@@ -46,7 +346,12 @@ const Attendance = () => {
         if (data.success) {
           const map = {};
           (data.data || []).forEach(a => {
-            map[a.employee_id] = { status: a.status, clock_in: a.clock_in || '', clock_out: a.clock_out || '', remarks: a.remarks || '' };
+            map[a.employee_id] = {
+              status: a.status,
+              clock_in: a.clock_in || '',
+              clock_out: a.clock_out || '',
+              remarks: a.remarks || ''
+            };
           });
           setAttendanceMap(map);
         }
@@ -54,7 +359,9 @@ const Attendance = () => {
       .finally(() => setLoading(false));
   }, [tenantId, selectedDate]);
 
-  useEffect(() => { if (viewMode === 'daily') fetchDailyAttendance(); }, [fetchDailyAttendance, viewMode]);
+  useEffect(() => {
+    if (viewMode === 'daily') fetchDailyAttendance();
+  }, [fetchDailyAttendance, viewMode]);
 
   // Fetch calendar data
   useEffect(() => {
@@ -65,17 +372,53 @@ const Attendance = () => {
     }
   }, [viewMode, selectedEmpForCalendar, calendarMonth, calendarYear, tenantId]);
 
+  // Fetch Attendance Settings
+  const fetchSettings = useCallback(() => {
+    setSettingsLoading(true);
+    fetch(`${apiBaseUrl}/hrms/attendance/settings?tenant_id=${tenantId}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && data.data) {
+          setSettingsForm({
+            shift_start: data.data.shift_start || '09:30:00',
+            shift_end: data.data.shift_end || '18:30:00',
+            grace_minutes: Number(data.data.grace_minutes ?? 15),
+            half_day_hours: Number(data.data.half_day_hours ?? 4.5),
+            full_day_hours: Number(data.data.full_day_hours ?? 8.0),
+            overtime_threshold: Number(data.data.overtime_threshold ?? 9.0),
+            biometric_device_brand: data.data.biometric_device_brand || 'ZKTeco',
+            biometric_device_ip: data.data.biometric_device_ip || '',
+            biometric_device_port: Number(data.data.biometric_device_port ?? 4370),
+            biometric_device_key: data.data.biometric_device_key || '',
+            auto_sync_enabled: Number(data.data.auto_sync_enabled ?? 0),
+            webhook_secret: data.data.webhook_secret || ''
+          });
+        }
+      })
+      .finally(() => setSettingsLoading(false));
+  }, [tenantId]);
+
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
+
   const updateEntry = (empId, field, value) => {
     setAttendanceMap(prev => ({
       ...prev,
-      [empId]: { ...(prev[empId] || { status: 'Present', clock_in: '', clock_out: '', remarks: '' }), [field]: value }
+      [empId]: {
+        ...(prev[empId] || { status: 'Present', clock_in: '', clock_out: '', remarks: '' }),
+        [field]: value
+      }
     }));
   };
 
   const handleMarkAll = (status) => {
     const newMap = {};
     employees.forEach(emp => {
-      newMap[emp.id] = { ...(attendanceMap[emp.id] || { clock_in: '', clock_out: '', remarks: '' }), status };
+      newMap[emp.id] = {
+        ...(attendanceMap[emp.id] || { clock_in: '', clock_out: '', remarks: '' }),
+        status
+      };
     });
     setAttendanceMap(newMap);
   };
@@ -98,7 +441,7 @@ const Attendance = () => {
       .then(r => r.json())
       .then(data => {
         if (data.success) {
-          toast.success(data.message);
+          toast.success(data.message || 'Attendance saved successfully!');
         } else {
           toast.error(data.error || 'Save failed.');
         }
@@ -106,7 +449,418 @@ const Attendance = () => {
       .finally(() => setSaving(false));
   };
 
-  // Calendar generation
+  // -------------------------------------------------------------
+  // EXCEL / CSV IMPORT HANDLERS
+  // -------------------------------------------------------------
+  const downloadExcelTemplate = () => {
+    const headers = ['emp_code', 'email', 'date', 'status', 'clock_in', 'clock_out', 'remarks'];
+    const sampleRows = employees.slice(0, 3).map((emp, i) => [
+      emp.emp_code || `EMP00${i + 1}`,
+      emp.email || `employee${i + 1}@example.com`,
+      selectedDate,
+      i === 1 ? 'Late' : i === 2 ? 'Half-Day' : 'Present',
+      i === 1 ? '10:05:00' : '09:25:00',
+      '18:30:00',
+      i === 1 ? 'Traffic delay' : 'Regular punch'
+    ]);
+
+    if (sampleRows.length === 0) {
+      sampleRows.push(['EMP001', 'john.doe@example.com', selectedDate, 'Present', '09:28:00', '18:32:00', 'Standard shift']);
+    }
+
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...sampleRows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `attendance_import_template_${selectedDate}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success(_t("Attendance CSV template downloaded!"));
+  };
+
+  const normalizeKey = (key) => key.toLowerCase().replace(/[\s_\-]/g, '');
+
+  const processExcelFile = (fileObject) => {
+    setExcelFile(fileObject);
+    setExcelSummary(null);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+        if (rawRows.length === 0) {
+          toast.error(_t("Spreadsheet contains no records."));
+          return;
+        }
+
+        const formatted = rawRows.map((row, idx) => {
+          const mapped = {};
+          Object.keys(row).forEach(k => {
+            mapped[normalizeKey(k)] = String(row[k]).trim();
+          });
+
+          const code = mapped.empcode || mapped.code || mapped.empid || '';
+          const mail = mapped.email || mapped.emailid || '';
+          const rowDate = mapped.date || selectedDate;
+          const status = mapped.status || 'Present';
+          const clockIn = mapped.clockin || mapped.in || mapped.punchin || '';
+          const clockOut = mapped.clockout || mapped.out || mapped.punchout || '';
+          const remarks = mapped.remarks || mapped.notes || '';
+
+          // Match with local employees list
+          const matched = employees.find(emp => 
+            (code && emp.emp_code && emp.emp_code.toLowerCase() === code.toLowerCase()) ||
+            (mail && emp.email && emp.email.toLowerCase() === mail.toLowerCase())
+          );
+
+          const errors = [];
+          if (!code && !mail) {
+            errors.push("Missing Employee Code or Email");
+          } else if (!matched) {
+            errors.push(`No employee found matching "${code || mail}"`);
+          }
+
+          if (!statusOptions.includes(status)) {
+            errors.push(`Invalid status "${status}". Must be: ${statusOptions.join(', ')}`);
+          }
+
+          return {
+            rowNum: idx + 2,
+            empCode: code || (matched ? matched.emp_code : '—'),
+            email: mail || (matched ? matched.email : '—'),
+            matchedEmp: matched,
+            date: rowDate,
+            status,
+            clock_in: clockIn,
+            clock_out: clockOut,
+            remarks,
+            isValid: errors.length === 0,
+            errors
+          };
+        });
+
+        setExcelRecords(formatted);
+        toast.success(`Parsed ${formatted.length} rows from file.`);
+      } catch (err) {
+        console.error("Excel parse error:", err);
+        toast.error(_t("Failed to parse file. Please verify CSV or Excel layout."));
+      }
+    };
+    reader.readAsArrayBuffer(fileObject);
+  };
+
+  const handleConfirmExcelImport = () => {
+    const valid = excelRecords.filter(r => r.isValid && r.matchedEmp);
+    if (valid.length === 0) {
+      toast.error(_t("No valid attendance entries to import."));
+      return;
+    }
+
+    setExcelImporting(true);
+    const entries = valid.map(r => ({
+      employee_id: r.matchedEmp.id,
+      date: r.date,
+      status: r.status,
+      clock_in: r.clock_in || null,
+      clock_out: r.clock_out || null,
+      remarks: r.remarks || 'Imported via Excel'
+    }));
+
+    fetch(`${apiBaseUrl}/hrms/attendance`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries, tenant_id: tenantId, date: selectedDate })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          toast.success(data.message || `Imported ${valid.length} attendance records.`);
+          setExcelSummary({ success: true, count: valid.length });
+          fetchDailyAttendance();
+          setTimeout(() => {
+            setShowExcelModal(false);
+            setExcelFile(null);
+            setExcelRecords([]);
+          }, 1200);
+        } else {
+          toast.error(data.error || "Import failed.");
+        }
+      })
+      .catch(err => {
+        console.error("Excel import network error:", err);
+        toast.error(_t("Failed to connect to attendance API."));
+      })
+      .finally(() => setExcelImporting(false));
+  };
+
+  // -------------------------------------------------------------
+  // BIOMETRIC PUNCH LOGS & CALCULATION LOGIC
+  // -------------------------------------------------------------
+  const downloadSampleBiometricLog = () => {
+    const headers = ['Enroll_ID', 'Timestamp', 'Punch_Type', 'Device_IP'];
+    const sampleRows = [];
+    employees.slice(0, 4).forEach((emp, i) => {
+      const code = emp.emp_code || (100 + i);
+      sampleRows.push([code, `${selectedDate} 09:22:15`, 'Check-In', '192.168.1.201']);
+      sampleRows.push([code, `${selectedDate} 18:31:40`, 'Check-Out', '192.168.1.201']);
+    });
+
+    if (sampleRows.length === 0) {
+      sampleRows.push(['EMP001', `${selectedDate} 09:14:00`, 'Check-In', '192.168.1.201']);
+      sampleRows.push(['EMP001', `${selectedDate} 18:35:00`, 'Check-Out', '192.168.1.201']);
+    }
+
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...sampleRows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `biometric_punch_logs_${selectedDate}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success(_t("Sample biometric punch log downloaded!"));
+  };
+
+  const processBiometricFile = (fileObject) => {
+    setBioFile(fileObject);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+        if (rawRows.length === 0) {
+          toast.error(_t("Biometric log file is empty."));
+          return;
+        }
+
+        // Group punches by Enroll ID / Employee Code and Date
+        const grouped = {};
+
+        rawRows.forEach(row => {
+          const mapped = {};
+          Object.keys(row).forEach(k => {
+            mapped[normalizeKey(k)] = String(row[k]).trim();
+          });
+
+          const enrollId = mapped.enrollid || mapped.userid || mapped.badgeno || mapped.empcode || mapped.code || '';
+          const timestampStr = mapped.timestamp || mapped.datetime || mapped.punchtime || mapped.date || '';
+
+          if (!enrollId || !timestampStr) return;
+
+          // Parse timestamp: supports 'YYYY-MM-DD HH:mm:ss' or 'DD/MM/YYYY HH:mm'
+          let dateStr = selectedDate;
+          let timeStr = '09:00:00';
+
+          if (timestampStr.includes(' ')) {
+            const parts = timestampStr.split(' ');
+            dateStr = parts[0];
+            timeStr = parts[1];
+          } else if (timestampStr.includes('T')) {
+            const parts = timestampStr.split('T');
+            dateStr = parts[0];
+            timeStr = parts[1].replace('Z', '').split('.')[0];
+          }
+
+          const groupKey = `${enrollId}_${dateStr}`;
+          if (!grouped[groupKey]) {
+            grouped[groupKey] = {
+              enrollId,
+              date: dateStr,
+              punches: []
+            };
+          }
+          grouped[groupKey].punches.push(timeStr);
+        });
+
+        // Compute clock-in, clock-out and apply attendance policies
+        const shiftStart = settingsForm.shift_start || '09:30:00';
+        const graceMinutes = settingsForm.grace_minutes || 15;
+        const halfDayHours = settingsForm.half_day_hours || 4.5;
+        const fullDayHours = settingsForm.full_day_hours || 8.0;
+
+        // Shift cutoff in seconds from midnight
+        const [shH, shM] = shiftStart.split(':').map(Number);
+        const shiftStartSec = (shH * 3600) + (shM * 60);
+        const graceCutoffSec = shiftStartSec + (graceMinutes * 60);
+
+        const processed = Object.values(grouped).map(group => {
+          // Match employee
+          const matched = employees.find(emp => 
+            (emp.emp_code && emp.emp_code.toLowerCase() === group.enrollId.toLowerCase()) ||
+            (emp.biometric_id && emp.biometric_id.toLowerCase() === group.enrollId.toLowerCase()) ||
+            String(emp.id) === String(group.enrollId)
+          );
+
+          // Sort punches chronologically
+          group.punches.sort();
+          const clockIn = group.punches[0];
+          const clockOut = group.punches.length > 1 ? group.punches[group.punches.length - 1] : '';
+
+          let workingHours = 0;
+          let calculatedStatus = 'Present';
+          let note = 'Biometric device punch log';
+
+          if (clockIn && clockOut) {
+            const [inH, inM, inS = 0] = clockIn.split(':').map(Number);
+            const [outH, outM, outS = 0] = clockOut.split(':').map(Number);
+            const inSec = (inH * 3600) + (inM * 60) + inS;
+            const outSec = (outH * 3600) + (outM * 60) + outS;
+            const diffHours = Math.max(0, (outSec - inSec) / 3600);
+            workingHours = Math.round(diffHours * 100) / 100;
+
+            if (inSec > graceCutoffSec) {
+              calculatedStatus = 'Late';
+              note = `Clock in (${clockIn}) passed shift grace period (${graceMinutes}m)`;
+            } else if (workingHours < halfDayHours) {
+              calculatedStatus = 'Half-Day';
+              note = `Worked ${workingHours} hrs (below half-day ${halfDayHours}h threshold)`;
+            } else if (workingHours >= fullDayHours) {
+              calculatedStatus = 'Present';
+            }
+          } else {
+            note = 'Single biometric punch recorded. No checkout punch.';
+          }
+
+          return {
+            enrollId: group.enrollId,
+            matchedEmp: matched,
+            date: group.date,
+            clockIn,
+            clockOut,
+            workingHours,
+            status: calculatedStatus,
+            punchesCount: group.punches.length,
+            remarks: note,
+            isValid: !!matched,
+            error: matched ? null : `Unknown biometric enroll ID "${group.enrollId}"`
+          };
+        });
+
+        setBioProcessedList(processed);
+        toast.success(`Analyzed ${processed.length} biometric daily logs.`);
+      } catch (err) {
+        console.error("Biometric parsing error:", err);
+        toast.error(_t("Failed to parse biometric punch file format."));
+      }
+    };
+    reader.readAsArrayBuffer(fileObject);
+  };
+
+  const handleConfirmBiometricImport = () => {
+    const valid = bioProcessedList.filter(item => item.isValid && item.matchedEmp);
+    if (valid.length === 0) {
+      toast.error(_t("No valid biometric records to sync."));
+      return;
+    }
+
+    setBioImporting(true);
+    const entries = valid.map(item => ({
+      employee_id: item.matchedEmp.id,
+      date: item.date,
+      status: item.status,
+      clock_in: item.clockIn || null,
+      clock_out: item.clockOut || null,
+      working_hours: item.workingHours || null,
+      remarks: item.remarks
+    }));
+
+    fetch(`${apiBaseUrl}/hrms/attendance`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries, tenant_id: tenantId, date: selectedDate })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          toast.success(data.message || `Synced ${valid.length} biometric records into Attendance.`);
+          fetchDailyAttendance();
+          setTimeout(() => {
+            setShowBiometricModal(false);
+            setBioFile(null);
+            setBioProcessedList([]);
+          }, 1200);
+        } else {
+          toast.error(data.error || "Failed to commit biometric logs.");
+        }
+      })
+      .catch(err => {
+        console.error("Biometric commit error:", err);
+        toast.error(_t("Network error while syncing biometric punches."));
+      })
+      .finally(() => setBioImporting(false));
+  };
+
+  const handleDevicePingTest = () => {
+    setDeviceSyncing(true);
+    fetch(`${apiBaseUrl}/hrms/attendance/settings?action=test_biometric&tenant_id=${tenantId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        biometric_device_brand: settingsForm.biometric_device_brand,
+        biometric_device_ip: settingsForm.biometric_device_ip,
+        biometric_device_port: settingsForm.biometric_device_port
+      })
+    })
+      .then(r => r.json())
+      .then(res => {
+        setDevicePingResult(res);
+        if (res.success) {
+          toast.success(res.message);
+        } else {
+          toast.error(res.error || "Failed to connect to biometric machine.");
+        }
+      })
+      .finally(() => setDeviceSyncing(false));
+  };
+
+  // -------------------------------------------------------------
+  // ATTENDANCE & BIOMETRIC SETTINGS HANDLERS
+  // -------------------------------------------------------------
+  const handleSaveSettings = (e) => {
+    e.preventDefault();
+    setSettingsSaving(true);
+
+    fetch(`${apiBaseUrl}/hrms/attendance/settings?tenant_id=${tenantId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...settingsForm, tenant_id: tenantId })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          toast.success(_t("Attendance & Biometric configuration saved successfully!"));
+          setShowSettingsModal(false);
+        } else {
+          toast.error(data.error || "Failed to save settings.");
+        }
+      })
+      .catch(err => {
+        console.error("Save settings error:", err);
+        toast.error(_t("Network error while saving settings."));
+      })
+      .finally(() => setSettingsSaving(false));
+  };
+
+  const copyWebhookUrl = () => {
+    const url = `${window.location.origin}/api/hrms/attendance/webhook?tenant_id=${tenantId}&secret=${settingsForm.webhook_secret}`;
+    navigator.clipboard.writeText(url);
+    setCopiedWebhook(true);
+    toast.success(_t("Biometric Webhook URL copied to clipboard!"));
+    setTimeout(() => setCopiedWebhook(false), 2500);
+  };
+
+  // Calendar helpers
   const getDaysInMonth = (month, year) => new Date(year, month, 0).getDate();
   const getFirstDayOfMonth = (month, year) => new Date(year, month - 1, 1).getDay();
 
@@ -120,216 +874,1887 @@ const Attendance = () => {
     });
 
     const cells = [];
-    // Empty cells for offset
-    for (let i = 0; i < firstDay; i++) cells.push(<div key={`empty-${i}`} style={{ padding: '8px' }} />);
-    // Day cells
+    for (let i = 0; i < firstDay; i++) {
+      cells.push(<div key={`empty-${i}`} className="p-2 min-h-[46px]" />);
+    }
     for (let d = 1; d <= daysInMonth; d++) {
       const st = calMap[d];
       const cfg = st ? statusConfig[st] : null;
       cells.push(
-        <div key={d} style={{
-          padding: '8px', textAlign: 'center', borderRadius: 'var(--radius-sm)',
-          background: cfg ? cfg.bg : 'var(--bg-hover)', border: '1px solid var(--border)',
-          fontSize: '12px', minHeight: '44px', display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center', gap: '2px'
-        }}>
-          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{d}</span>
-          {cfg && <span style={{ fontSize: '10px', color: cfg.color, fontWeight: 600 }}>{st}</span>}
+        <div
+          key={d}
+          className={`p-2 text-center rounded-lg border flex flex-col items-center justify-center gap-0.5 min-h-[46px] transition-colors ${
+            cfg ? `${cfg.bg} ${cfg.border}` : 'bg-neutral-50/50 dark:bg-neutral-900/40 border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100/60'
+          }`}
+        >
+          <span className="font-semibold text-xs text-neutral-800 dark:text-neutral-200">{d}</span>
+          {cfg && (
+            <span className={`text-[10px] font-semibold ${cfg.color}`}>
+              {st}
+            </span>
+          )}
         </div>
       );
     }
     return cells;
   };
 
-  const inputStyle = {
-    padding: '6px 8px', background: 'var(--bg-input)', border: '1px solid var(--border)',
-    borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', fontSize: '12px', outline: 'none'
+  // Compute daily summary
+  const summary = {
+    Present: 0,
+    Absent: 0,
+    'Half-Day': 0,
+    Late: 0,
+    'On Leave': 0,
+    'Not Marked': 0
   };
 
-  const summary = {
-    Present: 0, Absent: 0, 'Half-Day': 0, Late: 0, 'On Leave': 0, 'Not Marked': 0
-  };
   employees.forEach(emp => {
     const s = attendanceMap[emp.id]?.status;
-    if (s) summary[s] = (summary[s] || 0) + 1;
+    if (s && summary[s] !== undefined) summary[s]++;
     else summary['Not Marked']++;
   });
 
+  const departments = Array.from(
+    new Set(employees.map(e => e.department_name).filter(Boolean))
+  );
+
+  const filteredEmployees = employees.filter(emp => {
+    const matchesSearch = searchTerm === '' ||
+      `${emp.first_name} ${emp.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (emp.emp_code && emp.emp_code.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesDept = filterDept === '' || emp.department_name === filterDept;
+    return matchesSearch && matchesDept;
+  });
+
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Toolbar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <button onClick={() => setViewMode('daily')} className="modal-btn secondary" style={{
-            padding: '8px 16px', fontSize: '12px', fontWeight: 600,
-            background: viewMode === 'daily' ? 'var(--bg-hover)' : 'transparent',
-            color: viewMode === 'daily' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-            border: viewMode === 'daily' ? '1px solid var(--accent-cyan)' : '1px solid var(--border)', cursor: 'pointer'
-          }}>
-            <Clock size={14} style={{ marginRight: '6px' }} /> Daily View
-          </button>
-          <button onClick={() => setViewMode('calendar')} className="modal-btn secondary" style={{
-            padding: '8px 16px', fontSize: '12px', fontWeight: 600,
-            background: viewMode === 'calendar' ? 'var(--bg-hover)' : 'transparent',
-            color: viewMode === 'calendar' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-            border: viewMode === 'calendar' ? '1px solid var(--accent-cyan)' : '1px solid var(--border)', cursor: 'pointer'
-          }}>
-            <Calendar size={14} style={{ marginRight: '6px' }} /> Calendar View
-          </button>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
+      {/* Top Header - Controls & Actions */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-neutral-200/80 dark:border-neutral-800">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+              {_t("Attendance & Timekeeping")}
+            </h1>
+            <Badge variant="outline" className="text-xs px-2.5 py-0.5 border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900">
+              {employees.length} {_t("Staff")}
+            </Badge>
+          </div>
+          <p className="text-xs text-neutral-500 mt-1">
+            {_t("Log daily timesheet punches, batch import from Excel spreadsheets, sync biometric machines, and configure shift rules.")}
+          </p>
         </div>
 
-        {viewMode === 'daily' && (
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-            <input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} style={{ ...inputStyle, padding: '8px 12px' }} />
-            {isHRMSAdmin && (
-              <div style={{ display: 'flex', gap: '4px' }}>
-                {['Present', 'Absent'].map(s => (
-                  <button key={s} onClick={() => handleMarkAll(s)} style={{
-                    padding: '6px 12px', fontSize: '11px', fontWeight: 600,
-                    background: statusConfig[s].bg, color: statusConfig[s].color,
-                    border: 'none', borderRadius: 'var(--radius-sm)', cursor: 'pointer'
-                  }}>Mark All {s}</button>
-                ))}
-              </div>
-            )}
-            <button onClick={handleSave} disabled={saving} className="add-lead-btn" style={{ gap: '6px' }}>
-              <Save size={14} /> {saving ? 'Saving...' : 'Save Attendance'}
+        {/* View Switcher & Action Toolbar */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Segmented View Mode Toggle */}
+          <div className="inline-flex items-center bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
+            <button
+              onClick={() => handleViewChange('daily')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                viewMode === 'daily'
+                  ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs font-semibold'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5" /> {_t("Daily Roster")}
             </button>
+            <button
+              onClick={() => handleViewChange('calendar')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                viewMode === 'calendar'
+                  ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs font-semibold'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5" /> {_t("Timesheet Calendar")}
+            </button>
+            {isHRMSAdmin && (
+              <button
+                onClick={() => handleViewChange('biometric')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                  viewMode === 'biometric'
+                    ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs font-semibold'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
+                }`}
+              >
+                <Server className="h-3.5 w-3.5 text-blue-500" /> {_t("Biometric Machines Hub")}
+              </button>
+            )}
           </div>
-        )}
+
+          {/* Excel Import Button */}
+          {isHRMSAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { setShowExcelModal(true); setExcelFile(null); setExcelRecords([]); }}
+              className="h-8 gap-1.5 text-xs font-medium"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              {_t("Import Excel")}
+            </Button>
+          )}
+
+          {/* Biometric Integration Button */}
+          {isHRMSAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { setShowBiometricModal(true); setBioFile(null); setBioProcessedList([]); }}
+              className="h-8 gap-1.5 text-xs font-medium"
+            >
+              <Fingerprint className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              {_t("Biometric Sync")}
+            </Button>
+          )}
+
+          {/* Settings Button */}
+          {isHRMSAdmin && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowSettingsModal(true)}
+              className="h-8 gap-1.5 text-xs font-medium"
+            >
+              <Settings className="h-3.5 w-3.5 text-neutral-500" />
+              {_t("Settings")}
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Summary Cards */}
+      {/* Daily Metrics Strip & Quick Operations */}
       {viewMode === 'daily' && (
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-          {Object.entries(summary).map(([label, count]) => {
-            const cfg = statusConfig[label] || { color: 'var(--text-muted)', bg: 'var(--bg-hover)' };
-            return (
-              <div key={label} style={{
-                padding: '12px 20px', borderRadius: 'var(--radius-md)',
-                background: cfg.bg, border: '1px solid var(--border)',
-                display: 'flex', alignItems: 'center', gap: '8px', minWidth: '120px'
-              }}>
-                <span style={{ fontSize: '20px', fontWeight: 700, color: cfg.color }}>{count}</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>{label}</span>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Status Pills */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-200/80 bg-neutral-100 dark:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-300">
+              <span className="text-[11px] text-neutral-500">{_t("Total:")}</span>
+              <span className="font-bold font-mono">{employees.length}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              <span className="text-[11px]">{_t("Present:")}</span>
+              <span className="font-bold font-mono">{summary.Present}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-rose-200 bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-700 dark:text-rose-400">
+              <span className="text-[11px]">{_t("Absent:")}</span>
+              <span className="font-bold font-mono">{summary.Absent}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-orange-200 bg-orange-50 dark:bg-orange-950/40 text-xs font-medium text-orange-700 dark:text-orange-400">
+              <span className="text-[11px]">{_t("Half-Day:")}</span>
+              <span className="font-bold font-mono">{summary['Half-Day']}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/40 text-xs font-medium text-amber-700 dark:text-amber-400">
+              <span className="text-[11px]">{_t("Late:")}</span>
+              <span className="font-bold font-mono">{summary.Late}</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-purple-200 bg-purple-50 dark:bg-purple-950/40 text-xs font-medium text-purple-700 dark:text-purple-400">
+              <span className="text-[11px]">{_t("Leave:")}</span>
+              <span className="font-bold font-mono">{summary['On Leave']}</span>
+            </div>
+            {summary['Not Marked'] > 0 && (
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800 text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                <span className="text-[11px]">{_t("Unmarked:")}</span>
+                <span className="font-bold font-mono">{summary['Not Marked']}</span>
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Daily View Table */}
-      {viewMode === 'daily' && (
-        <div className="table-wrapper" style={{ borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'hidden' }}>
-          <table className="leads-table">
-            <thead>
-              <tr>
-                <th>Employee</th>
-                <th>Code</th>
-                <th>Department</th>
-                <th>Status</th>
-                <th>Clock In</th>
-                <th>Clock Out</th>
-                <th>Remarks</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading...</td></tr>
-              ) : employees.length === 0 ? (
-                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No active employees found.</td></tr>
-              ) : employees.map(emp => {
-                const entry = attendanceMap[emp.id] || { status: '', clock_in: '', clock_out: '', remarks: '' };
-                return (
-                  <tr key={emp.id}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div style={{
-                          width: '32px', height: '32px', borderRadius: '50%',
-                          background: 'var(--gradient-blue)', color: 'white',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '11px', fontWeight: 700, flexShrink: 0
-                        }}>{(emp.first_name?.charAt(0) || '') + (emp.last_name?.charAt(0) || '')}</div>
-                        <span style={{ fontWeight: 600, fontSize: '13px' }}>{emp.first_name} {emp.last_name}</span>
-                      </div>
-                    </td>
-                    <td style={{ fontSize: '12px', color: 'var(--accent-cyan)', fontWeight: 600 }}>{emp.emp_code}</td>
-                    <td style={{ fontSize: '12px' }}>{emp.department_name || '—'}</td>
-                    <td>
-                      <select value={entry.status} onChange={e => updateEntry(emp.id, 'status', e.target.value)} style={{
-                        ...inputStyle, width: '110px',
-                        color: entry.status ? (statusConfig[entry.status]?.color || 'var(--text-primary)') : 'var(--text-muted)',
-                        fontWeight: 600
-                      }}>
-                        <option value="">Select</option>
-                        {statusOptions.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                    </td>
-                    <td><input type="time" value={entry.clock_in} onChange={e => updateEntry(emp.id, 'clock_in', e.target.value)} style={{ ...inputStyle, width: '100px' }} /></td>
-                    <td><input type="time" value={entry.clock_out} onChange={e => updateEntry(emp.id, 'clock_out', e.target.value)} style={{ ...inputStyle, width: '100px' }} /></td>
-                    <td><input type="text" value={entry.remarks} onChange={e => updateEntry(emp.id, 'remarks', e.target.value)} placeholder="Optional" style={{ ...inputStyle, width: '140px' }} /></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Calendar View */}
-      {viewMode === 'calendar' && (
-        <div style={{ background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', padding: '24px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-            {isHRMSAdmin ? (
-              <select value={selectedEmpForCalendar} onChange={e => setSelectedEmpForCalendar(e.target.value)} style={{ ...inputStyle, minWidth: '220px', padding: '8px 12px' }}>
-                <option value="">Select Employee</option>
-                {employees.map(emp => <option key={emp.id} value={emp.id}>{emp.first_name} {emp.last_name} ({emp.emp_code})</option>)}
-              </select>
-            ) : (
-              <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>My Calendar</div>
             )}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <button onClick={() => {
-                if (calendarMonth === 1) { setCalendarMonth(12); setCalendarYear(calendarYear - 1); }
-                else setCalendarMonth(calendarMonth - 1);
-              }} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', cursor: 'pointer', padding: '6px' }}><ChevronLeft size={16} /></button>
-              <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', minWidth: '120px', textAlign: 'center' }}>
+          </div>
+
+          {/* Right Actions: Date Selector & Batch Actions */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <Input
+              type="date"
+              value={selectedDate}
+              onChange={e => setSelectedDate(e.target.value)}
+              className="w-36 h-8 text-xs border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+            />
+
+            {isHRMSAdmin && (
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleMarkAll('Present')}
+                  className="h-8 text-xs border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-medium px-2.5"
+                >
+                  {_t("Mark All Present")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleMarkAll('Absent')}
+                  className="h-8 text-xs border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-medium px-2.5"
+                >
+                  {_t("Mark All Absent")}
+                </Button>
+              </div>
+            )}
+
+            <Button
+              size="sm"
+              onClick={handleSave}
+              disabled={saving}
+              className="gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 font-medium text-xs h-8 shadow-xs"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {saving ? _t("Saving...") : _t("Save Attendance")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* DAILY VIEW: Filters & Table */}
+      {viewMode === 'daily' && (
+        <>
+          {/* Quick Search & Filter Strip */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
+              <Input
+                type="text"
+                placeholder={_t("Search by employee name or code...")}
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="pl-9 h-8 text-xs border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Select
+                value={filterDept}
+                onChange={e => setFilterDept(e.target.value)}
+                className="w-full sm:w-44 h-8 text-xs border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+              >
+                <option value="">{_t("All Departments")}</option>
+                {departments.map(dept => (
+                  <option key={dept} value={dept}>{dept}</option>
+                ))}
+              </Select>
+
+              {(searchTerm || filterDept) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => { setSearchTerm(''); setFilterDept(''); }}
+                  className="text-xs text-neutral-500 hover:text-neutral-900 h-8 px-2"
+                >
+                  {_t("Reset")}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Daily Table Card */}
+          <Card className="border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden shadow-2xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-neutral-50/75 dark:bg-neutral-800/40 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 font-semibold uppercase tracking-wider text-[11px]">
+                    <th className="py-2.5 px-3 w-10 text-neutral-400 font-mono text-center">#</th>
+                    <th className="py-2.5 px-3.5">{_t("Employee")}</th>
+                    <th className="py-2.5 px-3">{_t("Code")}</th>
+                    <th className="py-2.5 px-3">{_t("Department")}</th>
+                    <th className="py-2.5 px-3">{_t("Status")}</th>
+                    <th className="py-2.5 px-3">{_t("Clock In")}</th>
+                    <th className="py-2.5 px-3">{_t("Clock Out")}</th>
+                    <th className="py-2.5 px-3.5">{_t("Remarks")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                  {loading ? (
+                    <tr>
+                      <td colSpan="8" className="text-center py-12 text-neutral-400">
+                        <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-neutral-400" />
+                        {_t("Loading attendance for")} {selectedDate}...
+                      </td>
+                    </tr>
+                  ) : filteredEmployees.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" className="text-center py-12 text-neutral-400">
+                        <Users className="h-7 w-7 mx-auto mb-2 text-neutral-300" />
+                        {_t("No active employees matching criteria.")}
+                      </td>
+                    </tr>
+                  ) : filteredEmployees.map((emp, index) => {
+                    const entry = attendanceMap[emp.id] || { status: '', clock_in: '', clock_out: '', remarks: '' };
+                    const initials = (emp.first_name?.charAt(0) || '') + (emp.last_name?.charAt(0) || '');
+
+                    return (
+                      <tr key={emp.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30 transition-colors">
+                        <td className="py-2.5 px-3 text-neutral-400 font-mono text-[11px] text-center w-10">
+                          {index + 1}
+                        </td>
+                        <td className="py-2.5 px-3.5">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-7 w-7 rounded-lg bg-neutral-900 dark:bg-neutral-800 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                              {initials}
+                            </div>
+                            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
+                              {emp.first_name} {emp.last_name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px]">
+                          <span className="bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium px-2 py-0.5 rounded border border-neutral-200/80 dark:border-neutral-700">
+                            {emp.emp_code}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-neutral-700 dark:text-neutral-300 font-medium">
+                          {emp.department_name || '—'}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <Select
+                            value={entry.status}
+                            onChange={e => updateEntry(emp.id, 'status', e.target.value)}
+                            className={`w-32 h-7 text-xs font-semibold ${
+                              entry.status === 'Present' ? 'text-emerald-700 border-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 dark:text-emerald-400' :
+                              entry.status === 'Absent' ? 'text-rose-700 border-rose-200 bg-rose-50 dark:bg-rose-950/60 dark:text-rose-400' :
+                              entry.status === 'Half-Day' ? 'text-orange-700 border-orange-200 bg-orange-50 dark:bg-orange-950/60 dark:text-orange-400' :
+                              entry.status === 'Late' ? 'text-amber-700 border-amber-200 bg-amber-50 dark:bg-amber-950/60 dark:text-amber-400' :
+                              entry.status === 'On Leave' ? 'text-purple-700 border-purple-200 bg-purple-50 dark:bg-purple-950/60 dark:text-purple-400' :
+                              'text-neutral-600 border-neutral-200/80 bg-white'
+                            }`}
+                          >
+                            <option value="">{_t("Select Status")}</option>
+                            {statusOptions.map(s => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </Select>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <Input
+                            type="time"
+                            value={entry.clock_in}
+                            onChange={e => updateEntry(emp.id, 'clock_in', e.target.value)}
+                            className="w-28 h-7 text-xs border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+                          />
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <Input
+                            type="time"
+                            value={entry.clock_out}
+                            onChange={e => updateEntry(emp.id, 'clock_out', e.target.value)}
+                            className="w-28 h-7 text-xs border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+                          />
+                        </td>
+                        <td className="py-2.5 px-3.5">
+                          <Input
+                            type="text"
+                            placeholder={_t("Optional notes")}
+                            value={entry.remarks}
+                            onChange={e => updateEntry(emp.id, 'remarks', e.target.value)}
+                            className="w-full min-w-[140px] max-w-xs h-7 text-xs border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </>
+      )}
+
+      {/* CALENDAR VIEW */}
+      {viewMode === 'calendar' && (
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 sm:p-5 shadow-2xs space-y-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            {isHRMSAdmin ? (
+              <Select
+                value={selectedEmpForCalendar}
+                onChange={e => setSelectedEmpForCalendar(e.target.value)}
+                className="w-full sm:w-64 h-8 text-xs border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900"
+              >
+                <option value="">{_t("Select Employee to View")}</option>
+                {employees.map(emp => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.first_name} {emp.last_name} ({emp.emp_code})
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <div className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
+                {_t("My Attendance Calendar")}
+              </div>
+            )}
+
+            {/* Month & Year Navigator */}
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => {
+                  if (calendarMonth === 1) {
+                    setCalendarMonth(12);
+                    setCalendarYear(calendarYear - 1);
+                  } else {
+                    setCalendarMonth(calendarMonth - 1);
+                  }
+                }}
+                className="h-8 w-8"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+
+              <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100 min-w-[130px] text-center font-mono">
                 {new Date(calendarYear, calendarMonth - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </span>
-              <button onClick={() => {
-                if (calendarMonth === 12) { setCalendarMonth(1); setCalendarYear(calendarYear + 1); }
-                else setCalendarMonth(calendarMonth + 1);
-              }} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', cursor: 'pointer', padding: '6px' }}><ChevronRight size={16} /></button>
+
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => {
+                  if (calendarMonth === 12) {
+                    setCalendarMonth(1);
+                    setCalendarYear(calendarYear + 1);
+                  } else {
+                    setCalendarMonth(calendarMonth + 1);
+                  }
+                }}
+                className="h-8 w-8"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
             </div>
           </div>
 
           {!selectedEmpForCalendar ? (
-            <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Select an employee to view their attendance calendar.</div>
+            <div className="text-center py-16 text-neutral-400 text-xs">
+              <Calendar className="h-8 w-8 mx-auto mb-2 text-neutral-300" />
+              {_t("Select an employee profile above to inspect their monthly attendance log.")}
+            </div>
           ) : (
-            <>
-              {/* Day headers */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px', marginBottom: '4px' }}>
+            <div className="space-y-3">
+              <div className="grid grid-cols-7 gap-1 text-center">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
-                  <div key={d} style={{ textAlign: 'center', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', padding: '6px' }}>{d}</div>
-                ))}
-              </div>
-              {/* Calendar grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
-                {renderCalendar()}
-              </div>
-              {/* Legend */}
-              <div style={{ display: 'flex', gap: '16px', marginTop: '16px', flexWrap: 'wrap' }}>
-                {Object.entries(statusConfig).map(([label, cfg]) => (
-                  <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px' }}>
-                    <div style={{ width: '12px', height: '12px', borderRadius: '3px', background: cfg.bg, border: `1px solid ${cfg.color}` }} />
-                    <span style={{ color: 'var(--text-muted)' }}>{label}</span>
+                  <div key={d} className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider py-1">
+                    {d}
                   </div>
                 ))}
               </div>
-            </>
+
+              <div className="grid grid-cols-7 gap-1">
+                {renderCalendar()}
+              </div>
+
+              <div className="flex items-center gap-3 pt-3 border-t border-neutral-200 dark:border-neutral-800 flex-wrap text-xs">
+                {Object.entries(statusConfig).map(([label, cfg]) => (
+                  <div key={label} className="flex items-center gap-1.5">
+                    <span className={`h-2 w-2 rounded-full ${cfg.indicator}`} />
+                    <span className="text-neutral-600 dark:text-neutral-400 text-[11px]">{label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* BIOMETRIC MACHINES HUB VIEW */}
+      {viewMode === 'biometric' && (
+        <div className="space-y-5">
+          {/* Top 4 KPI Metrics */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <Card className="border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{_t("Fleet Terminals")}</p>
+                  <p className="text-2xl font-bold font-mono text-neutral-900 dark:text-neutral-100 mt-1">
+                    {bioSummary?.total_devices || 0}
+                  </p>
+                  <p className="text-[11px] text-neutral-500 mt-0.5">{_t("Plug & play active machines")}</p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Server className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{_t("Online Heartbeats")}</p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                      {bioSummary?.online_devices || 0}
+                    </p>
+                    <span className="flex h-2.5 w-2.5 relative">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-neutral-500 mt-0.5">{_t("Live socket & cloud push")}</p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <Wifi className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{_t("Today's Machine Punches")}</p>
+                  <p className="text-2xl font-bold font-mono text-neutral-900 dark:text-neutral-100 mt-1">
+                    {bioSummary?.today_punches || 0}
+                  </p>
+                  <p className="text-[11px] text-neutral-500 mt-0.5">
+                    {bioSummary?.unmatched_punches ? `${bioSummary.unmatched_punches} unmapped` : _t("100% matched to staff")}
+                  </p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                  <Activity className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{_t("Biometric Enrollment")}</p>
+                  <p className="text-2xl font-bold font-mono text-neutral-900 dark:text-neutral-100 mt-1">
+                    {bioSummary?.total_employees > 0 ? Math.round((bioSummary.enrolled_employees / bioSummary.total_employees) * 100) : 0}%
+                  </p>
+                  <p className="text-[11px] text-neutral-500 mt-0.5">
+                    {bioSummary?.enrolled_employees || 0} {_t("of")} {bioSummary?.total_employees || 0} {_t("staff enrolled")}
+                  </p>
+                </div>
+                <div className="h-10 w-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <Fingerprint className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Subtabs and Toolbar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-neutral-200/80 dark:border-neutral-800 pb-3">
+            <div className="flex items-center gap-1.5 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg">
+              <button
+                onClick={() => setBioSubTab('devices')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                  bioSubTab === 'devices'
+                    ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
+                }`}
+              >
+                {_t("Device Fleet Registry (")}{bioDevices.length})
+              </button>
+              <button
+                onClick={() => setBioSubTab('punches')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                  bioSubTab === 'punches'
+                    ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
+                }`}
+              >
+                {_t("Live Punch Audit Stream")}
+              </button>
+              <button
+                onClick={() => setBioSubTab('cloud')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                  bioSubTab === 'cloud'
+                    ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900'
+                }`}
+              >
+                {_t("ADMS Cloud Setup Guide")}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowSimulateModal(true)}
+                className="h-8 gap-1.5 text-xs font-medium border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+              >
+                <Zap className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                {_t("Simulate Punch")}
+              </Button>
+
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingDevice(null);
+                  setDeviceForm({
+                    device_name: '',
+                    serial_number: '',
+                    brand: 'ZKTeco',
+                    model_name: 'SilkBio-101TC Face & Finger',
+                    device_ip: '192.168.1.201',
+                    device_port: 4370,
+                    comm_key: '0',
+                    connection_type: 'ADMS_Cloud_Push',
+                    location: 'HQ Main Reception',
+                    notes: ''
+                  });
+                  setShowAddDeviceModal(true);
+                }}
+                className="h-8 gap-1.5 text-xs font-medium bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {_t("Register Terminal")}
+              </Button>
+            </div>
+          </div>
+
+          {/* SUBTAB 1: FLEET REGISTRY */}
+          {bioSubTab === 'devices' && (
+            <div className="space-y-4">
+              {bioDevices.length === 0 ? (
+                <Card className="border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-8 text-center">
+                  <Server className="h-10 w-10 text-neutral-400 mx-auto mb-2" />
+                  <h4 className="text-sm font-bold text-neutral-900 dark:text-neutral-100">{_t("No Biometric Machines Registered")}</h4>
+                  <p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
+                    {_t("Connect any ZKTeco, eSSL, Realtime, or Matrix hardware machine via ADMS Cloud Push or Webhook.")}
+                  </p>
+                  <Button
+                    size="sm"
+                    onClick={() => setShowAddDeviceModal(true)}
+                    className="mt-4 gap-1.5 text-xs bg-neutral-900 text-white"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> {_t("Register First Machine")}
+                  </Button>
+                </Card>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {bioDevices.map(dev => (
+                    <Card
+                      key={dev.id}
+                      className="border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs hover:border-neutral-300 dark:hover:border-neutral-700 transition-all flex flex-col justify-between"
+                    >
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                                {dev.device_name}
+                              </h4>
+                              <span
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold font-mono border ${
+                                  dev.status === 'Online'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
+                                    : 'bg-neutral-100 text-neutral-600 border-neutral-200 dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700'
+                                }`}
+                              >
+                                <span className={`h-1.5 w-1.5 rounded-full ${dev.status === 'Online' ? 'bg-emerald-500' : 'bg-neutral-400'}`} />
+                                {dev.status}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-neutral-500 font-mono mt-0.5">
+                              {_t("SN:")} {dev.serial_number} • {dev.brand} {dev.model_name}
+                            </p>
+                          </div>
+                          <Badge variant="outline" className="text-[10px] uppercase font-mono shrink-0">
+                            {dev.connection_type || 'ADMS'}
+                          </Badge>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-950/40 border border-neutral-100 dark:border-neutral-800/80 text-[11px]">
+                          <div>
+                            <span className="text-neutral-400 block text-[10px] uppercase tracking-wider">{_t("Gate / Location")}</span>
+                            <span className="font-medium text-neutral-800 dark:text-neutral-200">{dev.location || 'Default Portal'}</span>
+                          </div>
+                          <div>
+                            <span className="text-neutral-400 block text-[10px] uppercase tracking-wider">{_t("IP / Port")}</span>
+                            <span className="font-bold font-mono text-neutral-900 dark:text-neutral-100">{dev.device_ip ? `${dev.device_ip}:${dev.device_port || 4370}` : 'Cloud Push'}</span>
+                          </div>
+                          <div className="col-span-2 pt-1 border-t border-neutral-100 dark:border-neutral-800/80 flex items-center justify-between text-[10px] text-neutral-500">
+                            <span>{_t("Heartbeat:")} {dev.last_heartbeat ? new Date(dev.last_heartbeat).toLocaleTimeString() : 'Never'}</span>
+                            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                              {pingResultBadge[dev.id] || (dev.is_heartbeat_live ? 'Live' : 'Active')}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 pt-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={pingingDeviceId === dev.id}
+                            onClick={() => handleTestPingDevice(dev)}
+                            className="flex-1 h-7 text-[11px] gap-1 font-medium"
+                          >
+                            {pingingDeviceId === dev.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Activity className="h-3 w-3 text-emerald-600" />}
+                            {_t("Test Ping")}
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={syncingDeviceId === dev.id}
+                            onClick={() => handleSyncDevice(dev)}
+                            className="flex-1 h-7 text-[11px] gap-1 font-medium"
+                          >
+                            {syncingDeviceId === dev.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3 text-blue-600" />}
+                            {_t("Sync Now")}
+                          </Button>
+
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setEditingDevice(dev);
+                              setDeviceForm({
+                                device_name: dev.device_name || '',
+                                serial_number: dev.serial_number || '',
+                                brand: dev.brand || 'ZKTeco',
+                                model_name: dev.model_name || '',
+                                device_ip: dev.device_ip || '',
+                                device_port: dev.device_port || 4370,
+                                comm_key: dev.comm_key || '0',
+                                connection_type: dev.connection_type || 'ADMS_Cloud_Push',
+                                location: dev.location || '',
+                                notes: dev.notes || ''
+                              });
+                              setShowAddDeviceModal(true);
+                            }}
+                            className="h-7 w-7 p-0"
+                          >
+                            <Edit2 className="h-3 w-3 text-neutral-500" />
+                          </Button>
+
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteDevice(dev.id)}
+                            className="h-7 w-7 p-0 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3 w-3 text-neutral-400" />
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SUBTAB 2: RAW PUNCH AUDIT STREAM */}
+          {bioSubTab === 'punches' && (
+            <Card className="border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden shadow-2xs">
+              <div className="p-3 border-b border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Terminal className="h-4 w-4 text-purple-600" />
+                  <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100">{_t("Live Hardware Telemetry Logs")}</span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={fetchBioPunchLogs}
+                  className="h-7 text-[11px] gap-1"
+                >
+                  <RefreshCw className="h-3 w-3" /> {_t("Refresh Logs")}
+                </Button>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-neutral-50 dark:bg-neutral-950/50 border-b border-neutral-200/80 dark:border-neutral-800 text-neutral-500 uppercase font-semibold text-[10px] tracking-wider">
+                      <th className="py-2 px-3">{_t("Punch Timestamp")}</th>
+                      <th className="py-2 px-3">{_t("Biometric ID")}</th>
+                      <th className="py-2 px-3">{_t("Matched Employee")}</th>
+                      <th className="py-2 px-3">{_t("Terminal / SN")}</th>
+                      <th className="py-2 px-3">{_t("Auth Mode")}</th>
+                      <th className="py-2 px-3">{_t("Punch State")}</th>
+                      <th className="py-2 px-3">{_t("Status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/60 font-mono text-[11px]">
+                    {bioLogsLoading ? (
+                      <tr>
+                        <td colSpan="7" className="py-8 text-center text-neutral-400">
+                          <RefreshCw className="h-4 w-4 animate-spin mx-auto mb-1" />
+                          {_t("Loading hardware telemetry...")}
+                        </td>
+                      </tr>
+                    ) : bioPunchLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-8 text-center text-neutral-400 font-sans">
+                          {_t("No punches captured yet. Send a push from your machine or use the \"Simulate Punch\" tool above.")}
+                        </td>
+                      </tr>
+                    ) : (
+                      bioPunchLogs.map(log => (
+                        <tr key={log.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30">
+                          <td className="py-2 px-3 text-neutral-800 dark:text-neutral-200">
+                            {new Date(log.punch_time).toLocaleString()}
+                          </td>
+                          <td className="py-2 px-3 font-bold text-blue-600 dark:text-blue-400">
+                            {log.biometric_user_id}
+                          </td>
+                          <td className="py-2 px-3 font-sans text-neutral-800 dark:text-neutral-200 font-medium">
+                            {log.employee_name ? (
+                              <div className="flex items-center gap-1.5">
+                                <span>{log.employee_name}</span>
+                                <span className="font-mono text-[10px] text-neutral-400">({log.emp_code})</span>
+                              </div>
+                            ) : (
+                              <span className="text-amber-500 font-mono text-[10px] flex items-center gap-1">
+                                <AlertTriangle className="h-3 w-3" /> {_t("Unregistered ID")}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-neutral-500">
+                            {log.device_name || log.device_serial || 'Direct Webhook'}
+                          </td>
+                          <td className="py-2 px-3">
+                            <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-[10px] text-neutral-600 dark:text-neutral-400">
+                              {log.verify_type || 'Fingerprint'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                log.punch_state === 'IN' || log.punch_state === 'Check-In'
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
+                              }`}
+                            >
+                              {log.punch_state || 'Auto'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3">
+                            <span
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] ${
+                                log.sync_status === 'Synced'
+                                  ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                  : 'text-amber-500'
+                              }`}
+                            >
+                              <CheckCircle2 className="h-3 w-3" /> {log.sync_status || 'Synced'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+
+          {/* SUBTAB 3: ADMS CLOUD SETUP GUIDE */}
+          {bioSubTab === 'cloud' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs">
+                <CardContent className="p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                    <Server className="h-4 w-4 text-blue-600" />
+                    <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-100">
+                      {_t("Step 1: ADMS Cloud Server Configuration")}
+                    </h4>
+                  </div>
+                  <p className="text-xs text-neutral-500 leading-relaxed">
+                    {_t("Configure your physical hardware machine (ZKTeco, eSSL, Realtime, BioMax, Matrix) to push punch logs directly to your ERP cloud server:")}
+                  </p>
+
+                  <div className="space-y-3 font-mono text-xs">
+                    <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-950/50 border border-neutral-200 dark:border-neutral-800 space-y-1">
+                      <div className="flex items-center justify-between text-neutral-500 text-[10px] uppercase font-semibold">
+                        <span>{_t("Cloud Server Address")}</span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-5 text-[10px] px-1.5 gap-1"
+                          onClick={() => {
+                            navigator.clipboard.writeText(window.location.hostname);
+                            toast.success(_t("Server hostname copied"));
+                          }}
+                        >
+                          <Copy className="h-2.5 w-2.5" /> {_t("Copy")}
+                        </Button>
+                      </div>
+                      <div className="text-neutral-900 dark:text-neutral-100 font-bold">{window.location.hostname}</div>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-950/50 border border-neutral-200 dark:border-neutral-800 space-y-1">
+                      <div className="text-neutral-500 text-[10px] uppercase font-semibold">{_t("Server Port")}</div>
+                      <div className="text-neutral-900 dark:text-neutral-100 font-bold">
+                        {window.location.protocol === 'https:' ? _t("443 (HTTPS)") : _t("80 (HTTP)")}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-950/50 border border-neutral-200 dark:border-neutral-800 space-y-1">
+                      <div className="flex items-center justify-between text-neutral-500 text-[10px] uppercase font-semibold">
+                        <span>{_t("ADMS Push Webhook Endpoint")}</span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-5 text-[10px] px-1.5 gap-1"
+                          onClick={() => {
+                            const url = `${window.location.origin}/api/hrms/biometric-webhook`;
+                            navigator.clipboard.writeText(url);
+                            toast.success(_t("Webhook URL copied"));
+                          }}
+                        >
+                          <Copy className="h-2.5 w-2.5" /> {_t("Copy")}
+                        </Button>
+                      </div>
+                      <div className="text-neutral-900 dark:text-neutral-100 font-bold break-all text-[11px]">
+                        {window.location.origin}/api/hrms/biometric-webhook
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs">
+                <CardContent className="p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-neutral-200 dark:border-neutral-800">
+                    <Fingerprint className="h-4 w-4 text-emerald-600" />
+                    <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-100">
+                      {_t("Step 2: Plug & Play Badge Auto-Matching")}
+                    </h4>
+                  </div>
+                  <div className="space-y-3 text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                    <p>
+                      <strong>{_t("Zero-Config Enrollment:")}</strong> {_t("The ERP automatically maps device punch records to employee profiles using their unique")} <strong>{_t("Employee Code")}</strong> (e.g., <code className="font-mono font-bold text-neutral-800 dark:text-neutral-200">EMP001</code>).
+                    </p>
+                    <ol className="list-decimal pl-4 space-y-1.5 text-[11px]">
+                      <li>
+                        {_t("When enrolling employees on the physical machine, enter their")} <strong>{_t("Employee Code")}</strong> {_t("as their")} <strong>{_t("User ID / PIN")}</strong>.
+                      </li>
+                      <li>
+                        {_t("Or edit their profile in the")} <strong>{_t("Employees Directory")}</strong> {_t("to customize their")} <strong>{_t("Biometric ID")}</strong> {_t("badge.")}
+                      </li>
+                      <li>
+                        {_t("Whenever they clock in via Face, Fingerprint, RFID badge, or PIN, the ERP captures the punch timestamp and records shift times instantly.")}
+                      </li>
+                    </ol>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           )}
         </div>
       )}
+
+      {/* ========================================================= */}
+      {/* 1. EXCEL / CSV ATTENDANCE IMPORT DIALOG                   */}
+      {/* ========================================================= */}
+      {showExcelModal && (
+        <Dialog open={showExcelModal} onClose={() => setShowExcelModal(false)} maxWidth="max-w-3xl">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+                  {_t("Import Attendance via Excel / CSV")}
+                </DialogTitle>
+                <DialogDescription>
+                  {_t("Upload spreadsheet punch records to update daily or monthly employee attendance in batch.")}
+                </DialogDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={downloadExcelTemplate}
+                className="gap-1.5 text-xs mr-6"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {_t("Template CSV")}
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            {!excelFile ? (
+              <div
+                onDragEnter={(e) => { e.preventDefault(); setExcelDragging(true); }}
+                onDragOver={(e) => { e.preventDefault(); setExcelDragging(true); }}
+                onDragLeave={(e) => { e.preventDefault(); setExcelDragging(false); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setExcelDragging(false);
+                  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    processExcelFile(e.dataTransfer.files[0]);
+                  }
+                }}
+                onClick={() => document.getElementById('excel-attendance-file-input').click()}
+                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2.5 ${
+                  excelDragging
+                    ? 'border-neutral-900 bg-neutral-100/50 dark:border-white dark:bg-neutral-800/50'
+                    : 'border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 bg-neutral-50/50 dark:bg-neutral-900/50'
+                }`}
+              >
+                <input
+                  id="excel-attendance-file-input"
+                  type="file"
+                  accept=".csv, .xlsx, .xls"
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      processExcelFile(e.target.files[0]);
+                    }
+                  }}
+                />
+                <div className="w-10 h-10 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center border border-emerald-200 dark:border-emerald-800">
+                  <Upload className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                    {_t("Click to browse or drop attendance spreadsheet here")}
+                  </p>
+                  <p className="text-[11px] text-neutral-500 mt-0.5">
+                    {_t("Columns: emp_code, email, date, status, clock_in, clock_out, remarks")}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700 rounded-lg">
+                <div className="flex items-center gap-2.5">
+                  <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+                  <div>
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-white block">{excelFile.name}</span>
+                    <span className="text-[11px] text-neutral-500">{(excelFile.size / 1024).toFixed(1)} {_t("KB ·")} {excelRecords.length} {_t("rows parsed")}</span>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setExcelFile(null); setExcelRecords([]); }}
+                  className="h-7 text-xs"
+                >
+                  {_t("Change File")}
+                </Button>
+              </div>
+            )}
+
+            {/* Validation Breakdown Summary */}
+            {excelRecords.length > 0 && (
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/40">
+                  <span className="text-[10px] uppercase font-semibold text-neutral-500 block">{_t("Total Rows")}</span>
+                  <span className="text-lg font-bold text-neutral-900 dark:text-white">{excelRecords.length}</span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20">
+                  <span className="text-[10px] uppercase font-semibold text-emerald-700 dark:text-emerald-400 block">{_t("Ready to Import")}</span>
+                  <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                    {excelRecords.filter(r => r.isValid).length}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20">
+                  <span className="text-[10px] uppercase font-semibold text-rose-700 dark:text-rose-400 block">{_t("Errors / Skipped")}</span>
+                  <span className="text-lg font-bold text-rose-700 dark:text-rose-400">
+                    {excelRecords.filter(r => !r.isValid).length}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Preview Table */}
+            {excelRecords.length > 0 && (
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden max-h-56 overflow-y-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-neutral-50 dark:bg-neutral-800/60 sticky top-0 border-b border-neutral-200 dark:border-neutral-800">
+                    <tr className="text-neutral-500 text-[11px]">
+                      <th className="py-2 px-2.5">{_t("Row")}</th>
+                      <th className="py-2 px-2.5">{_t("Employee")}</th>
+                      <th className="py-2 px-2.5">{_t("Date")}</th>
+                      <th className="py-2 px-2.5">{_t("Status")}</th>
+                      <th className="py-2 px-2.5">{_t("Punches")}</th>
+                      <th className="py-2 px-2.5">{_t("Validation")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                    {excelRecords.map((r, i) => (
+                      <tr key={i} className={r.isValid ? '' : 'bg-rose-50/40 dark:bg-rose-950/20'}>
+                        <td className="py-2 px-2.5 text-neutral-400 font-mono text-[11px]">#{r.rowNum}</td>
+                        <td className="py-2 px-2.5 font-medium text-neutral-900 dark:text-neutral-100">
+                          {r.matchedEmp ? `${r.matchedEmp.first_name} ${r.matchedEmp.last_name}` : r.empCode || r.email}
+                        </td>
+                        <td className="py-2 px-2.5 text-neutral-600 dark:text-neutral-400 font-mono text-[11px]">{r.date}</td>
+                        <td className="py-2 px-2.5">
+                          <Badge variant={r.status === 'Present' ? 'success' : r.status === 'Absent' ? 'destructive' : 'warning'} className="text-[10px] py-0 px-1.5">
+                            {r.status}
+                          </Badge>
+                        </td>
+                        <td className="py-2 px-2.5 text-neutral-500 font-mono text-[11px]">
+                          {r.clock_in || '—'} → {r.clock_out || '—'}
+                        </td>
+                        <td className="py-2 px-2.5">
+                          {r.isValid ? (
+                            <span className="text-emerald-600 dark:text-emerald-400 text-[11px] flex items-center gap-1 font-medium">
+                              <CheckCircle2 className="h-3 w-3" /> {_t("Valid")}
+                            </span>
+                          ) : (
+                            <span className="text-rose-600 dark:text-rose-400 text-[11px] flex items-center gap-1 font-medium">
+                              <AlertTriangle className="h-3 w-3" /> {r.errors[0]}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="pt-3">
+            <Button variant="outline" onClick={() => setShowExcelModal(false)}>
+              {_t("Cancel")}
+            </Button>
+            <Button
+              onClick={handleConfirmExcelImport}
+              disabled={excelImporting || excelRecords.filter(r => r.isValid).length === 0}
+              className="gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+            >
+              {excelImporting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+              {_t("Import")} {excelRecords.filter(r => r.isValid).length} {_t("Valid Records")}
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
+
+
+      {/* ========================================================= */}
+      {/* 2. BIOMETRIC PUNCH LOGS & SYNC DIALOG                     */}
+      {/* ========================================================= */}
+      {showBiometricModal && (
+        <Dialog open={showBiometricModal} onClose={() => setShowBiometricModal(false)} maxWidth="max-w-3xl">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <Fingerprint className="h-5 w-5 text-blue-600" />
+                  {_t("Biometric Machine Sync & Punch Logs")}
+                </DialogTitle>
+                <DialogDescription>
+                  {_t("Upload raw biometric device export logs (ZKTeco/eSSL/Realtime) or sync real-time device punches.")}
+                </DialogDescription>
+              </div>
+              <div className="inline-flex p-1 bg-neutral-100 dark:bg-neutral-800 rounded-lg mr-6">
+                <button
+                  type="button"
+                  onClick={() => setBiometricTab('file')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all ${
+                    biometricTab === 'file' ? 'bg-white dark:bg-neutral-900 font-semibold shadow-2xs' : 'text-neutral-500'
+                  }`}
+                >
+                  {_t("Raw Punch File")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBiometricTab('device')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all ${
+                    biometricTab === 'device' ? 'bg-white dark:bg-neutral-900 font-semibold shadow-2xs' : 'text-neutral-500'
+                  }`}
+                >
+                  {_t("Device Network Sync")}
+                </button>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {biometricTab === 'file' ? (
+            <div className="space-y-4 pt-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-neutral-500">
+                  {_t("Rule: Earliest punch = Clock In, Latest punch = Clock Out. Auto-detects Late arrival after shift grace period.")}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={downloadSampleBiometricLog}
+                  className="h-7 gap-1 text-[11px]"
+                >
+                  <Download className="h-3 w-3" />
+                  {_t("Sample Punch Log (.csv)")}
+                </Button>
+              </div>
+
+              {!bioFile ? (
+                <div
+                  onDragEnter={(e) => { e.preventDefault(); setBioDragging(true); }}
+                  onDragOver={(e) => { e.preventDefault(); setBioDragging(true); }}
+                  onDragLeave={(e) => { e.preventDefault(); setBioDragging(false); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setBioDragging(false);
+                    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                      processBiometricFile(e.dataTransfer.files[0]);
+                    }
+                  }}
+                  onClick={() => document.getElementById('bio-file-input').click()}
+                  className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2.5 ${
+                    bioDragging
+                      ? 'border-neutral-900 bg-neutral-100/50 dark:border-white'
+                      : 'border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 bg-neutral-50/50 dark:bg-neutral-900/50'
+                  }`}
+                >
+                  <input
+                    id="bio-file-input"
+                    type="file"
+                    accept=".csv, .xlsx, .xls, .dat, .txt"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        processBiometricFile(e.target.files[0]);
+                      }
+                    }}
+                  />
+                  <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center border border-blue-200 dark:border-blue-800">
+                    <Fingerprint className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                      {_t("Upload raw machine punch file (CSV, DAT, TXT, Excel)")}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                      {_t("Expects columns: Enroll_ID / Badge_No and Timestamp (Date Time)")}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700 rounded-lg">
+                  <div className="flex items-center gap-2.5">
+                    <Fingerprint className="h-5 w-5 text-blue-600" />
+                    <div>
+                      <span className="text-xs font-semibold text-neutral-900 dark:text-white block">{bioFile.name}</span>
+                      <span className="text-[11px] text-neutral-500">{(bioFile.size / 1024).toFixed(1)} {_t("KB ·")} {bioProcessedList.length} {_t("staff attendance records computed")}</span>
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { setBioFile(null); setBioProcessedList([]); }}
+                    className="h-7 text-xs"
+                  >
+                    {_t("Change File")}
+                  </Button>
+                </div>
+              )}
+
+              {/* Calculated Attendance Preview */}
+              {bioProcessedList.length > 0 && (
+                <div className="border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden max-h-56 overflow-y-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-neutral-50 dark:bg-neutral-800/60 sticky top-0 border-b border-neutral-200 dark:border-neutral-800">
+                      <tr className="text-neutral-500 text-[11px]">
+                        <th className="py-2 px-2.5">{_t("Enroll ID")}</th>
+                        <th className="py-2 px-2.5">{_t("Employee")}</th>
+                        <th className="py-2 px-2.5">{_t("Clock In")}</th>
+                        <th className="py-2 px-2.5">{_t("Clock Out")}</th>
+                        <th className="py-2 px-2.5">{_t("Hours")}</th>
+                        <th className="py-2 px-2.5">{_t("Computed Status")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                      {bioProcessedList.map((item, i) => (
+                        <tr key={i} className={item.isValid ? '' : 'bg-rose-50/40 dark:bg-rose-950/20'}>
+                          <td className="py-2 px-2.5 font-mono text-[11px]">{item.enrollId}</td>
+                          <td className="py-2 px-2.5 font-medium text-neutral-900 dark:text-white">
+                            {item.matchedEmp ? `${item.matchedEmp.first_name} ${item.matchedEmp.last_name}` : <span className="text-rose-600">{_t("Unmatched")}</span>}
+                          </td>
+                          <td className="py-2 px-2.5 font-mono text-[11px] text-neutral-700 dark:text-neutral-300">
+                            {item.clockIn || '—'}
+                          </td>
+                          <td className="py-2 px-2.5 font-mono text-[11px] text-neutral-700 dark:text-neutral-300">
+                            {item.clockOut || '—'}
+                          </td>
+                          <td className="py-2 px-2.5 font-semibold text-neutral-900 dark:text-white">
+                            {item.workingHours ? `${item.workingHours}h` : '—'}
+                          </td>
+                          <td className="py-2 px-2.5">
+                            <Badge variant={item.status === 'Present' ? 'success' : item.status === 'Late' ? 'warning' : 'default'} className="text-[10px] py-0 px-1.5">
+                              {item.status}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Tab 2: Direct Machine Device Sync */
+            <div className="space-y-4 pt-2">
+              <div className="p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Wifi className="h-4 w-4 text-emerald-600" />
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-white">
+                      {_t("Active Device:")} {settingsForm.biometric_device_brand} ({settingsForm.biometric_device_ip || 'IP Not Configured'})
+                    </span>
+                  </div>
+                  <Badge variant="outline" className="text-[11px] font-mono">
+                    {_t("Port:")} {settingsForm.biometric_device_port}
+                  </Badge>
+                </div>
+
+                <div className="text-xs text-neutral-500 leading-relaxed">
+                  {_t("Connects directly to on-premise or cloud biometric readers over TCP/UDP socket or ADMS push protocol.")}
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDevicePingTest}
+                    disabled={deviceSyncing}
+                    className="h-8 text-xs gap-1.5"
+                  >
+                    {deviceSyncing ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Wifi className="h-3 w-3" />}
+                    {_t("Test Device Ping")}
+                  </Button>
+                </div>
+
+                {devicePingResult && (
+                  <div className={`p-3 rounded-lg border text-xs flex items-start gap-2 ${
+                    devicePingResult.success ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 text-emerald-800 dark:text-emerald-300' : 'bg-rose-50 border-rose-200 text-rose-800'
+                  }`}>
+                    {devicePingResult.success ? <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /> : <XCircle className="h-4 w-4 shrink-0 mt-0.5" />}
+                    <div>
+                      <p className="font-semibold">{devicePingResult.message}</p>
+                      <p className="text-[11px] opacity-80 mt-0.5">{_t("Machine:")} {devicePingResult.device_brand} {_t("· Latency:")} {devicePingResult.latency_ms}{_t("ms")}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="pt-3">
+            <Button variant="outline" onClick={() => setShowBiometricModal(false)}>
+              {_t("Close")}
+            </Button>
+            {biometricTab === 'file' && (
+              <Button
+                onClick={handleConfirmBiometricImport}
+                disabled={bioImporting || bioProcessedList.filter(i => i.isValid).length === 0}
+                className="gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                {bioImporting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Fingerprint className="h-3.5 w-3.5" />}
+                {_t("Apply")} {bioProcessedList.filter(i => i.isValid).length} {_t("Punch Records")}
+              </Button>
+            )}
+          </DialogFooter>
+        </Dialog>
+      )}
+
+
+      {/* ========================================================= */}
+      {/* 3. ATTENDANCE & BIOMETRIC SETTINGS DIALOG                 */}
+      {/* ========================================================= */}
+      {showSettingsModal && (
+        <Dialog open={showSettingsModal} onClose={() => setShowSettingsModal(false)} maxWidth="max-w-2xl">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  <Sliders className="h-5 w-5 text-neutral-800 dark:text-neutral-200" />
+                  {_t("Attendance & Biometric Settings")}
+                </DialogTitle>
+                <DialogDescription>
+                  {_t("Configure company shift timings, late grace thresholds, and biometric machine connectivity.")}
+                </DialogDescription>
+              </div>
+              <div className="inline-flex p-1 bg-neutral-100 dark:bg-neutral-800 rounded-lg mr-6">
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab('shift')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all ${
+                    settingsTab === 'shift' ? 'bg-white dark:bg-neutral-900 font-semibold shadow-2xs' : 'text-neutral-500'
+                  }`}
+                >
+                  {_t("Shift & Rules")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab('biometric')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all ${
+                    settingsTab === 'biometric' ? 'bg-white dark:bg-neutral-900 font-semibold shadow-2xs' : 'text-neutral-500'
+                  }`}
+                >
+                  {_t("Biometric Machine")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab('webhook')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-medium transition-all ${
+                    settingsTab === 'webhook' ? 'bg-white dark:bg-neutral-900 font-semibold shadow-2xs' : 'text-neutral-500'
+                  }`}
+                >
+                  {_t("Cloud Webhook")}
+                </button>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveSettings} className="space-y-4 pt-2">
+            {/* TAB 1: SHIFT & TIMEKEEPING RULES */}
+            {settingsTab === 'shift' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Standard Shift Start Time *")}
+                    </label>
+                    <Input
+                      type="time"
+                      value={settingsForm.shift_start}
+                      onChange={e => setSettingsForm({ ...settingsForm, shift_start: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Standard Shift End Time *")}
+                    </label>
+                    <Input
+                      type="time"
+                      value={settingsForm.shift_end}
+                      onChange={e => setSettingsForm({ ...settingsForm, shift_end: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Late Arrival Grace (mins)")}
+                    </label>
+                    <Input
+                      type="number"
+                      value={settingsForm.grace_minutes}
+                      onChange={e => setSettingsForm({ ...settingsForm, grace_minutes: e.target.value })}
+                      placeholder="e.g. 15"
+                      min="0"
+                      max="120"
+                    />
+                    <span className="text-[10px] text-neutral-400">{_t("Punches after this are flagged as Late")}</span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Min Half-Day (Hours)")}
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.5"
+                      value={settingsForm.half_day_hours}
+                      onChange={e => setSettingsForm({ ...settingsForm, half_day_hours: e.target.value })}
+                      placeholder="e.g. 4.5"
+                    />
+                    <span className="text-[10px] text-neutral-400">{_t("Less than this = Half-day")}</span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Full-Day Target (Hours)")}
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.5"
+                      value={settingsForm.full_day_hours}
+                      onChange={e => setSettingsForm({ ...settingsForm, full_day_hours: e.target.value })}
+                      placeholder="e.g. 8.0"
+                    />
+                    <span className="text-[10px] text-neutral-400">{_t("Standard daily working quota")}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: BIOMETRIC DEVICE HARDWARE CONFIG */}
+            {settingsTab === 'biometric' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Device Manufacturer / Model")}
+                    </label>
+                    <Select
+                      value={settingsForm.biometric_device_brand}
+                      onChange={e => setSettingsForm({ ...settingsForm, biometric_device_brand: e.target.value })}
+                    >
+                      <option value="ZKTeco">{_t("ZKTeco (K40, UFace, SilkBio, MB20)")}</option>
+                      <option value="eSSL">{_t("eSSL (IN01, K90, SilkBio-101)")}</option>
+                      <option value="Realtime">{_t("Realtime Biometrics (T52, RS20)")}</option>
+                      <option value="Matrix">{_t("Matrix Cosec")}</option>
+                      <option value="Hikvision">{_t("Hikvision Face Recognition Terminal")}</option>
+                      <option value="Generic ADMS">{_t("Generic ADMS / IClock Cloud SDK")}</option>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Device IP / Local Hostname")}
+                    </label>
+                    <Input
+                      value={settingsForm.biometric_device_ip}
+                      onChange={e => setSettingsForm({ ...settingsForm, biometric_device_ip: e.target.value })}
+                      placeholder="e.g. 192.168.1.201"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Communication Port")}
+                    </label>
+                    <Input
+                      type="number"
+                      value={settingsForm.biometric_device_port}
+                      onChange={e => setSettingsForm({ ...settingsForm, biometric_device_port: e.target.value })}
+                      placeholder="4370"
+                    />
+                    <span className="text-[10px] text-neutral-400">{_t("Default ZKTeco/eSSL port is 4370")}</span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                      {_t("Device Comm Key / Password")}
+                    </label>
+                    <Input
+                      type="password"
+                      value={settingsForm.biometric_device_key}
+                      onChange={e => setSettingsForm({ ...settingsForm, biometric_device_key: e.target.value })}
+                      placeholder={_t("Optional device password")}
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/40 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-white block">
+                      {_t("Background Auto-Sync")}
+                    </span>
+                    <span className="text-[11px] text-neutral-500">
+                      {_t("Poll device punches periodically throughout the workday")}
+                    </span>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.auto_sync_enabled === 1}
+                      onChange={e => setSettingsForm({ ...settingsForm, auto_sync_enabled: e.target.checked ? 1 : 0 })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-neutral-200 dark:bg-neutral-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-neutral-900 dark:peer-checked:bg-white dark:peer-checked:after:bg-neutral-900"></div>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: CLOUD WEBHOOK & PUSH SDK */}
+            {settingsTab === 'webhook' && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/40 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-neutral-900 dark:text-white">
+                      {_t("Live Cloud Push URL for Biometric Devices (ADMS)")}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={copyWebhookUrl}
+                      className="h-7 gap-1 text-[11px]"
+                    >
+                      {copiedWebhook ? <CheckCheck className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                      {copiedWebhook ? _t("Copied") : _t("Copy URL")}
+                    </Button>
+                  </div>
+
+                  <div className="p-2.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded font-mono text-[11px] text-neutral-800 dark:text-neutral-200 break-all select-all">
+                    {window.location.origin}/api/hrms/attendance/webhook?tenant_id={tenantId}&secret={settingsForm.webhook_secret}
+                  </div>
+
+                  <div className="space-y-1.5 text-xs text-neutral-500 leading-relaxed pt-1">
+                    <p className="font-semibold text-neutral-700 dark:text-neutral-300">{_t("Device Setup Quick Guide:")}</p>
+                    <ol className="list-decimal pl-4 space-y-1 text-[11px]">
+                      <li>{_t("Open machine menu on device:")} <strong>{_t("Menu > Comm. > Cloud Server / Web Server Settings")}</strong>.</li>
+                      <li>{_t("Enable")} <strong>{_t("Cloud Server / Web Server Mode")}</strong>.</li>
+                      <li>{_t("Set Server Address to your host IP or domain.")}</li>
+                      <li>{_t("Set Server Port to")} <strong>80</strong> {_t("(HTTP) or")} <strong>443</strong> {_t("(HTTPS).")}</li>
+                      <li>{_t("Punch logs will instantly sync into this tenant account in real-time.")}</li>
+                    </ol>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="pt-3">
+              <Button type="button" variant="outline" onClick={() => setShowSettingsModal(false)}>
+                {_t("Cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={settingsSaving}
+                className="gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                {settingsSaving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {_t("Save Settings")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
+      )}
+
+      {/* 5. ADD / EDIT BIOMETRIC TERMINAL DIALOG */}
+      {showAddDeviceModal && (
+        <Dialog open={showAddDeviceModal} onClose={() => setShowAddDeviceModal(false)} maxWidth="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Server className="h-5 w-5 text-blue-600" />
+              {editingDevice ? _t("Update Terminal Configuration") : _t("Register New Biometric Terminal")}
+            </DialogTitle>
+            <DialogDescription>
+              {_t("Configure hardware network parameters, ADMS cloud push integration, and gate locations.")}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveDevice} className="space-y-4 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Terminal Name *")}
+                </label>
+                <Input
+                  placeholder={_t("e.g. Main Lobby Gate 1")}
+                  value={deviceForm.device_name}
+                  onChange={e => setDeviceForm({ ...deviceForm, device_name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Hardware Serial Number (SN) *")}
+                </label>
+                <Input
+                  placeholder={_t("e.g. ZK-BIO-9827341")}
+                  value={deviceForm.serial_number}
+                  onChange={e => setDeviceForm({ ...deviceForm, serial_number: e.target.value })}
+                  required
+                  className="font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Brand *")}
+                </label>
+                <Select
+                  value={deviceForm.brand}
+                  onChange={e => setDeviceForm({ ...deviceForm, brand: e.target.value })}
+                >
+                  <option value="ZKTeco">{_t("ZKTeco")}</option>
+                  <option value="eSSL">{_t("eSSL")}</option>
+                  <option value="Realtime">{_t("Realtime")}</option>
+                  <option value="Hikvision">{_t("Hikvision")}</option>
+                  <option value="Matrix">{_t("Matrix Cosec")}</option>
+                  <option value="Generic">{_t("Generic ADMS / IClock")}</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Model Name")}
+                </label>
+                <Input
+                  placeholder={_t("e.g. SilkBio-101TC / IN01-A")}
+                  value={deviceForm.model_name}
+                  onChange={e => setDeviceForm({ ...deviceForm, model_name: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Communication Protocol *")}
+                </label>
+                <Select
+                  value={deviceForm.connection_type}
+                  onChange={e => setDeviceForm({ ...deviceForm, connection_type: e.target.value })}
+                >
+                  <option value="ADMS_Cloud_Push">{_t("ADMS Cloud Push (ZKTeco / eSSL)")}</option>
+                  <option value="REST_Webhook">{_t("REST API Webhook (Realtime / Matrix)")}</option>
+                  <option value="Direct_TCP">{_t("Direct TCP / Socket (Port 4370)")}</option>
+                  <option value="USB_Import">{_t("USB Mass Storage / Batch Import")}</option>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Location / Gate")}
+                </label>
+                <Input
+                  placeholder={_t("e.g. HQ 2nd Floor Entrance")}
+                  value={deviceForm.location}
+                  onChange={e => setDeviceForm({ ...deviceForm, location: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Terminal IP Address")}
+                </label>
+                <Input
+                  placeholder="e.g. 192.168.1.201"
+                  value={deviceForm.device_ip}
+                  onChange={e => setDeviceForm({ ...deviceForm, device_ip: e.target.value })}
+                  className="font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Hardware Port")}
+                </label>
+                <Input
+                  type="number"
+                  placeholder="4370"
+                  value={deviceForm.device_port}
+                  onChange={e => setDeviceForm({ ...deviceForm, device_port: parseInt(e.target.value) || 4370 })}
+                  className="font-mono"
+                />
+              </div>
+
+              <div className="sm:col-span-2 space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Internal Remarks / Notes")}
+                </label>
+                <Input
+                  placeholder={_t("e.g. Installed March 2026, PoE powered")}
+                  value={deviceForm.notes}
+                  onChange={e => setDeviceForm({ ...deviceForm, notes: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-3">
+              <Button type="button" variant="outline" onClick={() => setShowAddDeviceModal(false)}>
+                {_t("Cancel")}
+              </Button>
+              <Button
+                type="submit"
+                className="gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {editingDevice ? _t("Save Changes") : _t("Register Machine")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
+      )}
+
+      {/* 6. SIMULATE HARDWARE MACHINE PUNCH DIALOG */}
+      {showSimulateModal && (
+        <Dialog open={showSimulateModal} onClose={() => setShowSimulateModal(false)} maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-purple-600" />
+              {_t("Simulate Live Machine Punch")}
+            </DialogTitle>
+            <DialogDescription>
+              {_t("Inject a simulated test biometric event to verify real-time employee matching and shift logic.")}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSimulatePunch} className="space-y-4 pt-2">
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Select Employee (Biometric Badge) *")}
+                </label>
+                <Select
+                  value={simulateForm.biometric_id}
+                  onChange={e => setSimulateForm({ ...simulateForm, biometric_id: e.target.value })}
+                  required
+                >
+                  <option value="">{_t("Select Employee")}</option>
+                  {employees.map(emp => (
+                    <option key={emp.id} value={emp.biometric_id || emp.emp_code}>
+                      {emp.first_name} {emp.last_name} ({emp.biometric_id || emp.emp_code})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Source Terminal")}
+                </label>
+                <Select
+                  value={simulateForm.device_id}
+                  onChange={e => setSimulateForm({ ...simulateForm, device_id: e.target.value })}
+                >
+                  <option value="">{_t("Direct Webhook / Any Terminal")}</option>
+                  {bioDevices.map(dev => (
+                    <option key={dev.id} value={dev.id}>
+                      {dev.device_name} ({dev.serial_number})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                    {_t("Punch Direction")}
+                  </label>
+                  <Select
+                    value={simulateForm.punch_state}
+                    onChange={e => setSimulateForm({ ...simulateForm, punch_state: e.target.value })}
+                  >
+                    <option value="Check-In">{_t("Check In")}</option>
+                    <option value="Check-Out">{_t("Check Out")}</option>
+                    <option value="Auto">{_t("Auto Detect")}</option>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                    {_t("Auth Mode")}
+                  </label>
+                  <Select
+                    value={simulateForm.verify_type}
+                    onChange={e => setSimulateForm({ ...simulateForm, verify_type: e.target.value })}
+                  >
+                    <option value="Fingerprint">{_t("Fingerprint")}</option>
+                    <option value="Face">{_t("Facial Scan")}</option>
+                    <option value="RFID">{_t("RFID Card")}</option>
+                    <option value="PIN">{_t("PIN / Password")}</option>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Simulated Punch Time (YYYY-MM-DD HH:MM:SS)")}
+                </label>
+                <Input
+                  value={simulateForm.punch_time}
+                  onChange={e => setSimulateForm({ ...simulateForm, punch_time: e.target.value })}
+                  className="font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-3">
+              <Button type="button" variant="outline" onClick={() => setShowSimulateModal(false)}>
+                {_t("Cancel")}
+              </Button>
+              <Button
+                type="submit"
+                className="gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-medium"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                {_t("Trigger Punch")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
+      )}
+
     </div>
   );
 };

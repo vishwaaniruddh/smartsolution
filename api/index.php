@@ -15,11 +15,23 @@ foreach ($base_paths as $bp) {
 }
 
 $route = trim($route, '/');
+// Strip index.php/ prefix if request passed through index.php directly
+if (strpos($route, 'index.php/') === 0) {
+    $route = substr($route, strlen('index.php/'));
+} elseif ($route === 'index.php') {
+    $route = '';
+}
+$route = trim($route, '/');
 
 require_once __DIR__ . '/core/db.php';
 
+if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit();
+}
+
 // Global check: Block all non-exempt requests if the tenant is soft-deleted (suspended)
-$route_exempt = ['auth', 'change-password', 'reset-password', 'tenants', 'superadmin/analytics', 'superadmin/apps', 'apps', 'settings', 'subscriptions/plans'];
+$route_exempt = ['auth', 'change-password', 'reset-password', 'tenants', 'superadmin/analytics', 'superadmin/apps', 'superadmin/db-sync', 'apps', 'settings', 'subscriptions/plans', 'web-to-lead', 'webtolead', 'w2l'];
 if (!in_array($route, $route_exempt)) {
     $tid = getTenantId();
     $chk = $pdo->prepare("SELECT is_deleted FROM tenants WHERE id = ?");
@@ -29,6 +41,24 @@ if (!in_array($route, $route_exempt)) {
         http_response_code(403);
         echo json_encode(["success" => false, "error" => "This organization workspace has been suspended. Please contact system administrator."]);
         exit();
+    }
+
+    // Single active session enforcement: check if current device session was revoked by a newer login
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    $sessionId = $headers['X-Session-ID'] ?? $headers['x-session-id'] ?? ($_SERVER['HTTP_X_SESSION_ID'] ?? null);
+    if ($sessionId) {
+        $chkSess = $pdo->prepare("SELECT status FROM login_activities WHERE session_id = ? ORDER BY id DESC LIMIT 1");
+        $chkSess->execute([$sessionId]);
+        $sessStatus = $chkSess->fetchColumn();
+        if ($sessStatus === 'revoked') {
+            http_response_code(401);
+            echo json_encode([
+                "success" => false,
+                "code" => "SESSION_REVOKED",
+                "error" => "Your session was terminated because your account was logged in from another device."
+            ]);
+            exit();
+        }
     }
 }
 
@@ -41,6 +71,7 @@ switch ($route) {
         require_once __DIR__ . '/modules/leads/payments.php';
         break;
     case 'activities':
+    case 'lead-activities':
         require_once __DIR__ . '/modules/leads/activities.php';
         break;
     case 'tasks':
@@ -49,11 +80,97 @@ switch ($route) {
     case 'lead-sources':
         require_once __DIR__ . '/modules/leads/lead_sources.php';
         break;
+    case 'proposals':
+        require_once __DIR__ . '/modules/leads/proposals.php';
+        break;
+    case 'email-tracker':
+        require_once __DIR__ . '/modules/leads/email_tracker.php';
+        break;
+    case 'webhooks':
+        require_once __DIR__ . '/modules/leads/webhooks.php';
+        break;
+    case 'workflows':
+    case 'lead-workflows':
+        require_once __DIR__ . '/modules/leads/workflows.php';
+        break;
+    case 'custom-fields':
+    case 'lead-custom-fields':
+        require_once __DIR__ . '/modules/leads/custom_fields.php';
+        break;
+    case 'tags':
+    case 'lead-tags':
+        require_once __DIR__ . '/modules/leads/tags.php';
+        break;
+    case 'lead-attachments':
+    case 'attachments':
+        require_once __DIR__ . '/modules/leads/attachments.php';
+        break;
+    case 'accounts':
+    case 'companies':
+        require_once __DIR__ . '/modules/leads/accounts.php';
+        break;
+    case 'contacts':
+        require_once __DIR__ . '/modules/leads/contacts.php';
+        break;
+    case 'saved-filters':
+    case 'filters':
+        require_once __DIR__ . '/modules/leads/saved_filters.php';
+        break;
+    case 'notifications':
+        require_once __DIR__ . '/modules/leads/notifications.php';
+        break;
+    case 'quotas':
+    case 'sales-quotas':
+        require_once __DIR__ . '/modules/leads/quotas.php';
+        break;
+    case 'leaderboard':
+    case 'sales-leaderboard':
+        require_once __DIR__ . '/modules/leads/leaderboard.php';
+        break;
+    case 'territories':
+    case 'regions':
+        require_once __DIR__ . '/modules/leads/territories.php';
+        break;
+    case 'approvals':
+    case 'approval-requests':
+    case 'approval-rules':
+        require_once __DIR__ . '/modules/leads/approvals.php';
+        break;
+    case 'web-to-lead':
+    case 'webtolead':
+    case 'w2l':
+    case 'index.php/web-to-lead':
+        require_once __DIR__ . '/modules/leads/web_to_lead.php';
+        break;
     case 'auth':
         require_once __DIR__ . '/core/auth.php';
         break;
     case 'me':
         require_once __DIR__ . '/core/me.php';
+        break;
+    case 'user-language':
+    case 'language':
+        require_once __DIR__ . '/core/language.php';
+        break;
+    case 'location-tracking':
+    case 'locations':
+        if (!defined('API_ROUTER_DISPATCH')) define('API_ROUTER_DISPATCH', true);
+        require_once __DIR__ . '/core/location_tracking.php';
+        break;
+    case 'login-activity':
+    case 'login-activities':
+    case 'sessions':
+        require_once __DIR__ . '/core/login_activity.php';
+        break;
+    case 'security-policies':
+    case 'security-policy':
+    case 'login-security':
+        require_once __DIR__ . '/core/security_policies.php';
+        break;
+    case 'auto-delegation-settings':
+    case 'auto-delegation':
+    case 'delegation-settings':
+        require_once __DIR__ . '/modules/leads/auto_delegation_api.php';
         break;
     case 'change-password':
         require_once __DIR__ . '/core/change_password.php';
@@ -63,6 +180,10 @@ switch ($route) {
         break;
     case 'smtp-config':
         require_once __DIR__ . '/core/smtp_config.php';
+        break;
+    case 'email-templates':
+    case 'send-lead-email':
+        require_once __DIR__ . '/modules/leads/email_templates.php';
         break;
     case 'email-logs':
         require_once __DIR__ . '/core/email_logs.php';
@@ -85,6 +206,9 @@ switch ($route) {
     case 'superadmin/analytics':
         require_once __DIR__ . '/modules/superadmin/superadmin_analytics.php';
         break;
+    case 'superadmin/db-sync':
+        require_once __DIR__ . '/modules/superadmin/db_sync.php';
+        break;
     case 'subscriptions/plans':
         require_once __DIR__ . '/core/subscriptions/plans.php';
         break;
@@ -103,6 +227,37 @@ switch ($route) {
         break;
     case 'hrms/attendance':
         require_once __DIR__ . '/modules/hrms/attendance.php';
+        break;
+    case 'hrms/overtime':
+    case 'hrms/ot':
+        require_once __DIR__ . '/modules/hrms/overtime.php';
+        break;
+    case 'hrms/salary-components':
+    case 'hrms/salary-templates':
+    case 'hrms/components':
+    case 'hrms/templates':
+        require_once __DIR__ . '/modules/hrms/salary_components.php';
+        break;
+    case 'hrms/contractors':
+    case 'hrms/staffing-vendors':
+    case 'hrms/contractor-deployments':
+    case 'hrms/contractor-invoices':
+        require_once __DIR__ . '/modules/hrms/contractors.php';
+        break;
+    case 'hrms/attendance/settings':
+    case 'hrms/attendance-settings':
+        require_once __DIR__ . '/modules/hrms/attendance_settings.php';
+        break;
+    case 'hrms/biometric-devices':
+    case 'hrms/biometric-machines':
+    case 'hrms/biometric-punches':
+    case 'hrms/biometric-logs':
+    case 'hrms/devices':
+        require_once __DIR__ . '/modules/hrms/biometric_devices.php';
+        break;
+    case 'hrms/biometric-webhook':
+    case 'hrms/attendance/webhook':
+        require_once __DIR__ . '/modules/hrms/biometric_webhook.php';
         break;
     case 'hrms/leaves':
         require_once __DIR__ . '/modules/hrms/leaves.php';
@@ -127,6 +282,24 @@ switch ($route) {
         break;
     case 'hrms/interviews':
         require_once __DIR__ . '/modules/hrms/interviews.php';
+        break;
+    case 'hrms/assets':
+        require_once __DIR__ . '/modules/hrms/assets.php';
+        break;
+    case 'hrms/documents':
+        require_once __DIR__ . '/modules/hrms/documents.php';
+        break;
+    case 'hrms/onboarding':
+        require_once __DIR__ . '/modules/hrms/onboarding.php';
+        break;
+    case 'hrms/resignations':
+        require_once __DIR__ . '/modules/hrms/resignations.php';
+        break;
+    case 'hrms/transfers':
+        require_once __DIR__ . '/modules/hrms/transfers.php';
+        break;
+    case 'hrms/offer_letters':
+        require_once __DIR__ . '/modules/hrms/offer_letters.php';
         break;
     // Inventory Module Routes
     case 'inventory/dashboard':
@@ -201,6 +374,10 @@ switch ($route) {
         break;
     case 'servicedesk/funds':
         require_once __DIR__ . '/modules/servicedesk/funds.php';
+        break;
+    // Messaging Module Routes
+    case 'messaging':
+        require_once __DIR__ . '/modules/messaging/messaging.php';
         break;
     default:
         // Try fallback to root facades if route contains .php extension

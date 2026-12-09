@@ -7,180 +7,229 @@ import { useAuth } from '../../context/AuthContext';
 import {
   LayoutDashboard, Users, GitBranch, UserCircle, BarChart3,
   Settings, UserCheck, CheckSquare, IndianRupee, Building, LogOut, Menu, ChevronDown, ChevronRight, Shield, LayoutGrid,
-  Clock, CalendarDays, Wallet, CalendarHeart, Warehouse, Truck, Package, ClipboardList, History, Upload, UserPlus, ShoppingBag,
-  Receipt, Headphones, Ticket, MessageSquare, MessageCircle, Scale, Video
+  Clock, CalendarDays, Wallet, CalendarHeart, Warehouse, Truck, Package, ClipboardList, History, Upload, UserPlus, ShoppingBag, Laptop,
+  Receipt, Headphones, Ticket, MessageSquare, MessageCircle, Scale, Video, Mail, Phone, Send, Database, Zap, GitMerge,
+  Sliders, Tag, Globe, ShieldAlert, Code2, Trophy, Bot, Timer, Briefcase, MapPin
 } from 'lucide-react';
 import { useSettings } from '../SettingsContext';
+import { useI18n } from '../../i18n/I18nContext';
+import LanguageSwitcher from '../LanguageSwitcher';
 import ImpersonationBanner from './ImpersonationBanner';
+import NotificationBell from './NotificationBell';
 
 const adminNavItems = [
+  { isHeader: true, label: 'Sales Workspace' },
+  { to: '/feature/leads', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/feature/leads/leads', icon: Users, label: 'Leads' },
+  { to: '/feature/leads/pipeline', icon: GitBranch, label: 'Sales Pipeline' },
+  { to: '/feature/leads/approvals', icon: ShieldAlert, label: 'Deal Approvals' },
+  { to: '/feature/leads/sales', icon: IndianRupee, label: 'Closed Deals' },
+  { to: '/contacts', icon: UserCircle, label: 'Contacts' },
+
+  { isHeader: true, label: 'Performance & Insights' },
+  { to: '/feature/leads/leaderboard', icon: Trophy, label: 'Sales Leaderboard' },
+  { to: '/feature/leads/reports', icon: BarChart3, label: 'Reports & Analytics' },
+
+  { isHeader: true, label: 'Lead Capture & Automation' },
+  { to: '/feature/leads/web-to-lead', icon: Code2, label: 'Web Forms' },
+  { to: '/feature/leads/lead-sources', icon: GitBranch, label: 'Lead Sources' },
+  { to: '/feature/leads/territories', icon: Globe, label: 'Territories & Routing' },
+  { to: '/feature/leads/workflows', icon: Zap, label: 'Automations' },
+  { to: '/feature/leads/auto-delegation', icon: Bot, label: 'Auto-Delegation' },
+  { to: '/feature/leads/mails', icon: Mail, label: 'Email Templates' },
+
   { isHeader: true, label: 'Administration' },
   {
     isDropdown: true,
     icon: Shield,
-    label: 'Admin Settings',
+    label: 'CRM Settings',
     subItems: [
-      { to: '/feature/leads/lead-sources', icon: GitBranch, label: 'Lead Sources' },
-      { to: '/users', icon: UserCheck, label: 'Users' }
+      { to: '/users', icon: UserCheck, label: 'User Management' },
+      { to: '/feature/leads/custom-fields', icon: Sliders, label: 'Custom Fields' },
+      { to: '/feature/leads/tags', icon: Tag, label: 'Tags & Badges' },
+      { to: '/feature/leads/deduplicate', icon: GitMerge, label: 'Lead Deduplication' }
     ]
   },
-  { isHeader: true, label: 'Overview' },
-  { to: '/feature/leads', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
-  { isHeader: true, label: 'Sales & Relations' },
-  { to: '/feature/leads/leads', icon: Users, label: 'Leads' },
-  { to: '/feature/leads/pipeline', icon: GitBranch, label: 'Sales Pipeline' },
-  { to: '/feature/leads/sales', icon: IndianRupee, label: 'Sales' },
-  { to: '/contacts', icon: UserCircle, label: 'Contacts' },
-  { to: '/feature/leads/reports', icon: BarChart3, label: 'Reports' },
-  { isHeader: true, label: 'System' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
+  { to: '/settings', icon: Settings, label: 'System Settings' }
 ];
 
 const saNavItems = [
-  { isHeader: true, label: 'Overview' },
-  { to: '/feature/leads/sa/dashboard', icon: LayoutDashboard, label: 'SA Dashboard' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
   { isHeader: true, label: 'My Workspace' },
+  { to: '/feature/leads/sa/dashboard', icon: LayoutDashboard, label: 'My Dashboard' },
   { to: '/feature/leads/sa/leads', icon: Users, label: 'My Leads' },
   { to: '/feature/leads/sa/pipeline', icon: GitBranch, label: 'My Pipeline' },
-  { to: '/feature/leads/sa/sales', icon: IndianRupee, label: 'My Sales' },
+  { to: '/feature/leads/approvals', icon: ShieldAlert, label: 'Deal Approvals' },
+  { to: '/feature/leads/sa/sales', icon: IndianRupee, label: 'My Won Deals' },
   { to: '/feature/leads/sa/tasks', icon: CheckSquare, label: 'My Tasks' },
-];
 
-const superadminNavItems = [
-  { isHeader: true, label: 'Tenant Administration' },
-  { to: '/superadmin/tenants', icon: Building, label: 'Tenants' },
-  { to: '/superadmin/analytics', icon: BarChart3, label: 'Tenant Reports' },
-  { to: '/superadmin/comparison', icon: Scale, label: 'CRM Comparison' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
-  { to: '/superadmin/contacts', icon: Users, label: 'Contacts' },
-  { to: '/superadmin/apps', icon: LayoutGrid, label: 'Apps' },
+  { isHeader: true, label: 'Performance' },
+  { to: '/feature/leads/leaderboard', icon: Trophy, label: 'Sales Leaderboard' },
+
   { isHeader: true, label: 'System' },
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
   { to: '/settings', icon: Settings, label: 'Settings' }
 ];
 
+const superadminNavItems = [
+  { isHeader: true, label: 'Tenant Management' },
+  { to: '/superadmin/tenants', icon: Building, label: 'Tenants' },
+  { to: '/superadmin/users', icon: UserCheck, label: 'Tenant Users' },
+  { to: '/superadmin/apps', icon: LayoutGrid, label: 'Apps & Licenses' },
+
+  { isHeader: true, label: 'Analytics & Tools' },
+  { to: '/superadmin/analytics', icon: BarChart3, label: 'Tenant Analytics' },
+  { to: '/superadmin/comparison', icon: Scale, label: 'CRM Benchmarks' },
+  { to: '/superadmin/db-sync', icon: Database, label: 'Database Sync' },
+  { to: '/superadmin/contacts', icon: Users, label: 'Global Directory' },
+
+  { isHeader: true, label: 'System' },
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
+  { to: '/settings', icon: Settings, label: 'System Settings' }
+];
+
 const hrmsNavItems = [
+  { isHeader: true, label: 'HR Workspace' },
+  { to: '/feature/hrms', icon: LayoutDashboard, label: 'HR Dashboard' },
+
+  { isHeader: true, label: 'Personnel & Payroll' },
+  { to: '/feature/hrms/employees', icon: Users, label: 'Employees' },
+  { to: '/feature/hrms/contractors', icon: Briefcase, label: 'Contractors & Vendors' },
+  { to: '/feature/hrms/attendance', icon: Clock, label: 'Attendance' },
+  { to: '/feature/hrms/overtime', icon: Timer, label: 'Overtime (OT)' },
+  { to: '/feature/hrms/leaves', icon: CalendarDays, label: 'Leave Requests' },
+  { to: '/feature/hrms/payroll', icon: Wallet, label: 'Payroll & Salaries' },
+  { to: '/feature/hrms/assets', icon: Laptop, label: 'Asset Management' },
+
+  { isHeader: true, label: 'Hiring & Operations' },
+  { to: '/feature/hrms/recruitment', icon: UserPlus, label: 'Recruitment (ATS)' },
+  { to: '/feature/hrms/bulk-operations', icon: Upload, label: 'Bulk Operations' },
+
   { isHeader: true, label: 'Administration' },
   {
     isDropdown: true,
     icon: Shield,
-    label: 'Admin Settings',
+    label: 'HR Settings',
     subItems: [
       { to: '/feature/hrms/departments', icon: Building, label: 'Departments' },
-      { to: '/feature/hrms/holidays', icon: CalendarHeart, label: 'Holidays' },
-      { to: '/users', icon: UserCheck, label: 'Users' }
+      { to: '/feature/hrms/holidays', icon: CalendarHeart, label: 'Holiday Calendar' },
+      { to: '/feature/hrms/payroll?tab=structures', icon: Sliders, label: 'Salary Structures' },
+      { to: '/users', icon: UserCheck, label: 'User Roles' }
     ]
   },
-  { isHeader: true, label: 'Overview' },
-  { to: '/feature/hrms', icon: LayoutDashboard, label: 'HR Dashboard' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
-  { isHeader: true, label: 'Personnel & Payroll' },
-  { to: '/feature/hrms/employees', icon: Users, label: 'Employees' },
-  { to: '/feature/hrms/attendance', icon: Clock, label: 'Attendance' },
-  { to: '/feature/hrms/leaves', icon: CalendarDays, label: 'Leave Management' },
-  { to: '/feature/hrms/payroll', icon: Wallet, label: 'Payroll' },
-  { isHeader: true, label: 'Recruitment' },
-  { to: '/feature/hrms/recruitment', icon: UserPlus, label: 'Recruitment' },
-  { to: '/feature/hrms/bulk-operations', icon: Upload, label: 'Bulk Operations' },
-  { isHeader: true, label: 'System' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
+  { to: '/settings', icon: Settings, label: 'Settings' }
 ];
 
 const hrmsEmployeeNavItems = [
-  { isHeader: true, label: 'My HR Workspace' },
+  { isHeader: true, label: 'Self Service' },
   { to: '/feature/hrms', icon: LayoutDashboard, label: 'My Dashboard' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
-  { isHeader: true, label: 'Self-Service' },
   { to: '/feature/hrms/attendance', icon: Clock, label: 'My Attendance' },
+  { to: '/feature/hrms/overtime', icon: Timer, label: 'My Overtime' },
   { to: '/feature/hrms/leaves', icon: CalendarDays, label: 'My Leaves' },
   { to: '/feature/hrms/payroll', icon: Wallet, label: 'My Payslips' },
+  { to: '/feature/hrms/assets', icon: Laptop, label: 'My IT Assets' },
   { to: '/feature/hrms/holidays', icon: CalendarHeart, label: 'Holidays' },
+
   { isHeader: true, label: 'System' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
+  { to: '/settings', icon: Settings, label: 'Settings' }
 ];
 
 const inventoryNavItems = [
-  { isHeader: true, label: 'Administration' },
-  {
-    isDropdown: true,
-    icon: Shield,
-    label: 'Admin Settings',
-    subItems: [
-      { to: '/users', icon: UserCheck, label: 'Users' }
-    ]
-  },
   { isHeader: true, label: 'Overview' },
   { to: '/feature/inventory', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
+
   { isHeader: true, label: 'Product & Stock' },
   { to: '/feature/inventory/products', icon: Package, label: 'Product Catalog' },
   { to: '/feature/inventory/warehouses', icon: Warehouse, label: 'Warehouses' },
-  { to: '/feature/inventory/logs', icon: History, label: 'Stock Logs' },
+  { to: '/feature/inventory/logs', icon: History, label: 'Stock Movement Logs' },
+
   { isHeader: true, label: 'Orders & Partners' },
   { to: '/feature/inventory/orders', icon: ClipboardList, label: 'Purchase Orders' },
   { to: '/feature/inventory/sales-orders', icon: ShoppingBag, label: 'Sales Orders' },
   { to: '/feature/inventory/suppliers', icon: Users, label: 'Suppliers' },
+
   { isHeader: true, label: 'Logistics & Ops' },
   { to: '/feature/inventory/couriers', icon: Truck, label: 'Courier Tracker' },
   { to: '/feature/inventory/bulk-operations', icon: Upload, label: 'Bulk Operations' },
-  { isHeader: true, label: 'System' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
-];
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
 
-const accountingNavItems = [
   { isHeader: true, label: 'Administration' },
   {
     isDropdown: true,
     icon: Shield,
-    label: 'Admin Settings',
+    label: 'Inventory Settings',
     subItems: [
-      { to: '/users', icon: UserCheck, label: 'Users' }
+      { to: '/users', icon: UserCheck, label: 'User Access' }
     ]
   },
+  { to: '/settings', icon: Settings, label: 'Settings' }
+];
+
+const accountingNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/accounting', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
+
   { isHeader: true, label: 'Transactions & Ledger' },
   { to: '/feature/accounting/accounts', icon: Building, label: 'Chart of Accounts' },
   { to: '/feature/accounting/journals', icon: ClipboardList, label: 'Journal Ledger' },
   { to: '/feature/accounting/transactions', icon: Wallet, label: 'Bank Transactions' },
+
   { isHeader: true, label: 'Sales & Purchases' },
   { to: '/feature/accounting/invoices', icon: Receipt, label: 'Invoices' },
   { to: '/feature/accounting/bills', icon: ClipboardList, label: 'Supplier Bills' },
   { to: '/feature/accounting/suppliers', icon: Users, label: 'Suppliers' },
+
   { isHeader: true, label: 'Financial Reports' },
   { to: '/feature/accounting/reports', icon: BarChart3, label: 'Financial Statements' },
-  { isHeader: true, label: 'System' },
-  { to: '/settings', icon: Settings, label: 'Settings' }
-];
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
 
-const servicedeskNavItems = [
   { isHeader: true, label: 'Administration' },
   {
     isDropdown: true,
     icon: Shield,
-    label: 'Admin Settings',
+    label: 'Accounting Settings',
     subItems: [
-      { to: '/users', icon: UserCheck, label: 'Users' }
+      { to: '/users', icon: UserCheck, label: 'User Access' }
     ]
   },
+  { to: '/settings', icon: Settings, label: 'Settings' }
+];
+
+const servicedeskNavItems = [
   { isHeader: true, label: 'Overview' },
   { to: '/feature/servicedesk', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/meetings', icon: Video, label: 'Meetings' },
+
   { isHeader: true, label: 'Tickets' },
   { to: '/feature/servicedesk/tickets', icon: Ticket, label: 'All Tickets' },
   { to: '/feature/servicedesk/my-tickets', icon: MessageSquare, label: 'My Tickets' },
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
+
+  { isHeader: true, label: 'Administration' },
+  {
+    isDropdown: true,
+    icon: Shield,
+    label: 'Service Settings',
+    subItems: [
+      { to: '/users', icon: UserCheck, label: 'Agents & Roles' }
+    ]
+  },
+  { to: '/settings', icon: Settings, label: 'Settings' }
+];
+
+const messagingNavItems = [
+  { isHeader: true, label: 'Overview' },
+  { to: '/feature/messaging', icon: LayoutDashboard, label: 'Dashboard' },
+
+  { isHeader: true, label: 'Outreach Channels' },
+  { to: '/feature/messaging/mail', icon: Mail, label: 'Email Campaigns' },
+  { to: '/feature/messaging/whatsapp', icon: MessageSquare, label: 'WhatsApp Broadcast' },
+  { to: '/feature/messaging/sms', icon: Phone, label: 'SMS Outreach' },
+  { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
+
   { isHeader: true, label: 'System' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
+  { to: '/settings', icon: Settings, label: 'Settings' }
 ];
 
 
@@ -189,6 +238,7 @@ const AppShell = () => {
   const navigate = useNavigate();
   const { settings } = useSettings();
   const { user, logout } = useAuth();
+  const { t } = useI18n();
 
   const [callState, setCallState] = useState('idle');
   const [callData, setCallData] = useState(null);
@@ -274,7 +324,9 @@ const AppShell = () => {
         ? 'accounting'
         : (location.pathname.startsWith('/feature/servicedesk')
           ? 'servicedesk'
-          : (location.pathname.startsWith('/feature/leads') ? 'crm' : (localStorage.getItem('crm_active_app') || 'crm')))));
+          : (location.pathname.startsWith('/feature/messaging')
+            ? 'messaging'
+            : (location.pathname.startsWith('/feature/leads') ? 'crm' : (localStorage.getItem('crm_active_app') || 'crm'))))));
 
   const isHRMSAdmin = ['Admin', 'Manager', 'Superadmin'].includes(activeRole);
 
@@ -288,15 +340,34 @@ const AppShell = () => {
           ? accountingNavItems
           : (activeApp === 'servicedesk'
             ? servicedeskNavItems
-            : (activeRole === 'Sales Associate' ? saNavItems : adminNavItems)))));
+            : (activeApp === 'messaging'
+              ? messagingNavItems
+              : (activeRole === 'Sales Associate' ? saNavItems : adminNavItems))))));
 
   const getHeaderTitle = () => {
     const path = location.pathname;
     if (path === '/' || path === '/feature/leads') return 'CRM Dashboard Overview';
     if (path === '/feature/leads/leads') return 'Leads Management';
-    if (path === '/feature/leads/pipeline') return 'Sales Pipeline Management';
-    if (path === '/feature/leads/sales') return 'Sales Performance & Revenue';
-    
+    if (path === '/feature/leads/pipeline') return 'Sales Pipeline';
+    if (path === '/feature/leads/approvals') return 'Deal Approval Requests';
+    if (path === '/feature/leads/sales') return 'Closed Deals & Revenue';
+    if (path === '/feature/leads/leaderboard') return 'Sales Performance Leaderboard';
+    if (path === '/feature/leads/reports') return 'Sales Reports & Analytics';
+    if (path === '/feature/leads/web-to-lead') return 'Web-to-Lead Forms';
+    if (path === '/feature/leads/lead-sources') return 'Lead Sources';
+    if (path === '/feature/leads/territories') return 'Territories & Regional Routing';
+    if (path === '/feature/leads/workflows') return 'Workflow Automation Engine';
+    if (path === '/feature/leads/mails') return 'Email Templates & Automation';
+    if (path === '/feature/leads/deduplicate') return 'Lead Deduplication';
+    if (path === '/feature/leads/custom-fields') return 'Custom Fields & Schema';
+    if (path === '/feature/leads/tags') return 'Tags & Badges Directory';
+    if (path === '/contacts') return 'Contacts Directory';
+    if (path === '/users') return 'User Management';
+    if (path === '/chat') return 'Team Chat & Direct Messages';
+    if (path === '/meetings' || path.startsWith('/meetings')) return 'Video Meetings & Calls';
+    if (path === '/settings') return 'System Settings';
+    if (path === '/tracking') return 'Live Location Map';
+
     // Inventory Routes
     if (path === '/feature/inventory') return 'Inventory Dashboard';
     if (path === '/feature/inventory/products') return 'Product Catalog & Tag Directory';
@@ -309,52 +380,57 @@ const AppShell = () => {
     if (path === '/feature/inventory/bulk-operations') return 'Inventory Bulk Operations';
 
     // Accounting Routes
-    if (path === '/feature/accounting') return 'Accounting Dashboard Overview';
+    if (path === '/feature/accounting') return 'Accounting Dashboard';
     if (path === '/feature/accounting/accounts') return 'Chart of Accounts';
     if (path === '/feature/accounting/journals') return 'General Ledger Journal Entries';
     if (path === '/feature/accounting/invoices') return 'Customer Billing & Invoices';
     if (path === '/feature/accounting/bills') return 'Supplier Bills Directory';
     if (path === '/feature/accounting/transactions') return 'Bank & Cash Transactions Ledger';
     if (path === '/feature/accounting/reports') return 'Financial Statements';
-    if (path === '/contacts') return 'Contacts';
-    if (path === '/users') return 'User Management';
-    if (path === '/chat') return 'Internal Chat';
-    if (path === '/feature/leads/reports') return 'Reports';
-    if (path === '/settings') return 'Settings';
-    if (path === '/feature/leads/lead-sources') return 'Lead Sources Management';
 
     // Service Desk Routes
     if (path === '/feature/servicedesk') return 'Service Desk Dashboard';
     if (path === '/feature/servicedesk/tickets') return 'All Support Tickets';
-    if (path === '/feature/servicedesk/my-tickets') return 'My Tickets';
+    if (path === '/feature/servicedesk/my-tickets') return 'My Assigned Tickets';
     if (path.startsWith('/feature/servicedesk/tickets/')) return 'Ticket Detail';
     
     // Superadmin Routes
-    if (path === '/superadmin/tenants') return 'Superadmin Tenant Management';
-    if (path === '/superadmin/analytics') return 'Tenant Reports & Analytics';
+    if (path === '/superadmin/tenants') return 'Tenant Management';
+    if (path === '/superadmin/users') return 'Tenant Users';
+    if (path === '/superadmin/analytics') return 'Tenant Analytics';
     if (path === '/superadmin/comparison') return 'Global CRM Market Comparison';
+    if (path === '/superadmin/db-sync') return 'Database Sync & Schema Comparison';
+    if (path === '/superadmin/contacts') return 'Global Directory';
     if (path === '/superadmin/apps') return 'Enterprise App Directory';
 
     // HRMS Routes
     if (path === '/feature/hrms') return 'HR Dashboard Overview';
     if (path === '/feature/hrms/employees') return 'Employee Directory';
+    if (path === '/feature/hrms/contractors') return 'Contractual & Third-Party Workforce';
     if (path === '/feature/hrms/departments') return 'Departments & Designations';
     if (path === '/feature/hrms/attendance') return 'Attendance & Timekeeping';
+    if (path === '/feature/hrms/overtime') return 'Overtime (OT) Management & Approvals';
     if (path === '/feature/hrms/leaves') return 'Leave Management';
     if (path === '/feature/hrms/payroll') return 'Payroll & Compensation';
+    if (path === '/feature/hrms/assets') return 'IT Asset Management & Tracking';
     if (path === '/feature/hrms/holidays') return 'Holiday Calendar';
     if (path === '/feature/hrms/recruitment') return 'Recruitment & Candidate Tracking (ATS)';
     if (path === '/feature/hrms/bulk-operations') return 'Bulk Import Operations';
-
     
     // SA Routes
     if (path === '/feature/leads/sa/dashboard') return 'Sales Associate Dashboard';
     if (path === '/feature/leads/sa/leads') return 'My Assigned Leads';
     if (path === '/feature/leads/sa/pipeline') return 'My Sales Pipeline';
-    if (path === '/feature/leads/sa/sales') return 'My Converted Sales';
+    if (path === '/feature/leads/sa/sales') return 'My Won Deals';
     if (path === '/feature/leads/sa/tasks') return 'My Tasks & Follow-ups';
+
+    // Messaging Routes
+    if (path === '/feature/messaging') return 'Messaging & Outreach Hub';
+    if (path === '/feature/messaging/mail') return 'Email Campaigns';
+    if (path === '/feature/messaging/whatsapp') return 'WhatsApp Channel';
+    if (path === '/feature/messaging/sms') return 'SMS Channel';
     
-    return 'Help Center';
+    return 'Workspace';
   };
 
   const getUserInitials = () => {
@@ -368,58 +444,73 @@ const AppShell = () => {
     <div className="app-layout">
       {/* Sidebar Overlay */}
       {isMobileMenuOpen && (
-        <div className="sidebar-overlay open" onClick={() => setIsMobileMenuOpen(false)}></div>
+        <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setIsMobileMenuOpen(false)}></div>
       )}
-      {/* Sidebar */}
+      
+      {/* ShadCN Mira Dark Sidebar */}
       <aside className={`sidebar ${isMobileMenuOpen ? 'open' : ''}`}>
-        <div className="sidebar-logo" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '16px 20px 12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-             <img src={settings?.logo_url ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}` : `${basePath}/sarlogoremovebg.png`} alt="Logo" style={{ width: '28px', height: '28px', objectFit: 'contain' }} />
-            <span className="sidebar-logo-text" style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
+        
+        {/* Logo Card Header */}
+        <div className="sidebar-logo-card">
+          <div className="sidebar-logo-icon-box">
+            <img 
+              src={settings?.logo_url ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}` : `${basePath}/bauhaus-logo.svg`} 
+              alt="Logo" 
+              className="w-full h-full object-contain" 
+            />
+          </div>
+          <div className="flex flex-col overflow-hidden">
+            <span className="font-semibold text-neutral-100 text-xs tracking-tight truncate leading-snug">
               {settings?.software_name || 'SAR Workforce'}
+            </span>
+            <span className="text-[10.5px] text-neutral-400 truncate font-medium">
+              {activeApp === 'hrms' ? t("HRMS Module") : activeApp === 'inventory' ? 'Inventory' : activeApp === 'accounting' ? 'Accounting' : activeApp === 'messaging' ? 'Messaging' : 'CRM'} 
             </span>
           </div>
         </div>
 
-
-
-        <nav className="sidebar-nav">
-          {currentNavItems.map(item => {
+        {/* Navigation Items Scroll Area */}
+        <nav className="sidebar-nav-container scrollbar-thin">
+          {currentNavItems.map((item, idx) => {
             if (item.isHeader) {
               return (
-                <div key={item.label} className="sidebar-nav-header">
-                  {item.label}
+                <div 
+                  key={idx} 
+                  className={`sidebar-section-header ${idx === 0 ? 'first' : 'with-divider'}`}
+                >
+                  {t(item.label)}
                 </div>
               );
             }
 
             if (item.isDropdown) {
-              const isOpen = openDropdowns[item.label];
+              const isChildActive = item.subItems?.some(s => location.pathname === s.to);
+              const isOpen = openDropdowns[item.label] !== undefined ? openDropdowns[item.label] : isChildActive;
               return (
-                <div key={item.label} className="sidebar-dropdown">
+                <div key={item.label}>
                   <button 
-                    className={`sidebar-link ${isOpen ? 'dropdown-open' : ''}`} 
+                    type="button"
+                    className={`sidebar-dropdown-btn ${isOpen ? 'open' : ''}`}
                     onClick={() => toggleDropdown(item.label)}
-                    style={{ width: '100%', justifyContent: 'space-between', border: 'none', background: 'transparent', cursor: 'pointer', outline: 'none' }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <item.icon />
-                      {item.label}
+                    <div className="flex items-center gap-2.5">
+                      <item.icon className="h-4 w-4 flex-shrink-0 text-neutral-400" />
+                      <span>{t(item.label)}</span>
                     </div>
-                    {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    {isOpen ? <ChevronDown className="h-3.5 w-3.5 text-neutral-400" /> : <ChevronRight className="h-3.5 w-3.5 text-neutral-400" />}
                   </button>
                   {isOpen && (
-                    <div className="sidebar-sub-nav" style={{ paddingLeft: '32px', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
+                    <div className="sidebar-sub-container">
                       {item.subItems.map(subItem => (
                         <NavLink
                           key={subItem.to}
                           to={subItem.to}
-                          className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                          end={true}
+                          className={({ isActive }) => `sidebar-sub-link ${isActive ? 'active' : ''}`}
                           onClick={() => setIsMobileMenuOpen(false)}
-                          style={{ padding: '8px 12px', fontSize: '13px' }}
                         >
-                          <subItem.icon size={16} />
-                          {subItem.label}
+                          <subItem.icon className="h-3.5 w-3.5 flex-shrink-0 text-neutral-400" />
+                          <span>{t(subItem.label)}</span>
                         </NavLink>
                       ))}
                     </div>
@@ -432,23 +523,16 @@ const AppShell = () => {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/feature/leads' || item.to === '/feature/leads/sa/dashboard'}
-                className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+                end={true}
+                className={({ isActive }) => `sidebar-nav-link ${isActive ? 'active' : ''}`}
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <item.icon />
-                {item.label}
+                <item.icon className="h-4 w-4 flex-shrink-0 text-neutral-400" />
+                <span className="truncate">{t(item.label)}</span>
               </NavLink>
             );
           })}
         </nav>
-
-        <div className="sidebar-collapse">
-          <button onClick={handleLogout} style={{ color: 'var(--accent-red)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <LogOut size={18} />
-            Log Out
-          </button>
-        </div>
       </aside>
 
       {/* Main Area */}
@@ -465,69 +549,76 @@ const AppShell = () => {
               <Menu size={22} />
             </button>
             <div className="header-title">
-              {getHeaderTitle()}
+              {t(getHeaderTitle())}
             </div>
           </div>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div className="flex items-center gap-2.5">
+            {/* Quick Collaboration: Chat & Video Meetings */}
+            <div className="flex items-center gap-1 bg-neutral-100/90 p-0.5 rounded-lg border border-neutral-200">
+              <NavLink
+                to="/chat"
+                className={({ isActive }) => `flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+                  isActive 
+                    ? 'bg-white text-neutral-900 shadow-xs font-semibold' 
+                    : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60'
+                }`}
+                title={t('Direct Messages & Team Chat')}
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t('Chat')}</span>
+              </NavLink>
+
+              <NavLink
+                to="/meetings"
+                className={({ isActive }) => `flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+                  isActive 
+                    ? 'bg-white text-neutral-900 shadow-xs font-semibold' 
+                    : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60'
+                }`}
+                title={t('Video Calls & Scheduled Meetings')}
+              >
+                <Video className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t('Meetings')}</span>
+              </NavLink>
+
+              <NavLink
+                to="/tracking"
+                className={({ isActive }) => `flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+                  isActive 
+                    ? 'bg-white text-neutral-900 shadow-xs font-semibold' 
+                    : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60'
+                }`}
+                title={t('Live Location Map')}
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t('Live Map')}</span>
+              </NavLink>
+            </div>
+
             {/* App Switcher Button */}
             {user && user.role !== 'Superadmin' && user.apps && user.apps.length > 1 && (
               <button 
                 onClick={() => navigate('/select-app')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '6px 14px',
-                  color: 'var(--text-secondary)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  outline: 'none',
-                  boxShadow: 'var(--shadow-sm)'
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
-                  e.currentTarget.style.borderColor = 'var(--accent-cyan)';
-                  e.currentTarget.style.color = 'var(--text-primary)';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
-                  e.currentTarget.style.borderColor = 'var(--border)';
-                  e.currentTarget.style.color = 'var(--text-secondary)';
-                }}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 hover:border-neutral-300 text-neutral-700 hover:text-neutral-900 text-xs font-medium transition-all shadow-xs cursor-pointer"
               >
-                <LayoutGrid size={14} style={{ color: 'var(--accent-cyan)' }} />
-                <span>{activeApp === 'hrms' ? 'HRMS Module' : (activeApp === 'inventory' ? 'Inventory Module' : (activeApp === 'accounting' ? 'Accounting Module' : 'CRM Module'))}</span>
+                <LayoutGrid className="h-3.5 w-3.5 text-neutral-500" />
+                <span>{t(activeApp === 'hrms' ? 'HRMS Module' : (activeApp === 'inventory' ? 'Inventory Module' : (activeApp === 'accounting' ? 'Accounting Module' : (activeApp === 'messaging' ? 'Messaging Module' : 'CRM Module'))))}</span>
               </button>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', position: 'relative' }}>              {/* User Profile Initials Button */}
+            {/* Quick Language Switcher */}
+            <LanguageSwitcher variant="header" />
+
+            {/* In-App Notification Center */}
+            {user && <NotificationBell />}
+
+            <div className="flex items-center gap-3 relative">
+              {/* User Profile Initials Button */}
               {user && (
                 <button 
                   onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-                  style={{ 
-                    width: '36px', 
-                    height: '36px', 
-                    borderRadius: '50%', 
-                    background: 'var(--gradient-blue)', 
-                    color: 'white', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    fontSize: '14px', 
-                    fontWeight: 700,
-                    border: '2px solid var(--border-light)',
-                    cursor: 'pointer',
-                    boxShadow: 'var(--shadow-sm)',
-                    transition: 'transform 0.2s'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
-                  onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                  className="h-8 w-8 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-900 font-semibold text-xs flex items-center justify-center transition-transform hover:scale-105 shadow-xs cursor-pointer"
                 >
                   {getUserInitials()}
                 </button>
@@ -560,7 +651,7 @@ const AppShell = () => {
                 }}>
                   <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border)', marginBottom: '4px' }}>
                     <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{user.first_name} {user.last_name}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{user.role}</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{t(user.role)}</div>
                   </div>
                   <button 
                     style={{ padding: '10px 16px', background: 'none', border: 'none', color: 'var(--text-primary)', textAlign: 'left', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', transition: 'background 0.2s' }}
@@ -568,7 +659,7 @@ const AppShell = () => {
                     onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-hover)'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
                   >
-                    <UserCircle size={16} /> Profile Settings
+                    <UserCircle size={16} /> {t('Profile Settings')}
                   </button>
                   <button 
                     style={{ padding: '10px 16px', background: 'none', border: 'none', color: 'var(--accent-red)', textAlign: 'left', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', transition: 'background 0.2s' }}
@@ -576,7 +667,7 @@ const AppShell = () => {
                     onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
                   >
-                    <LogOut size={16} /> Log Out
+                    <LogOut size={16} /> {t('Log Out')}
                   </button>
                 </div>
               )}
@@ -612,19 +703,18 @@ const AppShell = () => {
             </div>
             
             <h2 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '12px' }}>
-              Welcome to Your CRM Dashboard!
+              {t("Welcome to Your CRM Dashboard!")}
             </h2>
             <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: '1.6' }}>
-              Hello <strong>{user?.first_name}</strong>, your organization workspace for <strong>{user?.tenant_name}</strong> is ready. 
-              You can now configure your pipeline, invite managers and sales associates, and start managing your customer leads.
+              {t("Hello")} <strong>{user?.first_name}</strong>, your organization workspace for <strong>{user?.tenant_name}</strong> {t("is ready. You can now configure your pipeline, invite managers and sales associates, and start managing your customer leads.")}
             </p>
             
             <div style={{ textAlign: 'left', background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', marginBottom: '24px', border: '1px solid var(--border)' }}>
-              <h4 style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-cyan)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '0.04em' }}>Getting Started Checklist:</h4>
+              <h4 style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-cyan)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '0.04em' }}>{t("Getting Started Checklist:")}</h4>
               <ul style={{ paddingLeft: '20px', fontSize: '13px', color: 'var(--text-primary)', display: 'flex', flexDirection: 'column', gap: '8px', margin: 0 }}>
-                <li>Go to the <strong>Users</strong> tab to create accounts for your team.</li>
-                <li>Go to the <strong>Leads</strong> tab to add new customer leads.</li>
-                <li>Assign leads to your agents to start logging activities.</li>
+                <li>{t("Go to the")} <strong>{t("Users")}</strong> {t("tab to create accounts for your team.")}</li>
+                <li>{t("Go to the")} <strong>{t("Leads")}</strong> {t("tab to add new customer leads.")}</li>
+                <li>{t("Assign leads to your agents to start logging activities.")}</li>
               </ul>
             </div>
             
@@ -644,7 +734,7 @@ const AppShell = () => {
                 width: '100%'
               }}
             >
-              Let's Get Started!
+              {t("Let's Get Started!")}
             </button>
           </div>
         </div>

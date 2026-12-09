@@ -1,10 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { useHRMS } from '../context/HRMSContext';
-import { Plus, Edit3, Trash2, X, Building, Briefcase, Users } from 'lucide-react';
+import { Plus, Edit3, Trash2, Building, Briefcase, Users } from 'lucide-react';
+import { Card, CardContent } from '../../../components/ui/card';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Select } from '../../../components/ui/select';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../components/ui/dialog';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const Departments = () => {
+  const { t: _t } = useI18n();
   const { toast, tenantId, activeRole } = useHRMS();
 
   const [departments, setDepartments] = useState([]);
@@ -49,7 +56,7 @@ const Departments = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name) { toast.error('Name is required.'); return; }
+    if (!form.name) { toast.error(_t("Name is required.")); return; }
 
     const url = modalType === 'department'
       ? `${apiBaseUrl}/hrms/departments`
@@ -93,150 +100,275 @@ const Departments = () => {
       });
   };
 
-  const inputStyle = {
-    width: '100%', padding: '10px 12px', background: 'var(--bg-input)',
-    border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-    color: 'var(--text-primary)', fontSize: '13px', outline: 'none'
-  };
-  const labelStyle = { fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' };
-
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {['departments', 'designations'].map(tab => (
-            <button key={tab} onClick={() => setActiveTab(tab)} className="modal-btn secondary" style={{
-              padding: '8px 18px', fontSize: '12px', fontWeight: 600, borderRadius: 'var(--radius-md)',
-              background: activeTab === tab ? 'var(--bg-hover)' : 'transparent',
-              color: activeTab === tab ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-              border: activeTab === tab ? '1px solid var(--accent-cyan)' : '1px solid var(--border)',
-              cursor: 'pointer', textTransform: 'capitalize'
-            }}>
-              {tab === 'departments' ? <><Building size={14} style={{ marginRight: '6px' }} /> Departments</> : <><Briefcase size={14} style={{ marginRight: '6px' }} /> Designations</>}
-            </button>
-          ))}
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
+      {/* Top Header & Navigation */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Departments & Designations")}
+          </h2>
+          <p className="text-xs text-neutral-500 mt-1">
+            {_t("Organize company structure, organizational hierarchies, and job titles.")}
+          </p>
         </div>
-        {activeRole !== 'Sales Associate' && (
-          <button className="add-lead-btn" onClick={() => openAddModal(activeTab === 'departments' ? 'department' : 'designation')} style={{ gap: '6px' }}>
-            <Plus size={16} /> Add {activeTab === 'departments' ? 'Department' : 'Designation'}
-          </button>
-        )}
+
+        <div className="flex items-center gap-3">
+          {/* Segmented Switcher */}
+          <div className="inline-flex items-center p-1 bg-neutral-100 dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700/60">
+            <button
+              onClick={() => setActiveTab('departments')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                activeTab === 'departments'
+                  ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs font-semibold'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+              }`}
+            >
+              <Building size={14} />
+              {_t("Departments")}
+              <Badge variant="outline" className="ml-1 text-[10px] py-0 px-1 bg-neutral-50 dark:bg-neutral-800">
+                {departments.length}
+              </Badge>
+            </button>
+            <button
+              onClick={() => setActiveTab('designations')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                activeTab === 'designations'
+                  ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-2xs font-semibold'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+              }`}
+            >
+              <Briefcase size={14} />
+              {_t("Designations")}
+              <Badge variant="outline" className="ml-1 text-[10px] py-0 px-1 bg-neutral-50 dark:bg-neutral-800">
+                {designations.length}
+              </Badge>
+            </button>
+          </div>
+
+          {activeRole !== 'Sales Associate' && (
+            <Button
+              onClick={() => openAddModal(activeTab === 'departments' ? 'department' : 'designation')}
+              className="gap-1.5 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900"
+            >
+              <Plus size={15} />
+              {_t("Add")} {activeTab === 'departments' ? _t("Department") : _t("Designation")}
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Content */}
+      {/* Departments Grid View */}
       {activeTab === 'departments' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
+        <div>
           {loading ? (
-            <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading...</div>
+            <div className="text-center py-12 text-xs text-neutral-400">{_t("Loading departments...")}</div>
           ) : departments.length === 0 ? (
-            <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '60px', color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px dashed var(--border)', borderRadius: 'var(--radius-lg)' }}>
-              No departments yet. Create your first department.
-            </div>
-          ) : departments.map(dept => (
-            <div key={dept.id} style={{
-              background: 'var(--bg-card)', borderRadius: 'var(--radius-lg)',
-              border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)',
-              padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px',
-              transition: 'transform 0.2s, box-shadow 0.2s'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{
-                    width: '42px', height: '42px', borderRadius: 'var(--radius-md)',
-                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(59, 130, 246, 0.05))',
-                    color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    border: '1px solid rgba(59, 130, 246, 0.2)'
-                  }}><Building size={20} /></div>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '15px', color: 'var(--text-primary)' }}>{dept.name}</div>
-                    {dept.description && <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{dept.description}</div>}
-                  </div>
-                </div>
-                {activeRole !== 'Sales Associate' && (
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <button onClick={() => openEditModal('department', dept)} style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', cursor: 'pointer', padding: '4px' }}><Edit3 size={14} /></button>
-                    <button onClick={() => handleDelete('department', dept.id)} style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', padding: '4px' }}><Trash2 size={14} /></button>
-                  </div>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: '16px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Users size={13} /> {dept.employee_count || 0} employees</span>
-                {dept.head_name && <span>Head: <strong style={{ color: 'var(--text-primary)' }}>{dept.head_name}</strong></span>}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {activeTab === 'designations' && (
-        <div className="table-wrapper" style={{ borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'hidden' }}>
-          <table className="leads-table">
-            <thead>
-              <tr>
-                <th>Designation</th>
-                <th>Department</th>
-                <th style={{ textAlign: 'center' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan="3" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading...</td></tr>
-              ) : designations.length === 0 ? (
-                <tr><td colSpan="3" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No designations yet.</td></tr>
-              ) : designations.map(des => (
-                <tr key={des.id}>
-                  <td style={{ fontWeight: 600, fontSize: '13px' }}>{des.name}</td>
-                  <td style={{ fontSize: '13px' }}>{des.department_name || '—'}</td>
-                  <td style={{ textAlign: 'center' }}>
-                    {activeRole !== 'Sales Associate' ? (
-                      <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
-                        <button onClick={() => openEditModal('designation', des)} style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', cursor: 'pointer', padding: '4px' }}><Edit3 size={14} /></button>
-                        <button onClick={() => handleDelete('designation', des.id)} style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', padding: '4px' }}><Trash2 size={14} /></button>
+            <Card className="border-dashed py-12 text-center">
+              <Building className="mx-auto h-9 w-9 text-neutral-400 mb-2 opacity-50" />
+              <p className="text-xs text-neutral-500 font-medium">{_t("No departments configured yet.")}</p>
+              <p className="text-[11px] text-neutral-400 mt-0.5">{_t("Click \"Add Department\" to start structuring your organization.")}</p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {departments.map(dept => (
+                <Card key={dept.id} className="border border-neutral-200/80 dark:border-neutral-800 shadow-2xs hover:shadow-sm transition-shadow">
+                  <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-700 dark:text-neutral-300 shrink-0 border border-neutral-200 dark:border-neutral-700">
+                          <Building size={18} />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-semibold text-neutral-900 dark:text-white leading-tight">
+                            {dept.name}
+                          </h4>
+                          {dept.description && (
+                            <p className="text-xs text-neutral-500 mt-1 line-clamp-2">
+                              {dept.description}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    ) : (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>—</span>
-                    )}
-                  </td>
-                </tr>
+
+                      {activeRole !== 'Sales Associate' && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditModal('department', dept)}
+                            className="h-7 w-7 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                          >
+                            <Edit3 size={13} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete('department', dept.id)}
+                            className="h-7 w-7 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400"
+                          >
+                            <Trash2 size={13} />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs text-neutral-500">
+                      <span className="flex items-center gap-1.5 font-medium text-neutral-700 dark:text-neutral-300">
+                        <Users size={14} className="text-neutral-400" />
+                        {dept.employee_count || 0} {_t("Employees")}
+                      </span>
+                      {dept.head_name && (
+                        <span className="text-[11px] truncate max-w-[140px]">
+                          {_t("Head:")} <strong className="text-neutral-800 dark:text-neutral-200">{dept.head_name}</strong>
+                        </span>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
-            </tbody>
-          </table>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Modal */}
-      {showModal && createPortal(
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '450px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">{editingItem ? 'Edit' : 'Add'} {modalType === 'department' ? 'Department' : 'Designation'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}><X size={20} /></button>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div><label style={labelStyle}>Name *</label><input style={inputStyle} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required /></div>
-                {modalType === 'department' && (
-                  <div><label style={labelStyle}>Description</label><textarea style={{ ...inputStyle, minHeight: '60px', resize: 'vertical' }} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
+      {/* Designations Table View */}
+      {activeTab === 'designations' && (
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-2xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-neutral-50/75 dark:bg-neutral-800/40 text-neutral-500 border-b border-neutral-200 dark:border-neutral-800">
+                <tr>
+                  <th className="py-3 px-4 font-semibold">{_t("Designation Title")}</th>
+                  <th className="py-3 px-4 font-semibold">{_t("Department")}</th>
+                  <th className="py-3 px-4 font-semibold text-right">{_t("Actions")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                {loading ? (
+                  <tr>
+                    <td colSpan={3} className="text-center py-10 text-neutral-400">{_t("Loading designations...")}</td>
+                  </tr>
+                ) : designations.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="text-center py-10 text-neutral-400">{_t("No designations configured yet.")}</td>
+                  </tr>
+                ) : (
+                  designations.map(des => (
+                    <tr key={des.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30 transition-colors">
+                      <td className="py-3 px-4 font-medium text-neutral-900 dark:text-neutral-100">
+                        {des.name}
+                      </td>
+                      <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400">
+                        {des.department_name ? (
+                          <Badge variant="outline" className="font-normal text-[11px]">
+                            {des.department_name}
+                          </Badge>
+                        ) : (
+                          <span className="text-neutral-400">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {activeRole !== 'Sales Associate' ? (
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openEditModal('designation', des)}
+                              className="h-7 w-7 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                            >
+                              <Edit3 size={13} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete('designation', des.id)}
+                              className="h-7 w-7 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400"
+                            >
+                              <Trash2 size={13} />
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-neutral-400">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
                 )}
-                {modalType === 'designation' && (
-                  <div>
-                    <label style={labelStyle}>Department</label>
-                    <select style={inputStyle} value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })}>
-                      <option value="">Select Department</option>
-                      {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
-                  </div>
-                )}
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">{editingItem ? 'Update' : 'Create'}</button>
-              </div>
-            </form>
+              </tbody>
+            </table>
           </div>
-        </div>,
-        document.body
+        </Card>
+      )}
+
+      {/* Add / Edit Modal */}
+      {showModal && (
+        <Dialog isOpen={showModal} onClose={() => setShowModal(false)} maxWidth="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {editingItem ? _t("Edit") : _t("Add")} {modalType === 'department' ? _t("Department") : _t("Designation")}
+            </DialogTitle>
+            <DialogDescription>
+              {modalType === 'department'
+                ? _t("Create a department unit to group teams and assign heads.")
+                : _t("Define job designation roles associated with a department.")}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                {modalType === 'department' ? _t("Department Name") : _t("Designation Title")} *
+              </label>
+              <Input
+                value={form.name}
+                onChange={e => setForm({ ...form, name: e.target.value })}
+                placeholder={modalType === 'department' ? _t("e.g. Engineering, Sales, Marketing") : _t("e.g. Senior Frontend Engineer")}
+                required
+              />
+            </div>
+
+            {modalType === 'department' && (
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Description")}
+                </label>
+                <textarea
+                  className="w-full px-3 py-2 text-xs rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-neutral-400 min-h-[60px]"
+                  value={form.description}
+                  onChange={e => setForm({ ...form, description: e.target.value })}
+                  placeholder={_t("Brief summary of department responsibilities...")}
+                />
+              </div>
+            )}
+
+            {modalType === 'designation' && (
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  {_t("Department")}
+                </label>
+                <Select
+                  value={form.department_id}
+                  onChange={e => setForm({ ...form, department_id: e.target.value })}
+                >
+                  <option value="">{_t("Select Department")}</option>
+                  {departments.map(d => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </Select>
+              </div>
+            )}
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
+                {_t("Cancel")}
+              </Button>
+              <Button type="submit" className="bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900">
+                {editingItem ? _t("Update") : _t("Create")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
     </div>
   );

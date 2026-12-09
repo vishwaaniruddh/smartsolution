@@ -2,6 +2,8 @@
 // me.php
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/jwt.php';
+require_once __DIR__ . '/language_helper.php';
+require_once __DIR__ . '/location_tracking.php';
 
 header('Content-Type: application/json');
 
@@ -30,6 +32,7 @@ if (!$decoded) {
 $user_id = $decoded['user_id'];
 
 try {
+    ensureUserPreferredLanguageColumn($pdo);
     $stmt = $pdo->prepare("SELECT u.*, t.name as tenant_name, t.currency_name, t.currency_symbol, t.is_deleted as tenant_deleted FROM users u LEFT JOIN tenants t ON u.tenant_id = t.id WHERE u.id = ? LIMIT 1");
     $stmt->execute([$user_id]);
     $user = $stmt->fetch();
@@ -47,6 +50,7 @@ try {
     }
 
     unset($user['password']); // security
+    $user['location_config'] = getEffectiveUserLocationConfig($pdo, intval($user['id']), intval($user['tenant_id'] ?: 1));
 
     // Fetch allowed apps
     if ($user['role'] === 'Superadmin') {

@@ -3,13 +3,34 @@ import { useInventory } from '../context/InventoryContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import * as XLSX from 'xlsx';
 import { 
-  Upload, FileSpreadsheet, Download, CheckCircle, AlertTriangle, 
-  XCircle, ChevronRight, RefreshCw, Info, ArrowLeft, Package, 
-  Warehouse, ArrowDownToLine, Lock
+  Upload, 
+  FileSpreadsheet, 
+  Download, 
+  CheckCircle2, 
+  AlertTriangle, 
+  XCircle, 
+  ChevronRight, 
+  RefreshCw, 
+  Info, 
+  ArrowLeft, 
+  Package, 
+  Warehouse, 
+  Boxes
 } from 'lucide-react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Badge
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const InventoryBulk = () => {
-  const { tenantId, products, warehouses, toast, refreshSharedData } = useInventory();
+  const { t: _t } = useI18n();
+  const { tenantId, warehouses, toast, refreshSharedData } = useInventory();
 
   // View state: 'menu', 'product-upload', or 'stocktake-upload'
   const [activeView, setActiveView] = useState('menu');
@@ -61,13 +82,13 @@ const InventoryBulk = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success("CSV product template downloaded!");
+    toast.success(_t("CSV product template downloaded!"));
   };
 
   // Stocktake template downloader
   const downloadStocktakeTemplate = () => {
     if (!selectedWarehouseId) {
-      toast.error("Please select a warehouse first.");
+      toast.error(_t("Please select a warehouse first."));
       return;
     }
 
@@ -75,16 +96,15 @@ const InventoryBulk = () => {
     const rows = [headers.join(',')];
 
     if (warehouseStock.length === 0) {
-      // Suggest template with sample products
-      rows.push(['1', 'Sample Laptop', 'LP-SMP-01', '10', '10'].join(','));
+      rows.push(['1', 'Sample Product SKU', 'SKU-001', '10', '10'].join(','));
     } else {
       warehouseStock.forEach(ws => {
         rows.push([
           ws.product_id,
-          `"${ws.product_name.replace(/"/g, '""')}"`,
+          `"${(ws.product_name || '').replace(/"/g, '""')}"`,
           ws.product_sku,
           ws.quantity || 0,
-          ws.quantity || 0 // Default actual counted to current system qty
+          ws.quantity || 0
         ].join(','));
       });
     }
@@ -98,7 +118,7 @@ const InventoryBulk = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success("Stocktake audit CSV template downloaded!");
+    toast.success(_t("Stocktake audit CSV template downloaded!"));
   };
 
   const normalizeKey = (key) => {
@@ -117,18 +137,16 @@ const InventoryBulk = () => {
         const workbook = XLSX.read(data, { type: 'array' });
         const sheetName = workbook.SheetNames[0];
         const sheet = workbook.Sheets[sheetName];
-        
         const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
         
         if (rawRows.length === 0) {
-          toast.error("The uploaded file contains no data rows.");
+          toast.error(_t("The uploaded file contains no data rows."));
           setLoading(false);
           return;
         }
 
         let formatted = [];
         if (activeView === 'product-upload') {
-          // Parse Products
           formatted = rawRows.map((row, idx) => {
             const mapped = {};
             Object.keys(row).forEach(k => {
@@ -156,7 +174,6 @@ const InventoryBulk = () => {
             };
           });
         } else {
-          // Parse Stocktake Audit
           formatted = rawRows.map((row, idx) => {
             const mapped = {};
             Object.keys(row).forEach(k => {
@@ -193,7 +210,7 @@ const InventoryBulk = () => {
         toast.success(`Parsed ${formatted.length} records successfully.`);
       } catch (err) {
         console.error("File parsing error:", err);
-        toast.error("Failed to parse spreadsheet. Please verify format.");
+        toast.error(_t("Failed to parse spreadsheet. Please verify file format."));
       } finally {
         setLoading(false);
       }
@@ -223,7 +240,7 @@ const InventoryBulk = () => {
       if (['csv', 'xlsx', 'xls'].includes(ext)) {
         processFile(droppedFile);
       } else {
-        toast.error("Unsupported file format. Please upload CSV or Excel spreadsheet.");
+        toast.error(_t("Unsupported file format. Please upload CSV or Excel spreadsheet."));
       }
     }
   };
@@ -238,7 +255,7 @@ const InventoryBulk = () => {
     const validRecords = parsedRecords.filter(r => r.isValid).map(r => r.data);
     
     if (validRecords.length === 0) {
-      toast.error("No valid records to submit.");
+      toast.error(_t("No valid records to submit."));
       return;
     }
 
@@ -277,7 +294,7 @@ const InventoryBulk = () => {
       })
       .catch(err => {
         console.error("Bulk upload error:", err);
-        toast.error("Network error during bulk execution.");
+        toast.error(_t("Network error during bulk execution."));
       })
       .finally(() => {
         setImporting(false);
@@ -296,494 +313,452 @@ const InventoryBulk = () => {
   // 1. Render main selection hub
   if (activeView === 'menu') {
     return (
-      <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div className="space-y-6 pb-12 animate-in fade-in-50">
         
         {/* Hub Banner */}
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <div style={{ 
-              width: '44px', height: '44px', borderRadius: '50%',
-              background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.15) 0%, rgba(59, 130, 246, 0.05) 100%)',
-              color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid rgba(34, 211, 238, 0.2)'
-            }}>
-              <Info size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '15px', fontWeight: 700, color: 'var(--text-white)' }}>
-                Inventory Bulk Operations Directory
-              </h3>
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                Bulk import product catalogs or run warehouse stock audits via Excel/CSV spreadsheets.
-              </p>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+              {_t("Bulk Operations & Spreadsheets Hub")}
+            </h1>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+              {_t("Import product master catalogs and run automated warehouse stocktake discrepancy audits via Excel/CSV.")}
+            </p>
           </div>
         </div>
 
         {/* Action Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
           {/* Card 1: Product Upload */}
-          <div 
+          <Card 
             onClick={() => { setActiveView('product-upload'); handleClear(); }}
-            className="bulk-card"
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px 24px',
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              transition: 'all 0.2s ease',
-              boxShadow: 'var(--shadow-sm)'
-            }}
+            className="cursor-pointer border border-neutral-200/80 dark:border-neutral-800 shadow-sm hover:shadow-md hover:border-blue-500 transition-all group"
           >
-            <div style={{
-              width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
-              background: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-blue)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid rgba(59, 130, 246, 0.2)'
-            }}>
-              <Package size={22} />
-            </div>
-            <div>
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '15.5px', fontWeight: 700, color: 'var(--text-white)' }}>
-                Bulk Product Import
-              </h4>
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Upload your product lists. Automatically register SKUs, cost prices, selling margins, and reorder levels.
-              </p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-blue)', marginTop: 'auto' }}>
-              Launch Product Uploader
-              <ChevronRight size={14} />
-            </div>
-          </div>
+            <CardContent className="p-6 flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-3">
+                <div className="h-12 w-12 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-100 dark:border-blue-900/50">
+                  <Package className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                    {_t("Bulk Product Catalog Import")}
+                  </h3>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1.5 leading-relaxed">
+                    {_t("Import multiple master items in one upload. Automatically registers SKU codes, categories, cost prices, selling margins, and reorder alerts.")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 group-hover:translate-x-1 transition-transform pt-2">
+                <span>{_t("Launch Product Uploader")}</span>
+                <ChevronRight className="h-4 w-4" />
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Card 2: Stocktake Audit */}
-          <div 
+          <Card 
             onClick={() => { setActiveView('stocktake-upload'); handleClear(); setSelectedWarehouseId(''); }}
-            className="bulk-card"
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px 24px',
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              transition: 'all 0.2s ease',
-              boxShadow: 'var(--shadow-sm)'
-            }}
+            className="cursor-pointer border border-neutral-200/80 dark:border-neutral-800 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all group"
           >
-            <div style={{
-              width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
-              background: 'rgba(16, 185, 129, 0.1)', color: 'var(--accent-emerald)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid rgba(16, 185, 129, 0.2)'
-            }}>
-              <Warehouse size={22} />
-            </div>
-            <div>
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '15.5px', fontWeight: 700, color: 'var(--text-white)' }}>
-                Bulk Stocktake Audit
-              </h4>
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Reconcile warehouse stock count audits. The system will auto-calculate discrepancies and record adjustments.
-              </p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-emerald)', marginTop: 'auto' }}>
-              Launch Stock Auditor
-              <ChevronRight size={14} />
-            </div>
-          </div>
+            <CardContent className="p-6 flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-3">
+                <div className="h-12 w-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-900/50">
+                  <Warehouse className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                    {_t("Bulk Stocktake & Discrepancy Audit")}
+                  </h3>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1.5 leading-relaxed">
+                    {_t("Reconcile warehouse inventory against physical cycle counts. The system computes discrepancies and commits stock adjustments automatically.")}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 group-hover:translate-x-1 transition-transform pt-2">
+                <span>{_t("Launch Stocktake Auditor")}</span>
+                <ChevronRight className="h-4 w-4" />
+              </div>
+            </CardContent>
+          </Card>
 
         </div>
-        <style dangerouslySetInnerHTML={{__html: `
-          .bulk-card:hover {
-            border-color: var(--accent-cyan) !important;
-            box-shadow: 0 4px 20px rgba(34, 211, 238, 0.08) !important;
-            transform: translateY(-2px);
-          }
-        `}} />
       </div>
     );
   }
 
   // 2. Render Importer screens
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
       
       {/* Back button */}
       <div>
-        <button 
+        <Button 
+          variant="outline" 
+          size="sm"
           onClick={() => { setActiveView('menu'); handleClear(); }}
-          className="modal-btn secondary"
-          style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', fontSize: '13px' }}
+          className="h-8.5 text-xs gap-1.5"
         >
-          <ArrowLeft size={14} />
-          Back to Directory
-        </button>
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>{_t("Back to Bulk Operations Hub")}</span>
+        </Button>
       </div>
 
       {/* Screen Intro */}
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '20px 24px',
-        boxShadow: 'var(--shadow-sm)'
-      }}>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-          {activeView === 'product-upload' ? (
-            <Package size={24} style={{ color: 'var(--accent-blue)' }} />
-          ) : (
-            <Warehouse size={24} style={{ color: 'var(--accent-emerald)' }} />
-          )}
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm">
+        <CardContent className="p-5 flex items-center gap-4">
+          <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 border ${
+            activeView === 'product-upload'
+              ? 'bg-blue-50 text-blue-600 border-blue-100 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-900/50'
+              : 'bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/50'
+          }`}>
+            {activeView === 'product-upload' ? <Package className="h-5 w-5" /> : <Warehouse className="h-5 w-5" />}
+          </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-white)' }}>
-              {activeView === 'product-upload' ? 'Bulk Product Catalog Import' : 'Bulk Stocktake Reconciliation'}
-            </h3>
-            <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+            <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+              {activeView === 'product-upload' ? _t("Bulk Product Catalog Import") : _t("Bulk Warehouse Stocktake Reconciliation")}
+            </h2>
+            <p className="text-xs text-neutral-500 mt-0.5">
               {activeView === 'product-upload' 
-                ? 'Onboard products to your catalog. Register SKU codes, pricing values, and threshold levels.'
-                : 'Match physical counts to system stock levels. Select a warehouse and upload counted sheet.'}
+                ? _t("Upload your product database. Ensure columns match the standard template format.")
+                : _t("Select your target storage facility, download the current stock count sheet, enter physical counts, and re-upload.")}
             </p>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '20px'
-      }}>
-        
-        {/* Template Section */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileSpreadsheet size={16} style={{ color: 'var(--accent-cyan)' }} />
-            {activeView === 'product-upload' ? 'Download Import Template' : 'Configure & Download Current Stock Sheet'}
-          </h4>
-
-          {activeView === 'product-upload' ? (
-            <button 
-              className="modal-btn secondary" 
-              onClick={downloadProductTemplate}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', padding: '6px 12px' }}
-            >
-              <Download size={13} /> Download Product Template (CSV)
-            </button>
-          ) : (
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-              <select 
-                style={{
-                  padding: '6px 12px', background: 'var(--bg-input)', border: '1px solid var(--border)',
-                  color: 'var(--text-primary)', borderRadius: 'var(--radius-sm)', fontSize: '12.5px', outline: 'none'
-                }}
-                value={selectedWarehouseId}
-                onChange={e => { setSelectedWarehouseId(e.target.value); handleClear(); }}
-              >
-                <option value="">Select Warehouse</option>
-                {warehouses.filter(w => w.status === 'Active').map(w => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
-                ))}
-              </select>
-              <button 
-                className="modal-btn secondary" 
-                onClick={downloadStocktakeTemplate}
-                disabled={!selectedWarehouseId}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', padding: '6px 12px' }}
-              >
-                <Download size={13} /> Download Stocktake Sheet
-              </button>
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm">
+        <CardContent className="p-6 space-y-5">
+          
+          {/* Template Section */}
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-neutral-100 dark:border-neutral-800">
+            <div className="flex items-center gap-2">
+              <FileSpreadsheet className="h-4.5 w-4.5 text-cyan-600" />
+              <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                {activeView === 'product-upload' ? _t("Standard CSV Template") : _t("Configure Warehouse & Template")}
+              </span>
             </div>
-          )}
-        </div>
 
-        {/* Drag Dropzone */}
-        {(activeView === 'product-upload' || selectedWarehouseId) && (
-          <>
-            {!file ? (
-              <div 
-                onDragEnter={handleDrag}
-                onDragOver={handleDrag}
-                onDragLeave={handleDrag}
-                onDrop={handleDrop}
-                style={{
-                  border: dragging ? '2px dashed var(--accent-cyan)' : '2px dashed var(--border)',
-                  background: dragging ? 'rgba(34, 211, 238, 0.03)' : 'rgba(255,255,255,0.01)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '36px 20px',
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '12px'
-                }}
-                onClick={() => document.getElementById('inventory-bulk-input').click()}
+            {activeView === 'product-upload' ? (
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={downloadProductTemplate}
+                className="h-8 text-xs gap-1.5"
               >
-                <input 
-                  id="inventory-bulk-input"
-                  type="file" 
-                  accept=".csv, .xlsx, .xls" 
-                  style={{ display: 'none' }} 
-                  onChange={handleFileInput}
-                />
-                <Upload size={36} style={{ color: dragging ? 'var(--accent-cyan)' : 'var(--text-muted)' }} />
-                <div>
-                  <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Drag and drop your spreadsheet here, or <span style={{ color: 'var(--accent-cyan)' }}>browse</span>
-                  </p>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
-                    Supports CSV, XLSX, XLS formats up to 10MB
-                  </p>
-                </div>
-              </div>
+                <Download className="h-3.5 w-3.5" />
+                <span>{_t("Download Sample Template")}</span>
+              </Button>
             ) : (
-              <div style={{
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                padding: '16px 20px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <FileSpreadsheet size={24} style={{ color: 'var(--accent-cyan)' }} />
-                  <div>
-                    <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '13.5px', display: 'block' }}>{file.name}</span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{(file.size / 1024).toFixed(1)} KB</span>
-                  </div>
-                </div>
-                <button 
-                  className="modal-btn secondary" 
-                  onClick={handleClear}
-                  style={{ fontSize: '12px', padding: '6px 12px' }}
-                  disabled={loading || importing}
+              <div className="flex items-center gap-2 flex-wrap">
+                <select 
+                  value={selectedWarehouseId}
+                  onChange={e => { setSelectedWarehouseId(e.target.value); handleClear(); }}
+                  className="h-8 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
                 >
-                  Clear File
-                </button>
+                  <option value="">{_t("Select Target Warehouse")}</option>
+                  {warehouses.filter(w => w.status === 'Active').map(w => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={downloadStocktakeTemplate}
+                  disabled={!selectedWarehouseId}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{_t("Download Stocktake Sheet")}</span>
+                </Button>
               </div>
             )}
-          </>
-        )}
+          </div>
 
-        {/* Import Summary */}
-        {importSummary && (
-          <div style={{
-            background: importSummary.success ? 'rgba(16, 185, 129, 0.05)' : 'rgba(239, 68, 68, 0.05)',
-            border: importSummary.success ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid rgba(239, 68, 68, 0.2)',
-            borderRadius: 'var(--radius-md)',
-            padding: '20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {importSummary.success ? (
-                <CheckCircle size={20} style={{ color: 'var(--accent-green)' }} />
+          {/* Drag Dropzone */}
+          {(activeView === 'product-upload' || selectedWarehouseId) && (
+            <>
+              {!file ? (
+                <div 
+                  onDragEnter={handleDrag}
+                  onDragOver={handleDrag}
+                  onDragLeave={handleDrag}
+                  onDrop={handleDrop}
+                  onClick={() => document.getElementById('inventory-bulk-input').click()}
+                  className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-3 ${
+                    dragging 
+                      ? 'border-blue-500 bg-blue-50/20 dark:bg-blue-950/20' 
+                      : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 bg-neutral-50/50 dark:bg-neutral-900/30'
+                  }`}
+                >
+                  <input 
+                    id="inventory-bulk-input"
+                    type="file" 
+                    accept=".csv, .xlsx, .xls" 
+                    className="hidden" 
+                    onChange={handleFileInput}
+                  />
+                  <div className="h-12 w-12 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500">
+                    <Upload className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                      {_t("Drag and drop your spreadsheet here, or")} <span className="text-blue-600 underline">{_t("browse")}</span>
+                    </p>
+                    <p className="text-[11px] text-neutral-400 mt-1">
+                      {_t("Supports CSV, XLSX, and XLS formats up to 10MB")}
+                    </p>
+                  </div>
+                </div>
               ) : (
-                <XCircle size={20} style={{ color: 'var(--accent-red)' }} />
-              )}
-              <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#fff' }}>
-                {importSummary.success ? 'Bulk Execution Successful' : 'Execution Failed'}
-              </h4>
-            </div>
-            {importSummary.success ? (
-              <div>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  {activeView === 'product-upload' 
-                    ? `Successfully imported ${importSummary.importedCount} products into the catalog.`
-                    : `Successfully adjusted stock for ${importSummary.importedCount} products with discrepancies.`}
-                </p>
-                {importSummary.errorsCount > 0 && (
-                  <div style={{ marginTop: '12px' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-orange)', display: 'block', marginBottom: '6px' }}>
-                      ⚠️ Skipped rows ({importSummary.errorsCount}):
-                    </span>
-                    <div style={{ 
-                      maxHeight: '120px', overflow: 'auto', fontSize: '11.5px', color: 'var(--text-muted)',
-                      background: 'rgba(0,0,0,0.1)', padding: '10px', borderRadius: 'var(--radius-sm)',
-                      display: 'flex', flexDirection: 'column', gap: '4px'
-                    }}>
-                      {importSummary.errorDetails.map((err, idx) => <div key={idx}>• {err}</div>)}
+                <div className="p-4 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 flex justify-between items-center">
+                  <div className="flex items-center gap-3">
+                    <FileSpreadsheet className="h-5 w-5 text-blue-600" />
+                    <div>
+                      <span className="font-semibold text-neutral-900 dark:text-neutral-100 text-xs block">
+                        {file.name}
+                      </span>
+                      <span className="text-[11px] text-neutral-400 font-mono">
+                        {(file.size / 1024).toFixed(1)} {_t("KB")}
+                      </span>
                     </div>
                   </div>
-                )}
-              </div>
-            ) : (
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>Error Details: {importSummary.error}</p>
-            )}
-          </div>
-        )}
-
-        {/* Validation Stats */}
-        {parsedRecords.length > 0 && (
-          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: '20px' }}>
-            <div style={{ flex: 1, minWidth: '140px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block', textTransform: 'uppercase' }}>Rows Processed</span>
-              <span style={{ fontSize: '20px', fontWeight: 800, color: '#fff', marginTop: '4px', display: 'block' }}>{parsedRecords.length}</span>
-            </div>
-            <div style={{ flex: 1, minWidth: '140px', background: 'rgba(16, 185, 129, 0.02)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 600, display: 'block', textTransform: 'uppercase' }}>Valid Rows</span>
-              <span style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-green)', marginTop: '4px', display: 'block' }}>{validCount}</span>
-            </div>
-            <div style={{ flex: 1, minWidth: '140px', background: invalidCount > 0 ? 'rgba(239, 68, 68, 0.02)' : 'rgba(255,255,255,0.01)', border: invalidCount > 0 ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
-              <span style={{ fontSize: '11px', color: invalidCount > 0 ? 'var(--accent-red)' : 'var(--text-muted)', fontWeight: 600, display: 'block', textTransform: 'uppercase' }}>Invalid Rows</span>
-              <span style={{ fontSize: '20px', fontWeight: 800, color: invalidCount > 0 ? 'var(--accent-red)' : '#fff', marginTop: '4px', display: 'block' }}>{invalidCount}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Submit Actions */}
-        {parsedRecords.length > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-            <button className="modal-btn secondary" onClick={handleClear} disabled={importing}>Cancel</button>
-            <button 
-              className="add-lead-btn" 
-              onClick={handleConfirmImport}
-              disabled={validCount === 0 || importing}
-              style={{ background: 'var(--accent-cyan)', color: '#000', gap: '6px', fontWeight: 700 }}
-            >
-              {importing ? (
-                <><RefreshCw size={14} className="spin" /> Committing changes...</>
-              ) : (
-                <><CheckCircle size={14} /> Submit ({validCount} Valid Rows)</>
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={handleClear}
+                    disabled={loading || importing}
+                    className="h-8 text-xs text-neutral-500 hover:text-neutral-900"
+                  >
+                    {_t("Clear File")}
+                  </Button>
+                </div>
               )}
-            </button>
-          </div>
-        )}
+            </>
+          )}
 
-      </div>
+          {/* Import Summary */}
+          {importSummary && (
+            <div className={`p-4 rounded-lg border text-xs space-y-2 ${
+              importSummary.success 
+                ? 'bg-emerald-50/50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/20 dark:border-emerald-900 dark:text-emerald-200' 
+                : 'bg-red-50/50 border-red-200 text-red-900 dark:bg-red-950/20 dark:border-red-900 dark:text-red-200'
+            }`}>
+              <div className="flex items-center gap-2 font-semibold">
+                {importSummary.success ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <XCircle className="h-4 w-4 text-red-600" />
+                )}
+                <span>{importSummary.success ? _t("Bulk Execution Successful") : _t("Execution Failed")}</span>
+              </div>
+              <p className="text-xs">
+                {importSummary.success ? (
+                  activeView === 'product-upload' 
+                    ? `Successfully registered ${importSummary.importedCount} products into the catalog.`
+                    : `Successfully adjusted inventory for ${importSummary.importedCount} products with discrepancies.`
+                ) : (
+                  `Error Details: ${importSummary.error}`
+                )}
+              </p>
+            </div>
+          )}
+
+          {/* Validation Stats */}
+          {parsedRecords.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+              <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+                <span className="text-[11px] font-medium text-neutral-500 uppercase">{_t("Rows Processed")}</span>
+                <span className="text-xl font-bold text-neutral-900 dark:text-neutral-100 block mt-0.5">
+                  {parsedRecords.length}
+                </span>
+              </div>
+              <div className="p-3 rounded-lg border border-emerald-200 bg-emerald-50/30 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 uppercase">{_t("Valid Rows")}</span>
+                <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 block mt-0.5">
+                  {validCount}
+                </span>
+              </div>
+              <div className={`p-3 rounded-lg border ${
+                invalidCount > 0 
+                  ? 'border-red-200 bg-red-50/30 dark:border-red-900/50 dark:bg-red-950/20' 
+                  : 'border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30'
+              }`}>
+                <span className={`text-[11px] font-medium uppercase ${invalidCount > 0 ? 'text-red-700 dark:text-red-400' : 'text-neutral-500'}`}>
+                  {_t("Invalid Rows")}
+                </span>
+                <span className={`text-xl font-bold block mt-0.5 ${invalidCount > 0 ? 'text-red-700 dark:text-red-400' : 'text-neutral-900 dark:text-neutral-100'}`}>
+                  {invalidCount}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Submit Actions */}
+          {parsedRecords.length > 0 && (
+            <div className="flex justify-end gap-2 pt-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleClear} 
+                disabled={importing}
+                className="h-8.5 text-xs"
+              >
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                size="sm" 
+                onClick={handleConfirmImport}
+                disabled={validCount === 0 || importing}
+                className="h-8.5 px-4 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 gap-1.5"
+              >
+                {importing ? (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>{_t("Committing changes...")}</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{_t("Commit (")}{validCount} {_t("Valid Rows)")}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
+
+        </CardContent>
+      </Card>
 
       {/* Validation Preview Grid */}
       {parsedRecords.length > 0 && (
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px'
-        }}>
-          <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <ChevronRight size={16} style={{ color: 'var(--accent-cyan)' }} /> Previewing Parsed File Rows
-          </h4>
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm overflow-hidden">
+          <CardHeader className="p-4 border-b border-neutral-100 dark:border-neutral-800 flex flex-row items-center justify-between">
+            <CardTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+              {_t("Parsed Spreadsheet Verification Preview")}
+            </CardTitle>
+            <span className="text-xs text-neutral-500">
+              {_t("Showing")} {parsedRecords.length} {_t("rows")}
+            </span>
+          </CardHeader>
 
-          <div className="table-wrapper" style={{ borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', overflowX: 'auto' }}>
-            <table className="leads-table">
-              <thead>
-                {activeView === 'product-upload' ? (
-                  <tr>
-                    <th style={{ width: '60px' }}>Row</th>
-                    <th>Status</th>
-                    <th>Product Name</th>
-                    <th>SKU</th>
-                    <th>Category</th>
-                    <th>Pricing (Cost / Sale)</th>
-                    <th>Alert Messages</th>
-                  </tr>
-                ) : (
-                  <tr>
-                    <th style={{ width: '60px' }}>Row</th>
-                    <th>Status</th>
-                    <th>Product Name</th>
-                    <th>SKU</th>
-                    <th style={{ textAlign: 'center' }}>System Stock</th>
-                    <th style={{ textAlign: 'center' }}>Physical Count</th>
-                    <th style={{ textAlign: 'center' }}>Discrepancy</th>
-                    <th>Alert Messages</th>
-                  </tr>
-                )}
-              </thead>
-              <tbody>
-                {parsedRecords.map((record, index) => {
-                  const discrepancy = activeView === 'stocktake-upload' 
-                    ? record.data.quantity - record.meta.system_qty 
-                    : 0;
-
-                  return (
-                    <tr 
-                      key={index} 
-                      style={{ 
-                        background: record.isValid ? 'transparent' : 'rgba(239, 68, 68, 0.03)',
-                        borderLeft: record.isValid ? '3px solid transparent' : '3px solid var(--accent-red)'
-                      }}
-                    >
-                      <td style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-muted)' }}>#{record.rowNum}</td>
-                      <td>
-                        <span style={{
-                          padding: '2px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: 600,
-                          background: record.isValid ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                          color: record.isValid ? 'var(--accent-green)' : 'var(--accent-red)',
-                          border: `1px solid ${record.isValid ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`
-                        }}>
-                          {record.isValid ? 'Valid' : 'Invalid'}
-                        </span>
-                      </td>
-
-                      {activeView === 'product-upload' ? (
-                        <>
-                          <td style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-white)' }}>{record.data.name || '—'}</td>
-                          <td style={{ fontSize: '12.5px', fontWeight: 500, color: 'var(--accent-cyan)' }}>{record.data.sku || '—'}</td>
-                          <td style={{ fontSize: '12.5px' }}>{record.data.category}</td>
-                          <td style={{ fontSize: '12.5px' }}>
-                            Cost: {record.data.cost_price.toFixed(2)} | Sale: {record.data.sale_price.toFixed(2)}
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-white)' }}>{record.meta.product_name}</td>
-                          <td style={{ fontSize: '12.5px', fontWeight: 500, color: 'var(--accent-cyan)' }}>{record.meta.product_sku || '—'}</td>
-                          <td style={{ fontSize: '12.5px', textAlign: 'center' }}>{record.meta.system_qty}</td>
-                          <td style={{ fontSize: '12.5px', textAlign: 'center', fontWeight: 600 }}>{record.data.quantity}</td>
-                          <td style={{ 
-                            fontSize: '12.5px', textAlign: 'center', fontWeight: 700,
-                            color: discrepancy > 0 ? 'var(--accent-green)' : (discrepancy < 0 ? 'var(--accent-red)' : 'var(--text-muted)') 
-                          }}>
-                            {discrepancy > 0 ? `+${discrepancy}` : discrepancy}
-                          </td>
-                        </>
-                      )}
-
-                      <td style={{ fontSize: '12px' }}>
-                        {record.isValid ? (
-                          <span style={{ color: 'var(--text-muted)' }}>Verification passed</span>
-                        ) : (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            {record.errors.map((err, errIdx) => (
-                              <span key={errIdx} style={{ color: 'var(--accent-red)', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
-                                <AlertTriangle size={11} /> {err}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-200/80 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400">
+                  {activeView === 'product-upload' ? (
+                    <tr>
+                      <th className="py-2.5 px-4 font-semibold w-12">{_t("Row")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Status")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Product Name")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("SKU")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Category")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Cost / Sale Price")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Validation Notes")}</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                  ) : (
+                    <tr>
+                      <th className="py-2.5 px-4 font-semibold w-12">{_t("Row")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Status")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Product Name")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("SKU")}</th>
+                      <th className="py-2.5 px-4 font-semibold text-center">{_t("System Stock")}</th>
+                      <th className="py-2.5 px-4 font-semibold text-center">{_t("Physical Count")}</th>
+                      <th className="py-2.5 px-4 font-semibold text-center">{_t("Discrepancy")}</th>
+                      <th className="py-2.5 px-4 font-semibold">{_t("Validation Notes")}</th>
+                    </tr>
+                  )}
+                </thead>
+                <tbody className="divide-y divide-neutral-200/60 dark:divide-neutral-800/60 text-neutral-700 dark:text-neutral-300">
+                  {parsedRecords.map((record, index) => {
+                    const discrepancy = activeView === 'stocktake-upload' 
+                      ? record.data.quantity - record.meta.system_qty 
+                      : 0;
+
+                    return (
+                      <tr 
+                        key={index} 
+                        className={`hover:bg-neutral-50/60 dark:hover:bg-neutral-900/40 transition-colors ${
+                          !record.isValid ? 'bg-red-50/30 dark:bg-red-950/20' : ''
+                        }`}
+                      >
+                        <td className="py-2.5 px-4 font-mono font-medium text-neutral-500">
+                          #{record.rowNum}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <Badge 
+                            variant="outline" 
+                            className={`text-[10px] px-2 py-0.5 border ${
+                              record.isValid 
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' 
+                                : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-800'
+                            }`}
+                          >
+                            {record.isValid ? _t("Valid") : _t("Invalid")}
+                          </Badge>
+                        </td>
+
+                        {activeView === 'product-upload' ? (
+                          <>
+                            <td className="py-2.5 px-4 font-semibold text-neutral-900 dark:text-neutral-100">
+                              {record.data.name || '—'}
+                            </td>
+                            <td className="py-2.5 px-4 font-mono text-[11px] text-cyan-700 dark:text-cyan-400">
+                              {record.data.sku || '—'}
+                            </td>
+                            <td className="py-2.5 px-4">
+                              {record.data.category}
+                            </td>
+                            <td className="py-2.5 px-4 font-mono">
+                              {_t("Cost:")} {record.data.cost_price.toFixed(2)} {_t("| Sale:")} {record.data.sale_price.toFixed(2)}
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="py-2.5 px-4 font-semibold text-neutral-900 dark:text-neutral-100">
+                              {record.meta.product_name}
+                            </td>
+                            <td className="py-2.5 px-4 font-mono text-[11px] text-cyan-700 dark:text-cyan-400">
+                              {record.meta.product_sku || '—'}
+                            </td>
+                            <td className="py-2.5 px-4 text-center font-medium">
+                              {record.meta.system_qty}
+                            </td>
+                            <td className="py-2.5 px-4 text-center font-bold">
+                              {record.data.quantity}
+                            </td>
+                            <td className="py-2.5 px-4 text-center font-bold">
+                              <span className={discrepancy > 0 ? 'text-emerald-600' : discrepancy < 0 ? 'text-red-600' : 'text-neutral-400'}>
+                                {discrepancy > 0 ? `+${discrepancy}` : discrepancy}
+                              </span>
+                            </td>
+                          </>
+                        )}
+
+                        <td className="py-2.5 px-4">
+                          {record.isValid ? (
+                            <span className="text-neutral-400">{_t("Passed")}</span>
+                          ) : (
+                            <div className="space-y-0.5">
+                              {record.errors.map((err, errIdx) => (
+                                <span key={errIdx} className="text-red-600 dark:text-red-400 flex items-center gap-1 font-medium text-[11px]">
+                                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                                  <span>{err}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
     </div>

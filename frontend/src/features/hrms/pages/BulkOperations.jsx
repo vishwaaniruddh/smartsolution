@@ -7,8 +7,13 @@ import {
   XCircle, ChevronRight, RefreshCw, Info, ArrowLeft, Users, 
   Clock, Wallet, CalendarRange, Lock
 } from 'lucide-react';
+import { Card, CardContent } from '../../../components/ui/card';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const BulkOperations = () => {
+  const { t: _t } = useI18n();
   const { toast, tenantId } = useHRMS();
 
   // View state: 'menu' (4-grid directory) or 'employee-upload'
@@ -45,7 +50,7 @@ const BulkOperations = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success("CSV template downloaded!");
+    toast.success(_t("CSV template downloaded!"));
   };
 
   const normalizeKey = (key) => {
@@ -79,7 +84,7 @@ const BulkOperations = () => {
         const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
         
         if (rawRows.length === 0) {
-          toast.error("The selected file contains no records.");
+          toast.error(_t("The selected file contains no records."));
           setLoading(false);
           return;
         }
@@ -130,7 +135,7 @@ const BulkOperations = () => {
         toast.success(`Successfully parsed ${formatted.length} records.`);
       } catch (err) {
         console.error("File processing error:", err);
-        toast.error("Failed to parse file. Please verify format and contents.");
+        toast.error(_t("Failed to parse file. Please verify format and contents."));
       } finally {
         setLoading(false);
       }
@@ -160,7 +165,7 @@ const BulkOperations = () => {
       if (['csv', 'xlsx', 'xls'].includes(ext)) {
         processFile(droppedFile);
       } else {
-        toast.error("Unsupported file type. Please upload CSV or Excel.");
+        toast.error(_t("Unsupported file type. Please upload CSV or Excel."));
       }
     }
   };
@@ -175,7 +180,7 @@ const BulkOperations = () => {
     const validRecords = parsedRecords.filter(r => r.isValid).map(r => r.data);
     
     if (validRecords.length === 0) {
-      toast.error("No valid records to import.");
+      toast.error(_t("No valid records to import."));
       return;
     }
 
@@ -210,7 +215,7 @@ const BulkOperations = () => {
       })
       .catch(err => {
         console.error("Import error:", err);
-        toast.error("Network or server error during import.");
+        toast.error(_t("Network or server error during import."));
       })
       .finally(() => {
         setImporting(false);
@@ -229,401 +234,244 @@ const BulkOperations = () => {
   // Render Directory Menu View
   if (activeView === 'menu') {
     return (
-      <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div className="space-y-6 pb-12 animate-in fade-in-50">
         
         {/* Intro */}
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          boxShadow: 'var(--shadow-sm)'
-        }}>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
-            <div style={{ 
-              width: '44px', height: '44px', borderRadius: '50%',
-              background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.15) 0%, rgba(59, 130, 246, 0.05) 100%)',
-              color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid rgba(34, 211, 238, 0.2)', flexShrink: 0
-            }}>
-              <Info size={20} />
-            </div>
-            <div>
-              <h3 style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-white)' }}>
-                Bulk Operations Hub
-              </h3>
-              <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                Select a bulk task below to execute system-wide calculations, batch import raw data spreadsheets, or run high-volume modifications.
-              </p>
-            </div>
-          </div>
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Bulk Operations Hub")}
+          </h2>
+          <p className="text-xs text-neutral-500 mt-1">
+            {_t("Execute batch actions, raw spreadsheet imports, and workforce data migrations.")}
+          </p>
         </div>
 
         {/* 4-Grid Operations */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '24px',
-          marginTop: '8px'
-        }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           
           {/* Card 1: Bulk Employee Upload (Active) */}
-          <div 
+          <Card 
             onClick={() => setActiveView('employee-upload')}
-            className="bulk-card"
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px 24px',
-              cursor: 'pointer',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              transition: 'all 0.2s ease',
-              boxShadow: 'var(--shadow-sm)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}
+            className="border border-neutral-200/80 dark:border-neutral-800 shadow-2xs hover:shadow-md hover:border-neutral-400 dark:hover:border-neutral-600 transition-all cursor-pointer group"
           >
-            <div style={{
-              width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
-              background: 'rgba(34, 211, 238, 0.1)', color: 'var(--accent-cyan)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid rgba(34, 211, 238, 0.2)'
-            }}>
-              <Users size={22} />
-            </div>
-            <div>
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '15.5px', fontWeight: 700, color: 'var(--text-white)' }}>
-                Bulk Employee Import
-              </h4>
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                Batch onboard your team. Upload CSV/Excel templates, validate rows, resolve designations, and seed leave structures.
-              </p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--accent-cyan)', marginTop: 'auto' }}>
-              Launch Operation
-              <ChevronRight size={14} />
-            </div>
-          </div>
+            <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-3">
+                <div className="w-10 h-10 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-700">
+                  <Users size={20} />
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-neutral-900 dark:text-white group-hover:text-neutral-950 dark:group-hover:text-white">
+                    {_t("Bulk Employee Import")}
+                  </h4>
+                  <p className="text-xs text-neutral-500 mt-1.5 leading-relaxed">
+                    {_t("Batch onboard your team. Upload CSV/Excel templates, validate rows, resolve designations, and seed leave structures.")}
+                  </p>
+                </div>
+              </div>
 
-          {/* Card 2: Bulk Attendance Logs (Locked) */}
-          <div 
-            className="bulk-card-disabled"
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              boxShadow: 'var(--shadow-sm)',
-              opacity: 0.6,
-              position: 'relative'
-            }}
-          >
-            <div style={{
-              position: 'absolute', top: '16px', right: '16px',
-              background: 'rgba(255,255,255,0.05)', borderRadius: '10px',
-              padding: '2px 8px', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid var(--border)'
-            }}>
-              <Lock size={10} />
-              Planned
-            </div>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
-              background: 'rgba(255, 255, 255, 0.03)', color: 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid var(--border)'
-            }}>
-              <Clock size={22} />
-            </div>
-            <div>
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '15.5px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                Bulk Attendance Imports
-              </h4>
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                Sync biometric punch files. Automate daily attendance statuses, late calculations, and overtime computations.
-              </p>
-            </div>
-          </div>
+              <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs font-semibold text-neutral-900 dark:text-white group-hover:translate-x-0.5 transition-transform">
+                <span>{_t("Launch Operation")}</span>
+                <ChevronRight size={14} />
+              </div>
+            </CardContent>
+          </Card>
 
-          {/* Card 3: Bulk Payroll Runs (Locked) */}
-          <div 
-            className="bulk-card-disabled"
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              boxShadow: 'var(--shadow-sm)',
-              opacity: 0.6,
-              position: 'relative'
-            }}
-          >
-            <div style={{
-              position: 'absolute', top: '16px', right: '16px',
-              background: 'rgba(255,255,255,0.05)', borderRadius: '10px',
-              padding: '2px 8px', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid var(--border)'
-            }}>
-              <Lock size={10} />
-              Planned
-            </div>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
-              background: 'rgba(255, 255, 255, 0.03)', color: 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid var(--border)'
-            }}>
-              <Wallet size={22} />
-            </div>
-            <div>
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '15.5px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                Batch Payroll Calculations
-              </h4>
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                Process monthly pay slips. Batch audit deductions, allowances, and compile structural payroll registers.
-              </p>
-            </div>
-          </div>
+          {/* Card 2: Bulk Attendance Logs (Planned) */}
+          <Card className="border border-neutral-200/60 dark:border-neutral-800 shadow-2xs opacity-60 relative">
+            <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 border border-neutral-200 dark:border-neutral-700">
+                    <Clock size={20} />
+                  </div>
+                  <Badge variant="outline" className="text-[10px] gap-1 text-neutral-500">
+                    <Lock size={10} /> {_t("Planned")}
+                  </Badge>
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-neutral-600 dark:text-neutral-400">
+                    {_t("Bulk Attendance Logs")}
+                  </h4>
+                  <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
+                    {_t("Sync biometric punch files. Automate daily attendance statuses, late calculations, and overtime computations.")}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-          {/* Card 4: Bulk Leave Allocations (Locked) */}
-          <div 
-            className="bulk-card-disabled"
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-lg)',
-              padding: '28px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              boxShadow: 'var(--shadow-sm)',
-              opacity: 0.6,
-              position: 'relative'
-            }}
-          >
-            <div style={{
-              position: 'absolute', top: '16px', right: '16px',
-              background: 'rgba(255,255,255,0.05)', borderRadius: '10px',
-              padding: '2px 8px', fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', gap: '4px', border: '1px solid var(--border)'
-            }}>
-              <Lock size={10} />
-              Planned
-            </div>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
-              background: 'rgba(255, 255, 255, 0.03)', color: 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              border: '1px solid var(--border)'
-            }}>
-              <CalendarRange size={22} />
-            </div>
-            <div>
-              <h4 style={{ margin: '0 0 8px 0', fontSize: '15.5px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                Leave Calendar Reset
-              </h4>
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                Adjust leave balances, run calendar renewals, and apply company holiday allocations for the entire workforce.
-              </p>
-            </div>
-          </div>
+          {/* Card 3: Bulk Payroll Runs (Planned) */}
+          <Card className="border border-neutral-200/60 dark:border-neutral-800 shadow-2xs opacity-60 relative">
+            <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 border border-neutral-200 dark:border-neutral-700">
+                    <Wallet size={20} />
+                  </div>
+                  <Badge variant="outline" className="text-[10px] gap-1 text-neutral-500">
+                    <Lock size={10} /> {_t("Planned")}
+                  </Badge>
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-neutral-600 dark:text-neutral-400">
+                    {_t("Batch Payroll Calculations")}
+                  </h4>
+                  <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
+                    {_t("Process monthly pay slips. Batch audit deductions, allowances, and compile structural payroll registers.")}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Card 4: Bulk Leave Allocations (Planned) */}
+          <Card className="border border-neutral-200/60 dark:border-neutral-800 shadow-2xs opacity-60 relative">
+            <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400 border border-neutral-200 dark:border-neutral-700">
+                    <CalendarRange size={20} />
+                  </div>
+                  <Badge variant="outline" className="text-[10px] gap-1 text-neutral-500">
+                    <Lock size={10} /> {_t("Planned")}
+                  </Badge>
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-neutral-600 dark:text-neutral-400">
+                    {_t("Leave Calendar Reset")}
+                  </h4>
+                  <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
+                    {_t("Adjust leave balances, run calendar renewals, and apply company holiday allocations for the entire workforce.")}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
         </div>
-
-        {/* Hover CSS injector */}
-        <style dangerouslySetInnerHTML={{__html: `
-          .bulk-card:hover {
-            border: 1px solid var(--accent-cyan) !important;
-            box-shadow: 0 4px 20px rgba(34, 211, 238, 0.1) !important;
-            transform: translateY(-3px);
-          }
-        `}} />
       </div>
     );
   }
 
   // Render Employee Upload Sub-View
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
       
-      {/* Navigation Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <button 
-          onClick={() => { setActiveView('menu'); handleClear(); }}
-          className="modal-btn secondary"
-          style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', fontSize: '13px' }}
-        >
-          <ArrowLeft size={14} />
-          Back to Operations
-        </button>
-      </div>
-
-      {/* Intro info box */}
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '20px 24px',
-        boxShadow: 'var(--shadow-sm)'
-      }}>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-          <Users size={24} style={{ color: 'var(--accent-cyan)' }} />
-          <div>
-            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-white)' }}>
-              Bulk Employee Import
-            </h3>
-            <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-              Fill out the required employee parameters in Excel/CSV layout and import them in one operation.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px' }}>
-        
-        {/* Upload Dropzone Card */}
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px'
-        }}>
-          
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <FileSpreadsheet size={16} style={{ color: 'var(--accent-cyan)' }} />
-              Upload Source Spreadsheet File
-            </h3>
-            <button 
-              className="modal-btn secondary" 
-              onClick={downloadCSVTemplate}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', padding: '6px 12px' }}
+      {/* Navigation & Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Button 
+              variant="outline"
+              size="sm"
+              onClick={() => { setActiveView('menu'); handleClear(); }}
+              className="h-8 gap-1.5 text-xs text-neutral-600 dark:text-neutral-300"
             >
-              <Download size={13} />
-              Download CSV Template
-            </button>
+              <ArrowLeft size={13} />
+              {_t("Operations")}
+            </Button>
+            <h2 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+              {_t("Bulk Employee Import")}
+            </h2>
           </div>
+          <p className="text-xs text-neutral-500 mt-1">
+            {_t("Fill out the employee parameters in Excel/CSV layout and import them in one operation.")}
+          </p>
+        </div>
 
+        <Button 
+          variant="outline"
+          size="sm"
+          onClick={downloadCSVTemplate}
+          className="gap-1.5 text-xs font-medium"
+        >
+          <Download size={13} />
+          {_t("Download CSV Template")}
+        </Button>
+      </div>
+
+      {/* Upload Dropzone Card */}
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-2xs">
+        <CardContent className="p-6 space-y-5">
           {!file ? (
             <div 
               onDragEnter={handleDrag}
               onDragOver={handleDrag}
               onDragLeave={handleDrag}
               onDrop={handleDrop}
-              style={{
-                border: dragging ? '2px dashed var(--accent-cyan)' : '2px dashed var(--border)',
-                background: dragging ? 'rgba(34, 211, 238, 0.03)' : 'rgba(255,255,255,0.01)',
-                borderRadius: 'var(--radius-md)',
-                padding: '40px 20px',
-                textAlign: 'center',
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '12px'
-              }}
               onClick={() => document.getElementById('bulk-file-input').click()}
+              className={`border-2 border-dashed rounded-lg p-10 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-3 ${
+                dragging
+                  ? 'border-neutral-900 bg-neutral-100/50 dark:border-white dark:bg-neutral-800/50'
+                  : 'border-neutral-300 dark:border-neutral-700 hover:border-neutral-400 dark:hover:border-neutral-600 bg-neutral-50/50 dark:bg-neutral-900/50'
+              }`}
             >
               <input 
                 id="bulk-file-input"
                 type="file" 
                 accept=".csv, .xlsx, .xls" 
-                style={{ display: 'none' }} 
+                className="hidden"
                 onChange={handleFileInput}
               />
-              <Upload size={36} style={{ color: dragging ? 'var(--accent-cyan)' : 'var(--text-muted)' }} />
+              <div className="w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700">
+                <Upload size={22} />
+              </div>
               <div>
-                <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Drag and drop your file here, or <span style={{ color: 'var(--accent-cyan)' }}>browse</span>
+                <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100">
+                  {_t("Drag and drop your file here, or")} <span className="font-semibold underline underline-offset-2">{_t("browse")}</span>
                 </p>
-                <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
-                  Supports CSV, XLSX, XLS up to 10MB
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  {_t("Supports CSV, XLSX, XLS files up to 10MB")}
                 </p>
               </div>
             </div>
           ) : (
-            <div style={{
-              background: 'rgba(255,255,255,0.02)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-md)',
-              padding: '16px 20px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <FileSpreadsheet size={24} style={{ color: 'var(--accent-cyan)' }} />
+            <div className="flex items-center justify-between p-4 bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 rounded-lg">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-neutral-200/70 dark:bg-neutral-700 flex items-center justify-center text-neutral-800 dark:text-neutral-100">
+                  <FileSpreadsheet size={20} />
+                </div>
                 <div>
-                  <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '13.5px', display: 'block' }}>{file.name}</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{(file.size / 1024).toFixed(1)} KB</span>
+                  <span className="text-sm font-semibold text-neutral-900 dark:text-white block">{file.name}</span>
+                  <span className="text-xs text-neutral-500">{(file.size / 1024).toFixed(1)} {_t("KB")}</span>
                 </div>
               </div>
-              <button 
-                className="modal-btn secondary" 
+              <Button 
+                variant="outline"
+                size="sm"
                 onClick={handleClear}
-                style={{ fontSize: '12px', padding: '6px 12px' }}
                 disabled={loading || importing}
+                className="text-xs"
               >
-                Clear File
-              </button>
+                {_t("Clear File")}
+              </Button>
             </div>
           )}
 
+          {/* Import Summary Results */}
           {importSummary && (
-            <div style={{
-              background: importSummary.success ? 'rgba(16, 185, 129, 0.05)' : 'rgba(239, 68, 68, 0.05)',
-              border: importSummary.success ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid rgba(239, 68, 68, 0.2)',
-              borderRadius: 'var(--radius-md)',
-              padding: '20px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className={`p-4 rounded-lg border text-xs space-y-2 ${
+              importSummary.success 
+                ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+            }`}>
+              <div className="flex items-center gap-2 font-semibold">
                 {importSummary.success ? (
-                  <CheckCircle size={20} style={{ color: 'var(--accent-green)' }} />
+                  <CheckCircle size={16} className="text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <XCircle size={20} style={{ color: 'var(--accent-red)' }} />
+                  <XCircle size={16} className="text-rose-600 dark:text-rose-400" />
                 )}
-                <h4 style={{ margin: 0, fontSize: '14.5px', fontWeight: 700, color: '#fff' }}>
-                  {importSummary.success ? 'Import Completed Successfully' : 'Import Failed'}
-                </h4>
+                <span>{importSummary.success ? _t("Import Completed Successfully") : _t("Import Failed")}</span>
               </div>
               {importSummary.success ? (
                 <div>
-                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                    Successfully imported <strong>{importSummary.imported}</strong> employees.
-                  </p>
+                  <p>{_t("Successfully imported")} <strong>{importSummary.imported}</strong> {_t("employees.")}</p>
                   {importSummary.errorsCount > 0 && (
-                    <div style={{ marginTop: '12px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-orange)', display: 'block', marginBottom: '6px' }}>
-                        ⚠️ Warning: {importSummary.errorsCount} rows had errors and were skipped:
+                    <div className="mt-2 pt-2 border-t border-emerald-200 dark:border-emerald-800 space-y-1">
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">
+                        {_t("⚠️ Warning:")} {importSummary.errorsCount} {_t("rows had errors and were skipped:")}
                       </span>
-                      <div style={{ 
-                        maxHeight: '120px', 
-                        overflow: 'auto', 
-                        fontSize: '11.5px', 
-                        color: 'var(--text-muted)',
-                        background: 'rgba(0,0,0,0.1)',
-                        padding: '10px',
-                        borderRadius: 'var(--radius-sm)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '4px'
-                      }}>
+                      <div className="max-h-24 overflow-y-auto space-y-0.5 text-[11px] opacity-90">
                         {importSummary.errorDetails.map((err, idx) => (
                           <div key={idx}>• {err}</div>
                         ))}
@@ -632,167 +480,155 @@ const BulkOperations = () => {
                   )}
                 </div>
               ) : (
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  Error: {importSummary.error}
-                </p>
+                <p>{_t("Error:")} {importSummary.error}</p>
               )}
             </div>
           )}
 
+          {/* Stats Bar */}
           {parsedRecords.length > 0 && (
-            <div style={{
-              display: 'flex',
-              gap: '16px',
-              flexWrap: 'wrap',
-              borderTop: '1px solid var(--border)',
-              paddingTop: '20px'
-            }}>
-              <div style={{ flex: 1, minWidth: '140px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block', textTransform: 'uppercase' }}>Total Rows</span>
-                <span style={{ fontSize: '20px', fontWeight: 800, color: '#fff', marginTop: '4px', display: 'block' }}>{parsedRecords.length}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+              <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-lg border border-neutral-200 dark:border-neutral-700">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 block">{_t("Total Rows")}</span>
+                <span className="text-xl font-bold text-neutral-900 dark:text-white mt-0.5 block">{parsedRecords.length}</span>
               </div>
-              <div style={{ flex: 1, minWidth: '140px', background: 'rgba(16, 185, 129, 0.02)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 600, display: 'block', textTransform: 'uppercase' }}>Valid Rows</span>
-                <span style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-green)', marginTop: '4px', display: 'block' }}>{validCount}</span>
+              <div className="p-3 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-lg border border-emerald-200 dark:border-emerald-800/60">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-emerald-700 dark:text-emerald-400 block">{_t("Valid Rows")}</span>
+                <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 block">{validCount}</span>
               </div>
-              <div style={{ flex: 1, minWidth: '140px', background: invalidCount > 0 ? 'rgba(239, 68, 68, 0.02)' : 'rgba(255,255,255,0.01)', border: invalidCount > 0 ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px 16px' }}>
-                <span style={{ fontSize: '11px', color: invalidCount > 0 ? 'var(--accent-red)' : 'var(--text-muted)', fontWeight: 600, display: 'block', textTransform: 'uppercase' }}>Invalid Rows</span>
-                <span style={{ fontSize: '20px', fontWeight: 800, color: invalidCount > 0 ? 'var(--accent-red)' : '#fff', marginTop: '4px', display: 'block' }}>{invalidCount}</span>
+              <div className={`p-3 rounded-lg border ${
+                invalidCount > 0 
+                  ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/60' 
+                  : 'bg-neutral-50 dark:bg-neutral-800/50 border-neutral-200 dark:border-neutral-700'
+              }`}>
+                <span className={`text-[11px] uppercase tracking-wider font-semibold block ${invalidCount > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-neutral-500'}`}>
+                  {_t("Invalid Rows")}
+                </span>
+                <span className={`text-xl font-bold mt-0.5 block ${invalidCount > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-neutral-900 dark:text-white'}`}>
+                  {invalidCount}
+                </span>
               </div>
             </div>
           )}
 
+          {/* Action Confirmation Bar */}
           {parsedRecords.length > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-              <button 
-                className="modal-btn secondary" 
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button 
+                variant="outline"
+                size="sm"
                 onClick={handleClear}
                 disabled={importing}
+                className="text-xs"
               >
-                Cancel
-              </button>
-              <button 
-                className="add-lead-btn" 
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                size="sm"
                 onClick={handleConfirmImport}
                 disabled={validCount === 0 || importing}
-                style={{ background: 'var(--accent-cyan)', color: '#000', gap: '6px', fontWeight: 700 }}
+                className="gap-1.5 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900 font-medium"
               >
                 {importing ? (
                   <>
-                    <RefreshCw size={14} className="spin" />
-                    Importing Employees...
+                    <RefreshCw size={13} className="animate-spin" />
+                    {_t("Importing Employees...")}
                   </>
                 ) : (
                   <>
-                    <CheckCircle size={14} />
-                    Confirm Import ({validCount} Valid Rows)
+                    <CheckCircle size={13} />
+                    {_t("Confirm Import (")}{validCount} {_t("Valid Rows)")}
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           )}
+        </CardContent>
+      </Card>
 
-        </div>
-
-      </div>
-
+      {/* Validation Table View */}
       {parsedRecords.length > 0 && (
-        <div style={{
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px'
-        }}>
-          <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <ChevronRight size={16} style={{ color: 'var(--accent-cyan)' }} />
-            Import Preview & Validation Summary
-          </h4>
+        <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-2xs overflow-hidden">
+          <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-800 dark:text-neutral-200">
+              {_t("Import Preview & Validation Summary")}
+            </h4>
+            <span className="text-[11px] text-neutral-500">
+              {_t("Showing")} {parsedRecords.length} {_t("parsed items")}
+            </span>
+          </div>
 
-          <div className="table-wrapper" style={{ borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', overflow: 'hidden' }}>
-            <table className="leads-table">
-              <thead>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-neutral-50/75 dark:bg-neutral-800/40 text-neutral-500 border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
-                  <th style={{ width: '60px' }}>Row</th>
-                  <th>Status</th>
-                  <th>Employee Name</th>
-                  <th>Email Address</th>
-                  <th>Contact Info</th>
-                  <th>Department / Designation</th>
-                  <th>Validation Messages</th>
+                  <th className="py-2.5 px-3 font-semibold w-12">{_t("Row")}</th>
+                  <th className="py-2.5 px-3 font-semibold">{_t("Status")}</th>
+                  <th className="py-2.5 px-3 font-semibold">{_t("Employee Name")}</th>
+                  <th className="py-2.5 px-3 font-semibold">{_t("Email Address")}</th>
+                  <th className="py-2.5 px-3 font-semibold">{_t("Contact Info")}</th>
+                  <th className="py-2.5 px-3 font-semibold">{_t("Department / Designation")}</th>
+                  <th className="py-2.5 px-3 font-semibold">{_t("Validation Messages")}</th>
                 </tr>
               </thead>
-              <tbody>
-                {parsedRecords.map((record, index) => {
-                  return (
-                    <tr 
-                      key={index} 
-                      style={{ 
-                        background: record.isValid ? 'transparent' : 'rgba(239, 68, 68, 0.03)',
-                        borderLeft: record.isValid ? '3px solid transparent' : '3px solid var(--accent-red)'
-                      }}
-                    >
-                      <td style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                        #{record.rowNum}
-                      </td>
-                      <td>
-                        {record.isValid ? (
-                          <span style={{
-                            padding: '2px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: 600,
-                            background: 'rgba(16, 185, 129, 0.1)', color: 'var(--accent-green)',
-                            border: '1px solid rgba(16, 185, 129, 0.2)'
-                          }}>
-                            Valid
-                          </span>
-                        ) : (
-                          <span style={{
-                            padding: '2px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: 600,
-                            background: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-red)',
-                            border: '1px solid rgba(239, 68, 68, 0.2)'
-                          }}>
-                            Invalid
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ fontSize: '12.5px' }}>
-                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                          {record.data.first_name || '—'} {record.data.last_name || '—'}
-                        </span>
-                      </td>
-                      <td style={{ fontSize: '12.5px', color: record.data.email ? 'var(--text-primary)' : 'var(--accent-red)' }}>
-                        {record.data.email || 'Missing email'}
-                      </td>
-                      <td style={{ fontSize: '12.5px' }}>
-                        <div>{record.data.phone || '—'}</div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Type: {record.data.employment_type}</div>
-                      </td>
-                      <td style={{ fontSize: '12.5px' }}>
-                        <span style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>{record.data.department || '—'}</span>
-                        <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>{record.data.designation || '—'}</div>
-                      </td>
-                      <td style={{ fontSize: '12px' }}>
-                        {record.isValid ? (
-                          <span style={{ color: 'var(--text-muted)', fontSize: '11.5px' }}>Ready to import</span>
-                        ) : (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            {record.errors.map((err, errIdx) => (
-                              <span key={errIdx} style={{ color: 'var(--accent-red)', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
-                                <AlertTriangle size={11} />
-                                {err}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
+              <tbody className="divide-y divide-neutral-200 dark:border-neutral-800">
+                {parsedRecords.map((record, index) => (
+                  <tr 
+                    key={index}
+                    className={`transition-colors ${
+                      record.isValid 
+                        ? 'hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30' 
+                        : 'bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-50/60 dark:hover:bg-rose-950/30'
+                    }`}
+                  >
+                    <td className="py-2.5 px-3 text-neutral-500 font-medium text-[11px]">
+                      #{record.rowNum}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {record.isValid ? (
+                        <Badge variant="success" className="text-[10px] py-0 px-1.5 font-medium">
+                          {_t("Valid")}
+                        </Badge>
+                      ) : (
+                        <Badge variant="destructive" className="text-[10px] py-0 px-1.5 font-medium">
+                          {_t("Invalid")}
+                        </Badge>
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 font-medium text-neutral-900 dark:text-neutral-100">
+                      {record.data.first_name || '—'} {record.data.last_name || '—'}
+                    </td>
+                    <td className={`py-2.5 px-3 ${record.data.email ? 'text-neutral-600 dark:text-neutral-400' : 'text-rose-600 font-medium'}`}>
+                      {record.data.email || 'Missing email'}
+                    </td>
+                    <td className="py-2.5 px-3 text-neutral-600 dark:text-neutral-400">
+                      <div>{record.data.phone || '—'}</div>
+                      <div className="text-[10px] text-neutral-400">{_t("Type:")} {record.data.employment_type}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-neutral-600 dark:text-neutral-400">
+                      <div className="font-medium text-neutral-800 dark:text-neutral-200">{record.data.department || '—'}</div>
+                      <div className="text-[10px] text-neutral-400">{record.data.designation || '—'}</div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {record.isValid ? (
+                        <span className="text-neutral-400 text-[11px]">{_t("Ready to import")}</span>
+                      ) : (
+                        <div className="space-y-0.5">
+                          {record.errors.map((err, errIdx) => (
+                            <span key={errIdx} className="text-rose-600 dark:text-rose-400 flex items-center gap-1 text-[11px] font-medium">
+                              <AlertTriangle size={11} className="shrink-0" />
+                              {err}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
     </div>

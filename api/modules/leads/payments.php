@@ -1,10 +1,21 @@
 <?php
-// payments.php
+// payments.php - Secure Payment Installments Tracking with Auth & RBAC
 require_once __DIR__ . '/../../core/db.php';
+require_once __DIR__ . '/../../core/auth_middleware.php';
+require_once __DIR__ . '/../../core/notification_helper.php';
 
 header('Content-Type: application/json');
 
 $method = $_SERVER['REQUEST_METHOD'];
+
+// Enforce JWT Authentication
+$user = requireAuth();
+$tenant_id = ($user['role'] === 'Superadmin' && isset($_GET['tenant_id'])) 
+    ? intval($_GET['tenant_id']) 
+    : intval($user['tenant_id']);
+
+$isSA = ($user['role'] === 'Sales Associate');
+$userFullName = $user['full_name'];
 
 switch ($method) {
     case 'GET':
@@ -17,14 +28,31 @@ switch ($method) {
         }
 
         try {
-            $tenant_id = getTenantId();
+            // Verify lead belongs to this tenant
+            $chkLead = $pdo->prepare("SELECT id, agent FROM leads WHERE id = ? AND tenant_id = ? AND is_deleted = 0");
+            $chkLead->execute([$lead_id, $tenant_id]);
+            $lead = $chkLead->fetch(PDO::FETCH_ASSOC);
+
+            if (!$lead) {
+                http_response_code(404);
+                echo json_encode(["success" => false, "error" => "Lead not found in this workspace."]);
+                break;
+            }
+
+            // SAs can only view payments for their assigned leads
+            if ($isSA && $lead['agent'] !== $userFullName && $lead['agent'] !== $user['first_name'] && $lead['agent'] !== 'Unassigned') {
+                http_response_code(403);
+                echo json_encode(["success" => false, "error" => "Access denied: Lead is assigned to another representative."]);
+                break;
+            }
+
             $stmt = $pdo->prepare("SELECT * FROM lead_payments WHERE lead_id = ? AND tenant_id = ? ORDER BY payment_date DESC, id DESC");
             $stmt->execute([$lead_id, $tenant_id]);
-            $payments = $stmt->fetchAll();
+            $payments = $stmt->fetchAll(PDO::FETCH_ASSOC);
             echo json_encode(["success" => true, "data" => $payments]);
         } catch (PDOException $e) {
             http_response_code(500);
-            echo json_encode(["success" => false, "error" => $e->getMessage()]);
+            echo json_encode(["success" => false, "error" => "Failed to fetch payments: " . $e->getMessage()]);
         }
         break;
 
@@ -44,7 +72,11 @@ switch ($method) {
             $transaction_reference = trim($data['transaction_reference']);
             $payment_date = trim($data['payment_date']);
             $remarks = isset($data['remarks']) ? trim($data['remarks']) : '';
-            $agent_name = isset($data['agent_name']) ? trim($data['agent_name']) : 'System';
+            $agent_name = !empty($data['agent_name']) ? trim($data['agent_name']) : $userFullName;
+
+            if ($isSA) {
+                $agent_name = $userFullName;
+            }
 
             if ($amount <= 0) {
                 http_response_code(400);
@@ -53,24 +85,29 @@ switch ($method) {
             }
 
             try {
-                $tenant_id = getTenantId();
-
-                // Fetch lead details
-                $stmt = $pdo->prepare("SELECT * FROM leads WHERE id = ? AND tenant_id = ?");
+                // Fetch lead details within this tenant
+                $stmt = $pdo->prepare("SELECT * FROM leads WHERE id = ? AND tenant_id = ? AND is_deleted = 0");
                 $stmt->execute([$lead_id, $tenant_id]);
-                $lead = $stmt->fetch();
+                $lead = $stmt->fetch(PDO::FETCH_ASSOC);
 
                 if (!$lead) {
                     http_response_code(404);
-                    echo json_encode(["success" => false, "error" => "Lead not found."]);
+                    echo json_encode(["success" => false, "error" => "Lead not found in this workspace."]);
+                    break;
+                }
+
+                // If SA, verify lead assignment
+                if ($isSA && $lead['agent'] !== $userFullName && $lead['agent'] !== $user['first_name'] && $lead['agent'] !== 'Unassigned') {
+                    http_response_code(403);
+                    echo json_encode(["success" => false, "error" => "Access denied: Lead is assigned to another representative."]);
                     break;
                 }
 
                 $lead_value = floatval($lead['value']);
 
-                // Calculate current sum of payments
-                $stmt = $pdo->prepare("SELECT SUM(amount) FROM lead_payments WHERE lead_id = ?");
-                $stmt->execute([$lead_id]);
+                // Calculate current sum of payments with tenant isolation
+                $stmt = $pdo->prepare("SELECT SUM(amount) FROM lead_payments WHERE lead_id = ? AND tenant_id = ?");
+                $stmt->execute([$lead_id, $tenant_id]);
                 $current_paid = floatval($stmt->fetchColumn() ?: 0);
 
                 $outstanding = $lead_value - $current_paid;
@@ -80,7 +117,7 @@ switch ($method) {
                     http_response_code(400);
                     echo json_encode([
                         "success" => false, 
-                        "error" => "Payment amount (" . $amount . ") exceeds outstanding balance (" . $outstanding . ")."
+                        "error" => "Payment amount (" . number_format($amount, 2) . ") exceeds outstanding balance (" . number_format($outstanding, 2) . ")."
                     ]);
                     break;
                 }
@@ -98,9 +135,9 @@ switch ($method) {
                 ]);
                 $payment_id = $pdo->lastInsertId();
 
-                // Recalculate total payments
-                $stmt = $pdo->prepare("SELECT SUM(amount) FROM lead_payments WHERE lead_id = ?");
-                $stmt->execute([$lead_id]);
+                // Recalculate total payments with tenant isolation
+                $stmt = $pdo->prepare("SELECT SUM(amount) FROM lead_payments WHERE lead_id = ? AND tenant_id = ?");
+                $stmt->execute([$lead_id, $tenant_id]);
                 $total_paid = floatval($stmt->fetchColumn() ?: 0);
 
                 // Auto determine payment status
@@ -126,8 +163,8 @@ switch ($method) {
                 ]);
 
                 // Log an activity for this payment installment
-                $currency_symbol = isset($data['currency_symbol']) ? $data['currency_symbol'] : '₹';
-                $activity_details = "Recorded installment of " . $currency_symbol . number_format($amount, 2) . " via " . $payment_method . " (Ref: " . $transaction_reference . "). Total collected: " . $currency_symbol . number_format($total_paid, 2) . " / " . $currency_symbol . number_format($lead_value, 2) . ". Outstanding balance: " . $currency_symbol . number_format(($lead_value - $total_paid), 2) . ".";
+                $currency_symbol = isset($data['currency_symbol']) ? $data['currency_symbol'] : ($user['currency_symbol'] ?? '₹');
+                $activity_details = "Recorded installment of " . $currency_symbol . number_format($amount, 2) . " via " . $payment_method . " (Ref: " . $transaction_reference . "). Total collected: " . $currency_symbol . number_format($total_paid, 2) . " / " . $currency_symbol . number_format($lead_value, 2) . ". Outstanding balance: " . $currency_symbol . number_format(max(0, $lead_value - $total_paid), 2) . ".";
                 if ($remarks) {
                     $activity_details .= " Remarks: " . $remarks;
                 }
@@ -140,6 +177,25 @@ switch ($method) {
                     $tenant_id
                 ]);
 
+                // In-App Notification: Notify assigned agent of payment received
+                if (!empty($lead['agent']) && $lead['agent'] !== 'Unassigned') {
+                    $targetUid = findUserIdByAgentName($pdo, $tenant_id, $lead['agent']);
+                    if ($targetUid) {
+                        emitInAppNotification(
+                            $pdo,
+                            $tenant_id,
+                            $targetUid,
+                            'payment_received',
+                            'Payment Recorded: ' . $lead['name'],
+                            "Installment of {$currency_symbol}" . number_format($amount, 2) . " received for '{$lead['name']}' ({$payment_status}).",
+                            "/feature/leads/leads?lead_id={$lead_id}",
+                            'payment',
+                            $payment_id
+                        );
+                    }
+                }
+
+                http_response_code(201);
                 echo json_encode([
                     "success" => true, 
                     "message" => "Payment recorded successfully", 
@@ -149,7 +205,7 @@ switch ($method) {
                 ]);
             } catch (PDOException $e) {
                 http_response_code(500);
-                echo json_encode(["success" => false, "error" => $e->getMessage()]);
+                echo json_encode(["success" => false, "error" => "Failed to record payment: " . $e->getMessage()]);
             }
         } else {
             http_response_code(400);
@@ -158,7 +214,9 @@ switch ($method) {
         break;
 
     case 'DELETE':
-        // Delete a payment installment
+        // Financial Audit Rule: Only Admin, Manager, Superadmin can delete recorded payments
+        requireRole(['Superadmin', 'Admin', 'Manager'], $user);
+
         $id = isset($_GET['id']) ? intval($_GET['id']) : null;
         if ($id === null) {
             $json = json_decode(file_get_contents("php://input"), true);
@@ -172,12 +230,10 @@ switch ($method) {
         }
 
         try {
-            $tenant_id = getTenantId();
-
-            // Fetch payment to check existence and find lead_id
+            // Fetch payment to check existence and find lead_id within tenant
             $stmt = $pdo->prepare("SELECT * FROM lead_payments WHERE id = ? AND tenant_id = ?");
             $stmt->execute([$id, $tenant_id]);
-            $payment = $stmt->fetch();
+            $payment = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$payment) {
                 http_response_code(404);
@@ -191,7 +247,7 @@ switch ($method) {
             // Fetch lead
             $stmt = $pdo->prepare("SELECT * FROM leads WHERE id = ? AND tenant_id = ?");
             $stmt->execute([$lead_id, $tenant_id]);
-            $lead = $stmt->fetch();
+            $lead = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$lead) {
                 http_response_code(404);
@@ -205,15 +261,15 @@ switch ($method) {
             $stmt = $pdo->prepare("DELETE FROM lead_payments WHERE id = ? AND tenant_id = ?");
             $stmt->execute([$id, $tenant_id]);
 
-            // Recalculate remaining payments
-            $stmt = $pdo->prepare("SELECT SUM(amount) FROM lead_payments WHERE lead_id = ?");
-            $stmt->execute([$lead_id]);
+            // Recalculate remaining payments with tenant isolation
+            $stmt = $pdo->prepare("SELECT SUM(amount) FROM lead_payments WHERE lead_id = ? AND tenant_id = ?");
+            $stmt->execute([$lead_id, $tenant_id]);
             $total_paid = floatval($stmt->fetchColumn() ?: 0);
 
             // Fetch the latest payment to populate active columns
-            $stmt = $pdo->prepare("SELECT * FROM lead_payments WHERE lead_id = ? ORDER BY payment_date DESC, id DESC LIMIT 1");
-            $stmt->execute([$lead_id]);
-            $latest_payment = $stmt->fetch();
+            $stmt = $pdo->prepare("SELECT * FROM lead_payments WHERE lead_id = ? AND tenant_id = ? ORDER BY payment_date DESC, id DESC LIMIT 1");
+            $stmt->execute([$lead_id, $tenant_id]);
+            $latest_payment = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($total_paid >= $lead_value) {
                 $payment_status = 'Fully Paid';
@@ -242,7 +298,7 @@ switch ($method) {
             }
 
             // Log an activity for deletion
-            $agent_name = isset($_GET['agent_name']) ? trim($_GET['agent_name']) : 'System';
+            $agent_name = $userFullName;
             $activity_details = "Deleted payment installment of amount " . number_format($amount, 2) . ". New total paid: " . number_format($total_paid, 2) . " / " . number_format($lead_value, 2) . ".";
 
             $stmt = $pdo->prepare("INSERT INTO lead_activities (lead_id, agent_name, activity_type, details, tenant_id) VALUES (?, ?, 'Note', ?, ?)");
@@ -261,7 +317,7 @@ switch ($method) {
             ]);
         } catch (PDOException $e) {
             http_response_code(500);
-            echo json_encode(["success" => false, "error" => $e->getMessage()]);
+            echo json_encode(["success" => false, "error" => "Failed to delete payment: " . $e->getMessage()]);
         }
         break;
 

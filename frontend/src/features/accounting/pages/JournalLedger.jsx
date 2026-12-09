@@ -4,8 +4,10 @@ import { useAccounting } from '../context/AccountingContext';
 import { useConfirm } from '../../../components/NotificationContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { Plus, Trash2, Eye, ShieldCheck, ShieldAlert, BookOpen, X } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const JournalLedger = () => {
+  const { t: _t } = useI18n();
   const { tenantId, currencySymbol, accounts, toast } = useAccounting();
   const confirm = useConfirm();
 
@@ -191,7 +193,7 @@ const JournalLedger = () => {
   if (loading && entries.length === 0) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-        Loading General Ledger Journal Entries...
+        {_t("Loading General Ledger Journal Entries...")}
       </div>
     );
   }
@@ -203,7 +205,7 @@ const JournalLedger = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Review general ledger records and make manual bookkeeping adjustments.
+            {_t("Review general ledger records and make manual bookkeeping adjustments.")}
           </p>
         </div>
         
@@ -213,7 +215,7 @@ const JournalLedger = () => {
           style={{ gap: '8px' }}
         >
           <BookOpen size={16} />
-          Record Manual Adjustment
+          {_t("Record Manual Adjustment")}
         </button>
       </div>
 
@@ -223,7 +225,7 @@ const JournalLedger = () => {
           <input 
             type="text" 
             className="form-control" 
-            placeholder="Search by reference ID or description..." 
+            placeholder={_t("Search by reference ID or description...")} 
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => {
@@ -242,7 +244,7 @@ const JournalLedger = () => {
             }}
             style={{ height: '36px', padding: '0 16px', minHeight: 0 }}
           >
-            Search
+            {_t("Search")}
           </button>
           {searchQuery && (
             <button
@@ -254,7 +256,7 @@ const JournalLedger = () => {
               }}
               style={{ height: '36px', padding: '0 12px', minHeight: 0 }}
             >
-              Reset
+              {_t("Reset")}
             </button>
           )}
         </div>
@@ -265,18 +267,18 @@ const JournalLedger = () => {
         <table className="leads-table">
           <thead>
             <tr>
-              <th>Entry Date</th>
-              <th>Reference ID</th>
-              <th>Description</th>
-              <th style={{ textAlign: 'right' }}>Total Debits</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
+              <th>{_t("Entry Date")}</th>
+              <th>{_t("Reference ID")}</th>
+              <th>{_t("Description")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Total Debits")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {entries.length === 0 ? (
               <tr>
                 <td colSpan="5" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                  No journal ledger transactions found. Click 'Create Journal Entry' to post a ledger item.
+                  {_t("No journal ledger transactions found. Click 'Create Journal Entry' to post a ledger item.")}
                 </td>
               </tr>
             ) : entries.map((ent) => (
@@ -303,7 +305,7 @@ const JournalLedger = () => {
                       }}
                       onMouseEnter={e => e.currentTarget.style.background = 'rgba(34, 211, 238, 0.1)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                      title="Audit Ledger splits"
+                      title={_t("Audit Ledger splits")}
                     >
                       <Eye size={16} />
                     </button>
@@ -319,7 +321,7 @@ const JournalLedger = () => {
                       }}
                       onMouseEnter={e => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                      title="Void Entry"
+                      title={_t("Void Entry")}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -335,7 +337,7 @@ const JournalLedger = () => {
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', background: 'rgba(255,255,255,0.01)', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Showing Page <strong style={{ color: 'var(--text-white)' }}>{page}</strong> of <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong>
+            {_t("Showing Page")} <strong style={{ color: 'var(--text-white)' }}>{page}</strong> {_t("of")} <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong>
           </span>
           
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -351,7 +353,7 @@ const JournalLedger = () => {
               disabled={page <= 1}
               style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page <= 1 ? 0.4 : 1, cursor: page <= 1 ? 'not-allowed' : 'pointer' }}
             >
-              &larr; Previous
+              {_t("&larr; Previous")}
             </button>
             <button
               className="modal-btn secondary"
@@ -365,7 +367,7 @@ const JournalLedger = () => {
               disabled={page >= totalPages}
               style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page >= totalPages ? 0.4 : 1, cursor: page >= totalPages ? 'not-allowed' : 'pointer' }}
             >
-              Next &rarr;
+              {_t("Next &rarr;")}
             </button>
           </div>
         </div>
@@ -376,7 +378,7 @@ const JournalLedger = () => {
         <div className="modal-overlay" onClick={() => setViewDetails(false)}>
           <div className="modal-container" style={{ maxWidth: '640px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Journal Entry Audit: {selectedEntry.reference || `JE-${selectedEntry.id}`}</h3>
+              <h3>{_t("Journal Entry Audit:")} {selectedEntry.reference || `JE-${selectedEntry.id}`}</h3>
               <button className="modal-close-btn" onClick={() => setViewDetails(false)}>
                 <X size={18} />
               </button>
@@ -385,10 +387,10 @@ const JournalLedger = () => {
             <div className="modal-body">
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
                 <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  <strong>Post Date:</strong> {selectedEntry.entry_date}
+                  <strong>{_t("Post Date:")}</strong> {selectedEntry.entry_date}
                 </div>
                 <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  <strong>Description:</strong> {selectedEntry.description}
+                  <strong>{_t("Description:")}</strong> {selectedEntry.description}
                 </div>
               </div>
   
@@ -396,9 +398,9 @@ const JournalLedger = () => {
                 <table className="leads-table">
                   <thead>
                     <tr>
-                      <th>Ledger Account</th>
-                      <th style={{ textAlign: 'right' }}>Debit</th>
-                      <th style={{ textAlign: 'right' }}>Credit</th>
+                      <th>{_t("Ledger Account")}</th>
+                      <th style={{ textAlign: 'right' }}>{_t("Debit")}</th>
+                      <th style={{ textAlign: 'right' }}>{_t("Credit")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -416,7 +418,7 @@ const JournalLedger = () => {
                       </tr>
                     ))}
                     <tr style={{ background: 'rgba(255, 255, 255, 0.02)', fontWeight: 700 }}>
-                      <td style={{ fontSize: '13.5px', color: 'var(--text-white)' }}>Total Ledger Split</td>
+                      <td style={{ fontSize: '13.5px', color: 'var(--text-white)' }}>{_t("Total Ledger Split")}</td>
                       <td style={{ fontSize: '13.5px', textAlign: 'right', color: 'var(--text-white)' }}>
                         {currencySymbol}{selectedEntry.items ? selectedEntry.items.reduce((s, l) => s + parseFloat(l.debit || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2 }) : '0.00'}
                       </td>
@@ -430,7 +432,7 @@ const JournalLedger = () => {
             </div>
   
             <div className="modal-footer">
-              <button className="modal-btn primary" onClick={() => setViewDetails(false)}>Close Audit Log</button>
+              <button className="modal-btn primary" onClick={() => setViewDetails(false)}>{_t("Close Audit Log")}</button>
             </div>
           </div>
         </div>,
@@ -442,7 +444,7 @@ const JournalLedger = () => {
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="modal-container" style={{ maxWidth: '750px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Record Manual Adjustment</h3>
+              <h3>{_t("Record Manual Adjustment")}</h3>
               <button className="modal-close-btn" onClick={() => setShowAddModal(false)}>
                 <X size={18} />
               </button>
@@ -452,7 +454,7 @@ const JournalLedger = () => {
               <div className="modal-body">
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Entry Date *</label>
+                    <label className="form-label">{_t("Entry Date *")}</label>
                     <input 
                       type="date" 
                       className="form-control" 
@@ -462,11 +464,11 @@ const JournalLedger = () => {
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Reference ID (Optional)</label>
+                    <label className="form-label">{_t("Reference ID (Optional)")}</label>
                     <input 
                       type="text" 
                       className="form-control" 
-                      placeholder="e.g. INV-2026-001" 
+                      placeholder={_t("e.g. INV-2026-001")} 
                       value={reference}
                       onChange={e => setReference(e.target.value)}
                     />
@@ -474,11 +476,11 @@ const JournalLedger = () => {
                 </div>
   
                 <div className="form-group">
-                  <label className="form-label">Description *</label>
+                  <label className="form-label">{_t("Description *")}</label>
                   <input 
                     type="text" 
                     className="form-control" 
-                    placeholder="Summarize the bookkeeping item details" 
+                    placeholder={_t("Summarize the bookkeeping item details")} 
                     value={description}
                     onChange={e => setDescription(e.target.value)}
                     required
@@ -488,14 +490,14 @@ const JournalLedger = () => {
                 {/* Dynamic Double Entry Items Form */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-white)' }}>Transaction Lines (Must balance)</label>
+                    <label style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-white)' }}>{_t("Transaction Lines (Must balance)")}</label>
                     <button 
                       type="button" 
                       className="modal-btn secondary" 
                       onClick={handleAddRow}
                       style={{ fontSize: '11px', padding: '4px 10px', height: 'auto', minHeight: 0 }}
                     >
-                      + Add Line
+                      {_t("+ Add Line")}
                     </button>
                   </div>
   
@@ -511,7 +513,7 @@ const JournalLedger = () => {
                             required
                             style={{ fontSize: '12.5px' }}
                           >
-                            <option value="">-- Select Ledger Account --</option>
+                            <option value="">{_t("-- Select Ledger Account --")}</option>
                             {accounts.filter(a => a.is_active === 1).map(acc => (
                               <option key={acc.id} value={acc.id}>{acc.code} - {acc.name} ({acc.type})</option>
                             ))}
@@ -524,7 +526,7 @@ const JournalLedger = () => {
                             className="form-control"
                             step="0.01"
                             min="0.01"
-                            placeholder="Increase (+ Debit)"
+                            placeholder={_t("Increase (+ Debit)")}
                             value={item.debit}
                             onChange={e => handleItemChange(idx, 'debit', e.target.value)}
                             disabled={item.credit !== ''}
@@ -538,7 +540,7 @@ const JournalLedger = () => {
                             className="form-control"
                             step="0.01"
                             min="0.01"
-                            placeholder="Decrease (- Credit)"
+                            placeholder={_t("Decrease (- Credit)")}
                             value={item.credit}
                             onChange={e => handleItemChange(idx, 'credit', e.target.value)}
                             disabled={item.debit !== ''}
@@ -582,24 +584,24 @@ const JournalLedger = () => {
                       <ShieldAlert size={18} style={{ color: 'var(--accent-red)' }} />
                     )}
                     <span style={{ fontSize: '12.5px', color: isBalanced ? 'var(--accent-green)' : 'var(--accent-red)', fontWeight: 600 }}>
-                      {isBalanced ? 'Lines Balanced' : `Lines Unbalanced: Off by ${currencySymbol}${difference.toFixed(2)}`}
+                      {isBalanced ? _t("Lines Balanced") : `Lines Unbalanced: Off by ${currencySymbol}${difference.toFixed(2)}`}
                     </span>
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                    Total Increases: <strong>{currencySymbol}{sumDebits.toFixed(2)}</strong> | Decreases: <strong>{currencySymbol}{sumCredits.toFixed(2)}</strong>
+                    {_t("Total Increases:")} <strong>{currencySymbol}{sumDebits.toFixed(2)}</strong> {_t("| Decreases:")} <strong>{currencySymbol}{sumCredits.toFixed(2)}</strong>
                   </div>
                 </div>
               </div>
   
               <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
+                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>{_t("Cancel")}</button>
                 <button 
                   type="submit" 
                   className="modal-btn primary"
                   disabled={!isBalanced}
                   style={{ opacity: isBalanced ? 1 : 0.6, cursor: isBalanced ? 'pointer' : 'not-allowed' }}
                 >
-                  Post Entry
+                  {_t("Post Entry")}
                 </button>
               </div>
             </form>

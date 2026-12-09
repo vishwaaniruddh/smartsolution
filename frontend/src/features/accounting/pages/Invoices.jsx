@@ -4,8 +4,10 @@ import { useAccounting } from '../context/AccountingContext';
 import { useConfirm } from '../../../components/NotificationContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { Plus, Trash2, Eye, Receipt, Printer, Landmark, Check, AlertTriangle, X } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const Invoices = () => {
+  const { t: _t } = useI18n();
   const { tenantId, currencySymbol, toast } = useAccounting();
   const confirm = useConfirm();
 
@@ -323,7 +325,7 @@ const Invoices = () => {
   if (loading && invoices.length === 0) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-        Loading Customer Invoices...
+        {_t("Loading Customer Invoices...")}
       </div>
     );
   }
@@ -335,7 +337,7 @@ const Invoices = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Issue invoices to customers, record receipt offsets and audit ledger balances.
+            {_t("Issue invoices to customers, record receipt offsets and audit ledger balances.")}
           </p>
         </div>
         
@@ -349,7 +351,7 @@ const Invoices = () => {
           style={{ gap: '8px' }}
         >
           <Receipt size={16} />
-          Create Invoice
+          {_t("Create Invoice")}
         </button>
       </div>
 
@@ -359,7 +361,7 @@ const Invoices = () => {
           <input 
             type="text" 
             className="form-control" 
-            placeholder="Search by customer or invoice #..." 
+            placeholder={_t("Search by customer or invoice #...")} 
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => {
@@ -378,12 +380,12 @@ const Invoices = () => {
             }}
             style={{ height: '36px', padding: '0 16px', minHeight: 0 }}
           >
-            Search
+            {_t("Search")}
           </button>
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <label style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Status:</label>
+          <label style={{ fontSize: '13px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{_t("Status:")}</label>
           <select
             className="form-control"
             value={statusFilter}
@@ -395,12 +397,12 @@ const Invoices = () => {
             }}
             style={{ fontSize: '13px', height: '36px', padding: '0 12px', width: '130px' }}
           >
-            <option value="">All Statuses</option>
-            <option value="Draft">Draft</option>
-            <option value="Open">Open</option>
-            <option value="Paid">Paid</option>
-            <option value="Overdue">Overdue</option>
-            <option value="Void">Void</option>
+            <option value="">{_t("All Statuses")}</option>
+            <option value="Draft">{_t("Draft")}</option>
+            <option value="Open">{_t("Open")}</option>
+            <option value="Paid">{_t("Paid")}</option>
+            <option value="Overdue">{_t("Overdue")}</option>
+            <option value="Void">{_t("Void")}</option>
           </select>
 
           {(searchQuery || statusFilter) && (
@@ -414,7 +416,7 @@ const Invoices = () => {
               }}
               style={{ height: '36px', padding: '0 12px', minHeight: 0 }}
             >
-              Reset
+              {_t("Reset")}
             </button>
           )}
         </div>
@@ -425,21 +427,21 @@ const Invoices = () => {
         <table className="leads-table">
           <thead>
             <tr>
-              <th>Invoice #</th>
-              <th>Customer Name</th>
-              <th>Issue Date</th>
-              <th>Due Date</th>
-              <th style={{ textAlign: 'right' }}>Total Amount</th>
-              <th style={{ textAlign: 'right' }}>Amount Due</th>
-              <th>Status</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
+              <th>{_t("Invoice #")}</th>
+              <th>{_t("Customer Name")}</th>
+              <th>{_t("Issue Date")}</th>
+              <th>{_t("Due Date")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Total Amount")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Amount Due")}</th>
+              <th>{_t("Status")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {invoices.length === 0 ? (
               <tr>
                 <td colSpan="8" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                  No customer invoices recorded. Click 'Generate Invoice' to register a bill.
+                  {_t("No customer invoices recorded. Click 'Generate Invoice' to register a bill.")}
                 </td>
               </tr>
             ) : invoices.map((inv) => {
@@ -483,7 +485,7 @@ const Invoices = () => {
                         style={{ background: 'none', border: 'none', color: 'var(--accent-cyan)', cursor: 'pointer', padding: '4px 6px', borderRadius: 'var(--radius-sm)' }}
                         onMouseEnter={e => e.currentTarget.style.background = 'rgba(34, 211, 238, 0.1)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                        title="Preview & Print"
+                        title={_t("Preview & Print")}
                       >
                         <Eye size={15} />
                       </button>
@@ -495,7 +497,7 @@ const Invoices = () => {
                             style={{ background: 'none', border: 'none', color: 'var(--accent-green)', cursor: 'pointer', padding: '4px 6px', borderRadius: 'var(--radius-sm)' }}
                             onMouseEnter={e => e.currentTarget.style.background = 'rgba(16, 185, 129, 0.1)'}
                             onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                            title="Approve / Open Invoice"
+                            title={_t("Approve / Open Invoice")}
                           >
                             <Check size={15} />
                           </button>
@@ -504,7 +506,7 @@ const Invoices = () => {
                             style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', padding: '4px 6px', borderRadius: 'var(--radius-sm)' }}
                             onMouseEnter={e => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
                             onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                            title="Delete Draft"
+                            title={_t("Delete Draft")}
                           >
                             <Trash2 size={15} />
                           </button>
@@ -519,14 +521,14 @@ const Invoices = () => {
                             onMouseEnter={e => e.currentTarget.style.background = 'rgba(16, 185, 129, 0.1)'}
                             onMouseLeave={e => e.currentTarget.style.background = 'none'}
                           >
-                            <Landmark size={14} /> Pay
+                            <Landmark size={14} /> {_t("Pay")}
                           </button>
                           <button 
                             onClick={() => handleUpdateStatus(inv, 'Void')}
                             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px 6px', borderRadius: 'var(--radius-sm)' }}
                             onMouseEnter={e => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'}
                             onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                            title="Void Invoice"
+                            title={_t("Void Invoice")}
                           >
                             <AlertTriangle size={15} />
                           </button>
@@ -545,7 +547,7 @@ const Invoices = () => {
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', background: 'rgba(255,255,255,0.01)', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Showing Page <strong style={{ color: 'var(--text-white)' }}>{page}</strong> of <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong>
+            {_t("Showing Page")} <strong style={{ color: 'var(--text-white)' }}>{page}</strong> {_t("of")} <strong style={{ color: 'var(--text-white)' }}>{totalPages}</strong>
           </span>
           
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -561,7 +563,7 @@ const Invoices = () => {
               disabled={page <= 1}
               style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page <= 1 ? 0.4 : 1, cursor: page <= 1 ? 'not-allowed' : 'pointer' }}
             >
-              &larr; Previous
+              {_t("&larr; Previous")}
             </button>
             <button
               className="modal-btn secondary"
@@ -575,7 +577,7 @@ const Invoices = () => {
               disabled={page >= totalPages}
               style={{ height: '32px', padding: '0 12px', minHeight: 0, opacity: page >= totalPages ? 0.4 : 1, cursor: page >= totalPages ? 'not-allowed' : 'pointer' }}
             >
-              Next &rarr;
+              {_t("Next &rarr;")}
             </button>
           </div>
         </div>
@@ -587,26 +589,26 @@ const Invoices = () => {
           <div className="modal-container" style={{ maxWidth: '750px', background: '#ffffff', color: '#1e293b', padding: '40px' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #e2e8f0', paddingBottom: '20px', marginBottom: '20px' }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 800, color: '#0f172a' }}>INVOICE</h2>
+                <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 800, color: '#0f172a' }}>{_t("INVOICE")}</h2>
                 <span style={{ fontSize: '13px', color: '#64748b' }}>#{viewInvoice.invoice_number}</span>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>SAR Workforce</h4>
-                <span style={{ fontSize: '12px', color: '#64748b', display: 'block' }}>Enterprise Solutions Suite</span>
+                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>{_t("SAR Workforce")}</h4>
+                <span style={{ fontSize: '12px', color: '#64748b', display: 'block' }}>{_t("Enterprise Solutions Suite")}</span>
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '30px' }}>
               <div>
-                <span style={{ fontSize: '11px', textTransform: 'uppercase', color: '#94a3b8', fontWeight: 700, display: 'block' }}>Billed To:</span>
+                <span style={{ fontSize: '11px', textTransform: 'uppercase', color: '#94a3b8', fontWeight: 700, display: 'block' }}>{_t("Billed To:")}</span>
                 <strong style={{ fontSize: '15px', color: '#1e293b', display: 'block', marginTop: '4px' }}>{viewInvoice.customer_name}</strong>
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '4px' }}>
-                  <strong>Issue Date:</strong> {viewInvoice.issue_date}
+                  <strong>{_t("Issue Date:")}</strong> {viewInvoice.issue_date}
                 </div>
                 <div style={{ fontSize: '12.5px', color: '#475569' }}>
-                  <strong>Due Date:</strong> {viewInvoice.due_date}
+                  <strong>{_t("Due Date:")}</strong> {viewInvoice.due_date}
                 </div>
               </div>
             </div>
@@ -614,10 +616,10 @@ const Invoices = () => {
             <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '30px' }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid #cbd5e1', textAlign: 'left', fontSize: '12px', fontWeight: 700, color: '#475569' }}>
-                  <th style={{ padding: '10px 0' }}>Description</th>
-                  <th style={{ width: '80px', textAlign: 'center', padding: '10px 0' }}>Qty</th>
-                  <th style={{ width: '120px', textAlign: 'right', padding: '10px 0' }}>Unit Price</th>
-                  <th style={{ width: '120px', textAlign: 'right', padding: '10px 0' }}>Amount</th>
+                  <th style={{ padding: '10px 0' }}>{_t("Description")}</th>
+                  <th style={{ width: '80px', textAlign: 'center', padding: '10px 0' }}>{_t("Qty")}</th>
+                  <th style={{ width: '120px', textAlign: 'right', padding: '10px 0' }}>{_t("Unit Price")}</th>
+                  <th style={{ width: '120px', textAlign: 'right', padding: '10px 0' }}>{_t("Amount")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -637,21 +639,21 @@ const Invoices = () => {
                 {parseFloat(viewInvoice.tax_amount) > 0 ? (
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
-                      <span>Subtotal:</span>
+                      <span>{_t("Subtotal:")}</span>
                       <span>{currencySymbol}{(parseFloat(viewInvoice.total_amount) - parseFloat(viewInvoice.tax_amount)).toFixed(2)}</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569' }}>
-                      <span>GST ({parseFloat(viewInvoice.tax_rate)}%):</span>
+                      <span>{_t("GST (")}{parseFloat(viewInvoice.tax_rate)}%):</span>
                       <span>{currencySymbol}{parseFloat(viewInvoice.tax_amount).toFixed(2)}</span>
                     </div>
                   </>
                 ) : null}
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#475569', fontWeight: 600 }}>
-                  <span>Total Gross:</span>
+                  <span>{_t("Total Gross:")}</span>
                   <span>{currencySymbol}{parseFloat(viewInvoice.total_amount).toFixed(2)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 700, color: '#0f172a', borderTop: '1px solid #cbd5e1', paddingTop: '10px' }}>
-                  <span>Amount Due:</span>
+                  <span>{_t("Amount Due:")}</span>
                   <span style={{ color: parseFloat(viewInvoice.amount_due) > 0 ? '#0284c7' : '#16a34a' }}>
                     {currencySymbol}{parseFloat(viewInvoice.amount_due).toFixed(2)}
                   </span>
@@ -660,19 +662,19 @@ const Invoices = () => {
             </div>
 
             <div style={{ borderTop: '2px solid #cbd5e1', marginTop: '40px', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '11px', color: '#94a3b8' }}>Generated via SAR Workforce Ledger Engine. Internal Record.</span>
+              <span style={{ fontSize: '11px', color: '#94a3b8' }}>{_t("Generated via SAR Workforce Ledger Engine. Internal Record.")}</span>
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button 
                   onClick={() => window.print()}
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
                 >
-                  <Printer size={14} /> Print Invoice
+                  <Printer size={14} /> {_t("Print Invoice")}
                 </button>
                 <button 
                   onClick={() => setShowPrintDrawer(false)}
                   style={{ padding: '8px 16px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
                 >
-                  Close Preview
+                  {_t("Close Preview")}
                 </button>
               </div>
             </div>
@@ -686,7 +688,7 @@ const Invoices = () => {
         <div className="modal-overlay" onClick={() => setShowPaymentModal(false)}>
           <div className="modal-container" style={{ maxWidth: '460px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Record Payment: Invoice {paymentTarget.invoice_number}</h3>
+              <h3>{_t("Record Payment: Invoice")} {paymentTarget.invoice_number}</h3>
               <button className="modal-close-btn" onClick={() => setShowPaymentModal(false)}>
                 <X size={18} />
               </button>
@@ -696,15 +698,15 @@ const Invoices = () => {
               <div className="modal-body">
                 <div style={{ background: 'rgba(255, 255, 255, 0.02)', padding: '12px', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', marginBottom: '16px' }}>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                    Customer Name: <strong>{paymentTarget.customer_name}</strong>
+                    {_t("Customer Name:")} <strong>{paymentTarget.customer_name}</strong>
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                    Remaining Balance Due: <strong style={{ color: 'var(--accent-cyan)' }}>{currencySymbol}{parseFloat(paymentTarget.amount_due).toLocaleString()}</strong>
+                    {_t("Remaining Balance Due:")} <strong style={{ color: 'var(--accent-cyan)' }}>{currencySymbol}{parseFloat(paymentTarget.amount_due).toLocaleString()}</strong>
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Payment Date *</label>
+                  <label className="form-label">{_t("Payment Date *")}</label>
                   <input 
                     type="date" 
                     className="form-control" 
@@ -716,28 +718,28 @@ const Invoices = () => {
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Payment Method *</label>
+                    <label className="form-label">{_t("Payment Method *")}</label>
                     <select 
                       className="form-control" 
                       value={paymentMethod}
                       onChange={e => setPaymentMethod(e.target.value)}
                       required
                     >
-                      <option value="Bank Transfer">Bank Transfer</option>
-                      <option value="Cash">Cash</option>
-                      <option value="Check">Check</option>
-                      <option value="Credit Card">Credit Card</option>
+                      <option value="Bank Transfer">{_t("Bank Transfer")}</option>
+                      <option value="Cash">{_t("Cash")}</option>
+                      <option value="Check">{_t("Check")}</option>
+                      <option value="Credit Card">{_t("Credit Card")}</option>
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Payment Amount ({currencySymbol}) *</label>
+                    <label className="form-label">{_t("Payment Amount (")}{currencySymbol}) *</label>
                     <input 
                       type="number" 
                       className="form-control" 
                       step="0.01"
                       min="0.01"
                       max={paymentTarget.amount_due}
-                      placeholder="Enter amount paid"
+                      placeholder={_t("Enter amount paid")}
                       value={paymentAmount}
                       onChange={e => setPaymentAmount(e.target.value)}
                       required
@@ -746,11 +748,11 @@ const Invoices = () => {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Reference / Receipt ID</label>
+                  <label className="form-label">{_t("Reference / Receipt ID")}</label>
                   <input 
                     type="text" 
                     className="form-control" 
-                    placeholder="e.g. TXN-982301" 
+                    placeholder={_t("e.g. TXN-982301")} 
                     value={paymentRef}
                     onChange={e => setPaymentRef(e.target.value)}
                   />
@@ -758,8 +760,8 @@ const Invoices = () => {
               </div>
 
               <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowPaymentModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">Record Payment</button>
+                <button type="button" className="modal-btn secondary" onClick={() => setShowPaymentModal(false)}>{_t("Cancel")}</button>
+                <button type="submit" className="modal-btn primary">{_t("Record Payment")}</button>
               </div>
             </form>
           </div>
@@ -772,7 +774,7 @@ const Invoices = () => {
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="modal-container" style={{ maxWidth: '720px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Create Invoice</h3>
+              <h3>{_t("Create Invoice")}</h3>
               <button className="modal-close-btn" onClick={() => setShowAddModal(false)}>
                 <X size={18} />
               </button>
@@ -782,16 +784,16 @@ const Invoices = () => {
               <div className="modal-body">
                 {salesOrders.length > 0 && (
                   <div className="form-group" style={{ marginBottom: '16px' }}>
-                    <label className="form-label" style={{ fontSize: '13px', fontWeight: 600 }}>Copy details from a Sales Order (Optional)</label>
+                    <label className="form-label" style={{ fontSize: '13px', fontWeight: 600 }}>{_t("Copy details from a Sales Order (Optional)")}</label>
                     <select
                       className="form-control"
                       value={selectedSalesOrderId}
                       onChange={e => handleSelectSalesOrder(e.target.value)}
                       style={{ fontSize: '13px' }}
                     >
-                      <option value="">-- No linked Sales Order --</option>
+                      <option value="">{_t("-- No linked Sales Order --")}</option>
                       {salesOrders.map(so => (
-                        <option key={so.id} value={so.id}>Order #{so.id} - {so.customer_name} ({currencySymbol}{parseFloat(so.total_amount).toLocaleString(undefined, {minimumFractionDigits: 2})})</option>
+                        <option key={so.id} value={so.id}>{_t("Order #")}{so.id} - {so.customer_name} ({currencySymbol}{parseFloat(so.total_amount).toLocaleString(undefined, {minimumFractionDigits: 2})})</option>
                       ))}
                     </select>
                   </div>
@@ -799,7 +801,7 @@ const Invoices = () => {
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Invoice Number *</label>
+                    <label className="form-label">{_t("Invoice Number *")}</label>
                     <input 
                       type="text" 
                       className="form-control" 
@@ -809,7 +811,7 @@ const Invoices = () => {
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Customer / Client Name *</label>
+                    <label className="form-label">{_t("Customer / Client Name *")}</label>
                     {customers.length > 0 ? (
                       <select
                         className="form-control"
@@ -818,7 +820,7 @@ const Invoices = () => {
                         required
                         style={{ fontSize: '13px' }}
                       >
-                        <option value="">-- Select Customer / Client --</option>
+                        <option value="">{_t("-- Select Customer / Client --")}</option>
                         {customers.map(c => (
                           <option key={c.id} value={c.name}>{c.name} ({c.email || 'No email'})</option>
                         ))}
@@ -827,7 +829,7 @@ const Invoices = () => {
                       <input 
                         type="text" 
                         className="form-control" 
-                        placeholder="Enter customer or client name" 
+                        placeholder={_t("Enter customer or client name")} 
                         value={customerName}
                         onChange={e => setCustomerName(e.target.value)}
                         required
@@ -838,7 +840,7 @@ const Invoices = () => {
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Issue Date *</label>
+                    <label className="form-label">{_t("Issue Date *")}</label>
                     <input 
                       type="date" 
                       className="form-control" 
@@ -848,7 +850,7 @@ const Invoices = () => {
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Due Date *</label>
+                    <label className="form-label">{_t("Due Date *")}</label>
                     <input 
                       type="date" 
                       className="form-control" 
@@ -862,14 +864,14 @@ const Invoices = () => {
                 {/* Dynamic Line Items */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-white)' }}>Line Items</label>
+                    <label style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-white)' }}>{_t("Line Items")}</label>
                     <button 
                       type="button" 
                       className="modal-btn secondary" 
                       onClick={handleAddLineItem}
                       style={{ fontSize: '11px', padding: '4px 10px', height: 'auto', minHeight: 0 }}
                     >
-                      + Add Item Row
+                      {_t("+ Add Item Row")}
                     </button>
                   </div>
 
@@ -885,7 +887,7 @@ const Invoices = () => {
                               onChange={e => handleLineItemChange(idx, 'product_id', e.target.value)}
                               style={{ fontSize: '12px' }}
                             >
-                              <option value="">-- Custom item --</option>
+                              <option value="">{_t("-- Custom item --")}</option>
                               {products.map(p => (
                                 <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
                               ))}
@@ -897,7 +899,7 @@ const Invoices = () => {
                           <input
                             type="text"
                             className="form-control"
-                            placeholder="Description of item"
+                            placeholder={_t("Description of item")}
                             value={item.description}
                             onChange={e => handleLineItemChange(idx, 'description', e.target.value)}
                             required
@@ -910,7 +912,7 @@ const Invoices = () => {
                             type="number"
                             className="form-control"
                             min="1"
-                            placeholder="Qty"
+                            placeholder={_t("Qty")}
                             value={item.quantity}
                             onChange={e => handleLineItemChange(idx, 'quantity', e.target.value)}
                             required
@@ -924,7 +926,7 @@ const Invoices = () => {
                             className="form-control"
                             step="0.01"
                             min="0.00"
-                            placeholder="Price"
+                            placeholder={_t("Price")}
                             value={item.unit_price}
                             onChange={e => handleLineItemChange(idx, 'unit_price', e.target.value)}
                             required
@@ -947,18 +949,18 @@ const Invoices = () => {
                 {/* GST Option Dropdown */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: '12px', marginTop: '12px' }}>
                   <div className="form-group" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <label className="form-label" style={{ margin: 0, whiteSpace: 'nowrap', fontSize: '12.5px' }}>GST Option:</label>
+                    <label className="form-label" style={{ margin: 0, whiteSpace: 'nowrap', fontSize: '12.5px' }}>{_t("GST Option:")}</label>
                     <select
                       className="form-control"
                       value={taxRate}
                       onChange={e => setTaxRate(parseFloat(e.target.value))}
                       style={{ fontSize: '12.5px', padding: '4px 8px', height: 'auto', minHeight: 0, width: '150px' }}
                     >
-                      <option value="0">Without GST (0%)</option>
-                      <option value="5">GST @ 5%</option>
-                      <option value="12">GST @ 12%</option>
-                      <option value="18">GST @ 18%</option>
-                      <option value="28">GST @ 28%</option>
+                      <option value="0">{_t("Without GST (0%)")}</option>
+                      <option value="5">{_t("GST @ 5%")}</option>
+                      <option value="12">{_t("GST @ 12%")}</option>
+                      <option value="18">{_t("GST @ 18%")}</option>
+                      <option value="28">{_t("GST @ 28%")}</option>
                     </select>
                   </div>
                   
@@ -966,23 +968,23 @@ const Invoices = () => {
                     {taxRate > 0 && (
                       <>
                         <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                          Subtotal: <span style={{ color: 'var(--text-white)' }}>{currencySymbol}{invoiceTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          {_t("Subtotal:")} <span style={{ color: 'var(--text-white)' }}>{currencySymbol}{invoiceTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                         </span>
                         <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                          GST ({taxRate}%): <span style={{ color: 'var(--text-white)' }}>{currencySymbol}{(invoiceTotal * taxRate / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          {_t("GST (")}{taxRate}%): <span style={{ color: 'var(--text-white)' }}>{currencySymbol}{(invoiceTotal * taxRate / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                         </span>
                       </>
                     )}
                     <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                      Grand Total: <strong style={{ color: 'var(--text-white)', fontSize: '16px' }}>{currencySymbol}{(invoiceTotal + (invoiceTotal * taxRate / 100)).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                      {_t("Grand Total:")} <strong style={{ color: 'var(--text-white)', fontSize: '16px' }}>{currencySymbol}{(invoiceTotal + (invoiceTotal * taxRate / 100)).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
                     </span>
                   </div>
                 </div>
               </div>
 
               <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">Generate Draft</button>
+                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>{_t("Cancel")}</button>
+                <button type="submit" className="modal-btn primary">{_t("Generate Draft")}</button>
               </div>
             </form>
           </div>

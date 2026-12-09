@@ -1,0 +1,711 @@
+[
+  {
+    "id": "01",
+    "slug": "obsidian-monolith-d",
+    "name": "Obsidian Monolith D",
+    "family": "Executive Monogram",
+    "palette": [
+      "#09090B",
+      "#6366F1",
+      "#22D3EE"
+    ],
+    "notes": "Deep obsidian tile with chamfered sapphire-to-cyan sculptural D spine and precision bevel highlight.",
+    "svgFile": "svg/01-obsidian-monolith-d.svg",
+    "pngFile": "png/01-obsidian-monolith-d.png"
+  },
+  {
+    "id": "02",
+    "slug": "kinetic-layered-d",
+    "name": "Kinetic Layered Panes",
+    "family": "Executive Monogram",
+    "palette": [
+      "#F8FAFC",
+      "#2563EB",
+      "#10B981"
+    ],
+    "notes": "Minimalist white squircle featuring two translucent overlapping architectural arches creating a dynamic D.",
+    "svgFile": "svg/02-kinetic-layered-d.svg",
+    "pngFile": "png/02-kinetic-layered-d.png"
+  },
+  {
+    "id": "03",
+    "slug": "ribbon-fold-d",
+    "name": "Continuous Origami Ribbon D",
+    "family": "Executive Monogram",
+    "palette": [
+      "#0F172A",
+      "#4F46E5",
+      "#EC4899"
+    ],
+    "notes": "Seamless folded 3D ribbon trace with indigo, magenta, and soft coral shading.",
+    "svgFile": "svg/03-ribbon-fold-d.svg",
+    "pngFile": "png/03-ribbon-fold-d.png"
+  },
+  {
+    "id": "04",
+    "slug": "negative-space-d-pin",
+    "name": "Negative Space D + GPS Pin",
+    "family": "Executive Monogram",
+    "palette": [
+      "#18181B",
+      "#FFFFFF",
+      "#EF4444"
+    ],
+    "notes": "High-contrast executive emblem where the interior cavity of the D forms a crisp location waypoint.",
+    "svgFile": "svg/04-negative-space-d-pin.svg",
+    "pngFile": "png/04-negative-space-d-pin.png"
+  },
+  {
+    "id": "05",
+    "slug": "minimal-architect-d",
+    "name": "Swiss Architect Stroke D",
+    "family": "Executive Monogram",
+    "palette": [
+      "#F4F4F5",
+      "#09090B",
+      "#EA580C"
+    ],
+    "notes": "Swiss International grid precision monochrome D line-work accented by a single vermilion origin dot.",
+    "svgFile": "svg/05-minimal-architect-d.svg",
+    "pngFile": "png/05-minimal-architect-d.png"
+  },
+  {
+    "id": "06",
+    "slug": "sar-tricolor-chevron",
+    "name": "SAR Tricolor Wing Crest",
+    "family": "SAR Heritage Tricolor",
+    "palette": [
+      "#0B0F19",
+      "#EF4444",
+      "#10B981",
+      "#2563EB"
+    ],
+    "notes": "Inspired directly by SAR Vermilion, Emerald, and Sapphire brand bars unified into a sleek aerodynamic wing.",
+    "svgFile": "svg/06-sar-tricolor-chevron.svg",
+    "pngFile": "png/06-sar-tricolor-chevron.png"
+  },
+  {
+    "id": "07",
+    "slug": "sar-prism-core",
+    "name": "SAR Tri-Facet Pyramid",
+    "family": "SAR Heritage Tricolor",
+    "palette": [
+      "#FFFFFF",
+      "#EA580C",
+      "#16A34A",
+      "#1D4ED8"
+    ],
+    "notes": "Clean architectural prism split cleanly into 3 precision corporate facets representing Sales, People, and Assets.",
+    "svgFile": "svg/07-sar-prism-core.svg",
+    "pngFile": "png/07-sar-prism-core.png"
+  },
+  {
+    "id": "08",
+    "slug": "sar-orbital-triad",
+    "name": "SAR Orbital Sync Rings",
+    "family": "SAR Heritage Tricolor",
+    "palette": [
+      "#090D16",
+      "#F97316",
+      "#22C55E",
+      "#3B82F6"
+    ],
+    "notes": "Three synchronized orbital arcs representing real-time CRM, HRMS, and live fleet telemetry.",
+    "svgFile": "svg/08-sar-orbital-triad.svg",
+    "pngFile": "png/08-sar-orbital-triad.png"
+  },
+  {
+    "id": "09",
+    "slug": "sar-woven-cube",
+    "name": "SAR Interlocking Iso-Hex",
+    "family": "SAR Heritage Tricolor",
+    "palette": [
+      "#0F172A",
+      "#F43F5E",
+      "#10B981",
+      "#0EA5E9"
+    ],
+    "notes": "Precision Penrose hexagon beams in Crimson, Emerald, and Azure framing an enterprise hex core.",
+    "svgFile": "svg/09-sar-woven-cube.svg",
+    "pngFile": "png/09-sar-woven-cube.png"
+  },
+  {
+    "id": "10",
+    "slug": "sar-stacked-ribbon",
+    "name": "SAR Kinetic Ribbon Mark",
+    "family": "SAR Heritage Tricolor",
+    "palette": [
+      "#FAFAFA",
+      "#DC2626",
+      "#16A34A",
+      "#2563EB"
+    ],
+    "notes": "Clean dynamic S-ribbon wave echoing the horizontal SAR ribbon wordmark inside an app tile.",
+    "svgFile": "svg/10-sar-stacked-ribbon.svg",
+    "pngFile": "png/10-sar-stacked-ribbon.png"
+  },
+  {
+    "id": "11",
+    "slug": "unity-crown-nodes",
+    "name": "Workforce Hub Crown",
+    "family": "Workforce & Enterprise",
+    "palette": [
+      "#1E1B4B",
+      "#818CF8",
+      "#34D399"
+    ],
+    "notes": "Command core node networked upward to synchronized team nodes forming a modern workforce emblem.",
+    "svgFile": "svg/11-unity-crown-nodes.svg",
+    "pngFile": "png/11-unity-crown-nodes.png"
+  },
+  {
+    "id": "12",
+    "slug": "bento-grid-command",
+    "name": "Enterprise Bento Matrix",
+    "family": "Workforce & Enterprise",
+    "palette": [
+      "#09090B",
+      "#FFFFFF",
+      "#10B981"
+    ],
+    "notes": "Structured 4-module ERP tile grid (CRM, HRMS, Inventory, Live Ops) with a glowing telemetry pill.",
+    "svgFile": "svg/12-bento-grid-command.svg",
+    "pngFile": "png/12-bento-grid-command.png"
+  },
+  {
+    "id": "13",
+    "slug": "pillar-horizon",
+    "name": "Three Ascending Pillars",
+    "family": "Workforce & Enterprise",
+    "palette": [
+      "#0F172A",
+      "#0EA5E9",
+      "#22D3EE"
+    ],
+    "notes": "Precision enterprise architecture stripes ascending toward an electric sky summit.",
+    "svgFile": "svg/13-pillar-horizon.svg",
+    "pngFile": "png/13-pillar-horizon.png"
+  },
+  {
+    "id": "14",
+    "slug": "synergy-helix",
+    "name": "Synergy Twin Arc",
+    "family": "Workforce & Enterprise",
+    "palette": [
+      "#18181B",
+      "#A855F7",
+      "#F43F5E"
+    ],
+    "notes": "Twin mirrored arcs locking in harmonious balance — symbolizing leadership & field teams.",
+    "svgFile": "svg/14-synergy-helix.svg",
+    "pngFile": "png/14-synergy-helix.png"
+  },
+  {
+    "id": "15",
+    "slug": "handshake-hexagon",
+    "name": "Hexagon Interlock Seal",
+    "family": "Workforce & Enterprise",
+    "palette": [
+      "#F8FAFC",
+      "#0F172A",
+      "#F59E0B"
+    ],
+    "notes": "Structural hex shield split along a golden trust bridge representing SLA commitment.",
+    "svgFile": "svg/15-handshake-hexagon.svg",
+    "pngFile": "png/15-handshake-hexagon.png"
+  },
+  {
+    "id": "16",
+    "slug": "bullseye-telemetry",
+    "name": "Live Telemetry Radar",
+    "family": "Precision GPS & Radar",
+    "palette": [
+      "#042F2E",
+      "#10B981",
+      "#A7F3D0"
+    ],
+    "notes": "Deep emerald radar rings with precision cardinal ticks and live center beacon.",
+    "svgFile": "svg/16-bullseye-telemetry.svg",
+    "pngFile": "png/16-bullseye-telemetry.png"
+  },
+  {
+    "id": "17",
+    "slug": "waypoint-spark",
+    "name": "Precision Waypoint Arrow",
+    "family": "Precision GPS & Radar",
+    "palette": [
+      "#0F172A",
+      "#3B82F6",
+      "#38BDF8"
+    ],
+    "notes": "Navigation dart piercing a crisp circular GPS pin lock — built for field force velocity.",
+    "svgFile": "svg/17-waypoint-spark.svg",
+    "pngFile": "png/17-waypoint-spark.png"
+  },
+  {
+    "id": "18",
+    "slug": "route-ribbon-s",
+    "name": "Field Route S-Path",
+    "family": "Precision GPS & Radar",
+    "palette": [
+      "#F8FAFC",
+      "#0F172A",
+      "#10B981",
+      "#EF4444"
+    ],
+    "notes": "Winding precision trail linking start waypoint (emerald) to active live ping beacon (coral).",
+    "svgFile": "svg/18-route-ribbon-s.svg",
+    "pngFile": "png/18-route-ribbon-s.png"
+  },
+  {
+    "id": "19",
+    "slug": "orbital-compass-d",
+    "name": "Meridian Compass D",
+    "family": "Precision GPS & Radar",
+    "palette": [
+      "#18181B",
+      "#F59E0B",
+      "#FDE68A"
+    ],
+    "notes": "Golden nautical & GPS compass meridian enclosing an assertive geometric north pointer.",
+    "svgFile": "svg/19-orbital-compass-d.svg",
+    "pngFile": "png/19-orbital-compass-d.png"
+  },
+  {
+    "id": "20",
+    "slug": "pulse-beacon-tower",
+    "name": "Broadcast Pulse Signal",
+    "family": "Precision GPS & Radar",
+    "palette": [
+      "#312E81",
+      "#06B6D4",
+      "#FFFFFF"
+    ],
+    "notes": "Clean twin radio waves radiating over a sleek architectural telemetry monolith.",
+    "svgFile": "svg/20-pulse-beacon-tower.svg",
+    "pngFile": "png/20-pulse-beacon-tower.png"
+  },
+  {
+    "id": "21",
+    "slug": "apex-velocity-arrow",
+    "name": "Apex Deal Velocity",
+    "family": "Growth & CRM Flow",
+    "palette": [
+      "#09090B",
+      "#22C55E",
+      "#3B82F6"
+    ],
+    "notes": "Diagonal acceleration vector sweeping past ascending pipeline bars.",
+    "svgFile": "svg/21-apex-velocity-arrow.svg",
+    "pngFile": "png/21-apex-velocity-arrow.png"
+  },
+  {
+    "id": "22",
+    "slug": "emerald-ledger-tick",
+    "name": "Approved Pipeline Check",
+    "family": "Growth & CRM Flow",
+    "palette": [
+      "#064E3B",
+      "#34D399",
+      "#FFFFFF"
+    ],
+    "notes": "Precision origami folded checkmark ribbon denoting verified attendance, approvals & closed deals.",
+    "svgFile": "svg/22-emerald-ledger-tick.svg",
+    "pngFile": "png/22-emerald-ledger-tick.png"
+  },
+  {
+    "id": "23",
+    "slug": "spark-catalyst",
+    "name": "Automation Spark Core",
+    "family": "Growth & CRM Flow",
+    "palette": [
+      "#1E1B4B",
+      "#F472B6",
+      "#60A5FA"
+    ],
+    "notes": "Architectural 4-point workflow star representing smart automations and auto-delegation.",
+    "svgFile": "svg/23-spark-catalyst.svg",
+    "pngFile": "png/23-spark-catalyst.png"
+  },
+  {
+    "id": "24",
+    "slug": "stairway-enterprise",
+    "name": "Stepped Ascent Blocks",
+    "family": "Growth & CRM Flow",
+    "palette": [
+      "#FFF7ED",
+      "#EA580C",
+      "#0F172A"
+    ],
+    "notes": "Warm architectural kinetic steps climbing cleanly toward top-right mastery.",
+    "svgFile": "svg/24-stairway-enterprise.svg",
+    "pngFile": "png/24-stairway-enterprise.png"
+  },
+  {
+    "id": "25",
+    "slug": "diamond-pipeline",
+    "name": "Faceted Sapphire Bridge",
+    "family": "Growth & CRM Flow",
+    "palette": [
+      "#0F172A",
+      "#38BDF8",
+      "#2563EB"
+    ],
+    "notes": "Razor-sharp split diamond symbolizing structured enterprise clarity.",
+    "svgFile": "svg/25-diamond-pipeline.svg",
+    "pngFile": "png/25-diamond-pipeline.png"
+  },
+  {
+    "id": "26",
+    "slug": "aegis-bevel-shield",
+    "name": "Aegis Enterprise Shield",
+    "family": "Vault & Governance",
+    "palette": [
+      "#18181B",
+      "#3B82F6",
+      "#94A3B8"
+    ],
+    "notes": "Two-tone beveled defensive crest housing a precision D mark.",
+    "svgFile": "svg/26-aegis-bevel-shield.svg",
+    "pngFile": "png/26-aegis-bevel-shield.png"
+  },
+  {
+    "id": "27",
+    "slug": "hex-fortress",
+    "name": "Titanium Hex Lock",
+    "family": "Vault & Governance",
+    "palette": [
+      "#09090B",
+      "#64748B",
+      "#22D3EE"
+    ],
+    "notes": "Industrial chamfered titanium ring guarding a glowing cyan security core.",
+    "svgFile": "svg/27-hex-fortress.svg",
+    "pngFile": "png/27-hex-fortress.png"
+  },
+  {
+    "id": "28",
+    "slug": "keystone-arch",
+    "name": "Executive Keystone Crown",
+    "family": "Vault & Governance",
+    "palette": [
+      "#064E3B",
+      "#D97706",
+      "#FEF3C7"
+    ],
+    "notes": "Forest emerald & warm champagne gold architectural keystone.",
+    "svgFile": "svg/28-keystone-arch.svg",
+    "pngFile": "png/28-keystone-arch.png"
+  },
+  {
+    "id": "29",
+    "slug": "citadel-crest",
+    "name": "Twin Wing Citadel",
+    "family": "Vault & Governance",
+    "palette": [
+      "#F1F5F9",
+      "#0F172A",
+      "#4F46E5"
+    ],
+    "notes": "Symmetrical aerodynamic wings framing an upright indigo meridian spine.",
+    "svgFile": "svg/29-citadel-crest.svg",
+    "pngFile": "png/29-citadel-crest.png"
+  },
+  {
+    "id": "30",
+    "slug": "matrix-seal",
+    "name": "Octagon Precision Seal",
+    "family": "Vault & Governance",
+    "palette": [
+      "#18181B",
+      "#FFFFFF",
+      "#06B6D4"
+    ],
+    "notes": "Sharp chamfered octagon seal housing twin nested geometric precision bars.",
+    "svgFile": "svg/30-matrix-seal.svg",
+    "pngFile": "png/30-matrix-seal.png"
+  },
+  {
+    "id": "31",
+    "slug": "iso-crate-open",
+    "name": "Isometric Inventory Vault",
+    "family": "3D Isometric ERP",
+    "palette": [
+      "#0F172A",
+      "#38BDF8",
+      "#0284C7"
+    ],
+    "notes": "Precision isometric inventory cube with elevated glowing lid representing warehouse stock control.",
+    "svgFile": "svg/31-iso-crate-open.svg",
+    "pngFile": "png/31-iso-crate-open.png"
+  },
+  {
+    "id": "32",
+    "slug": "nested-tri-cubes",
+    "name": "Nested Glass Cubes",
+    "family": "3D Isometric ERP",
+    "palette": [
+      "#EFF6FF",
+      "#2563EB",
+      "#1E3A8A"
+    ],
+    "notes": "Layered progressive isometric cubes symbolizing parent-tenant & multi-warehouse hierarchy.",
+    "svgFile": "svg/32-nested-tri-cubes.svg",
+    "pngFile": "png/32-nested-tri-cubes.png"
+  },
+  {
+    "id": "33",
+    "slug": "impossible-tribar",
+    "name": "Impossible Penrose Delta",
+    "family": "3D Isometric ERP",
+    "palette": [
+      "#18181B",
+      "#F97316",
+      "#FBBF24"
+    ],
+    "notes": "Endless 3-ribbon architectural triangle in graphite, sunset orange & amber gold.",
+    "svgFile": "svg/33-impossible-tribar.svg",
+    "pngFile": "png/33-impossible-tribar.png"
+  },
+  {
+    "id": "34",
+    "slug": "stacked-layers-3d",
+    "name": "Floating Stack Architecture",
+    "family": "3D Isometric ERP",
+    "palette": [
+      "#0F172A",
+      "#818CF8",
+      "#22D3EE"
+    ],
+    "notes": "Three crisp isometric diamond tiers stacked vertically: Database, API Layer, Client Apps.",
+    "svgFile": "svg/34-stacked-layers-3d.svg",
+    "pngFile": "png/34-stacked-layers-3d.png"
+  },
+  {
+    "id": "35",
+    "slug": "voxel-d-block",
+    "name": "Extruded 3D D-Block",
+    "family": "3D Isometric ERP",
+    "palette": [
+      "#FAFAFA",
+      "#4F46E5",
+      "#312E81"
+    ],
+    "notes": "Architectural dimensional extruded D monogram with crisp depth plane.",
+    "svgFile": "svg/35-voxel-d-block.svg",
+    "pngFile": "png/35-voxel-d-block.png"
+  },
+  {
+    "id": "36",
+    "slug": "frosted-aurora-d",
+    "name": "Aurora Frosted Glass D",
+    "family": "Glassmorphism & Aurora",
+    "palette": [
+      "#6366F1",
+      "#EC4899",
+      "#22D3EE"
+    ],
+    "notes": "Radiant multi-hue gradient mesh behind a translucent frosted glass architectural D tile.",
+    "svgFile": "svg/36-frosted-aurora-d.svg",
+    "pngFile": "png/36-frosted-aurora-d.png"
+  },
+  {
+    "id": "37",
+    "slug": "neo-lens-aperture",
+    "name": "Analytics Lens Iris",
+    "family": "Glassmorphism & Aurora",
+    "palette": [
+      "#09090B",
+      "#38BDF8",
+      "#A855F7",
+      "#34D399"
+    ],
+    "notes": "Three overlapping vivid color discs forming an optical data clarity lens.",
+    "svgFile": "svg/37-neo-lens-aperture.svg",
+    "pngFile": "png/37-neo-lens-aperture.png"
+  },
+  {
+    "id": "38",
+    "slug": "hologram-prism-s",
+    "name": "Soft Sphere Geometric S",
+    "family": "Glassmorphism & Aurora",
+    "palette": [
+      "#F5F3FF",
+      "#8B5CF6",
+      "#06B6D4"
+    ],
+    "notes": "Holographic soft sphere framing a sharp architectural S-curve vector.",
+    "svgFile": "svg/38-hologram-prism-s.svg",
+    "pngFile": "png/38-hologram-prism-s.png"
+  },
+  {
+    "id": "39",
+    "slug": "liquid-pearl-orb",
+    "name": "Dark Pearl Rim Core",
+    "family": "Glassmorphism & Aurora",
+    "palette": [
+      "#050507",
+      "#10B981",
+      "#22D3EE"
+    ],
+    "notes": "Sculpted dark pearl sphere with electric mint-aqua specular arc and razor center glyph.",
+    "svgFile": "svg/39-liquid-pearl-orb.svg",
+    "pngFile": "png/39-liquid-pearl-orb.png"
+  },
+  {
+    "id": "40",
+    "slug": "vibrant-glass-stack",
+    "name": "Tilted Dual Glass Cards",
+    "family": "Glassmorphism & Aurora",
+    "palette": [
+      "#2563EB",
+      "#06B6D4",
+      "#FFFFFF"
+    ],
+    "notes": "Two overlapping translucent glass sheets tilted dynamically on electric azure.",
+    "svgFile": "svg/40-vibrant-glass-stack.svg",
+    "pngFile": "png/40-vibrant-glass-stack.png"
+  },
+  {
+    "id": "41",
+    "slug": "champagne-gold-crest",
+    "name": "24K Champagne Gold Seal",
+    "family": "Luxury & Swiss Editorial",
+    "palette": [
+      "#09090B",
+      "#FDE68A",
+      "#B45309"
+    ],
+    "notes": "Executive carbon-black plate etched with fine brushed champagne-gold architectural D.",
+    "svgFile": "svg/41-champagne-gold-crest.svg",
+    "pngFile": "png/41-champagne-gold-crest.png"
+  },
+  {
+    "id": "42",
+    "slug": "bauhaus-primary",
+    "name": "Bauhaus Primary Grid",
+    "family": "Luxury & Swiss Editorial",
+    "palette": [
+      "#FAF7F0",
+      "#DC2626",
+      "#1D4ED8",
+      "#18181B"
+    ],
+    "notes": "Museum-grade cream stone plate pairing bold geometric circle, square & cobalt quadrant.",
+    "svgFile": "svg/42-bauhaus-primary.svg",
+    "pngFile": "png/42-bauhaus-primary.png"
+  },
+  {
+    "id": "43",
+    "slug": "swiss-typography-de",
+    "name": "Swiss Modernist Cross",
+    "family": "Luxury & Swiss Editorial",
+    "palette": [
+      "#E11D48",
+      "#FFFFFF",
+      "#0F172A"
+    ],
+    "notes": "Assertive Swiss Crimson tile housing razor-sharp asymmetric crossbars & dark node.",
+    "svgFile": "svg/43-swiss-typography-de.svg",
+    "pngFile": "png/43-swiss-typography-de.png"
+  },
+  {
+    "id": "44",
+    "slug": "editorial-monogram-ds",
+    "name": "Editorial Stencil D|S",
+    "family": "Luxury & Swiss Editorial",
+    "palette": [
+      "#1C1917",
+      "#F5F5F4",
+      "#D97706"
+    ],
+    "notes": "Warm charcoal stencil lockup dividing structural D and swift S telemetry bar.",
+    "svgFile": "svg/44-editorial-monogram-ds.svg",
+    "pngFile": "png/44-editorial-monogram-ds.png"
+  },
+  {
+    "id": "45",
+    "slug": "nordic-slate-arch",
+    "name": "Nordic Sage Horizon",
+    "family": "Luxury & Swiss Editorial",
+    "palette": [
+      "#1E293B",
+      "#A7F3D0",
+      "#E2E8F0"
+    ],
+    "notes": "Calm slate-pine arch framing an effortless sunrise curve for balanced workplace UX.",
+    "svgFile": "svg/45-nordic-slate-arch.svg",
+    "pngFile": "png/45-nordic-slate-arch.png"
+  },
+  {
+    "id": "46",
+    "slug": "cyber-circuit-d",
+    "name": "Cyber Circuit Node",
+    "family": "Dark Mode & Neon",
+    "palette": [
+      "#020617",
+      "#22D3EE",
+      "#6366F1"
+    ],
+    "notes": "Deep midnight matrix with luminous cyan PCB trace converging onto the D terminal.",
+    "svgFile": "svg/46-cyber-circuit-d.svg",
+    "pngFile": "png/46-cyber-circuit-d.png"
+  },
+  {
+    "id": "47",
+    "slug": "solar-eclipse-ring",
+    "name": "Eclipse Corona Mark",
+    "family": "Dark Mode & Neon",
+    "palette": [
+      "#000000",
+      "#F97316",
+      "#FDE047"
+    ],
+    "notes": "Dramatic luminous amber-gold solar ring framing an obsidian eclipse notch.",
+    "svgFile": "svg/47-solar-eclipse-ring.svg",
+    "pngFile": "png/47-solar-eclipse-ring.png"
+  },
+  {
+    "id": "48",
+    "slug": "turbo-blade-turbine",
+    "name": "Tri-Rotor Turbine Engine",
+    "family": "Dark Mode & Neon",
+    "palette": [
+      "#0F172A",
+      "#38BDF8",
+      "#FFFFFF"
+    ],
+    "notes": "Three dynamic swept rotor blades expressing speed, execution, and continuous field dispatch.",
+    "svgFile": "svg/48-turbo-blade-turbine.svg",
+    "pngFile": "png/48-turbo-blade-turbine.png"
+  },
+  {
+    "id": "49",
+    "slug": "origami-paper-plane",
+    "name": "Dispatch Delta Plane",
+    "family": "Dark Mode & Neon",
+    "palette": [
+      "#3B82F6",
+      "#1D4ED8",
+      "#FFFFFF"
+    ],
+    "notes": "Ultra-crisp asymmetric dispatch arrow in vibrant ocean blue for CRM leads & instant updates.",
+    "svgFile": "svg/49-origami-paper-plane.svg",
+    "pngFile": "png/49-origami-paper-plane.png"
+  },
+  {
+    "id": "50",
+    "slug": "dhurandhar-wordmark-badge",
+    "name": "Dhurandhar Flagship Emblem",
+    "family": "Dark Mode & Neon",
+    "palette": [
+      "#09090B",
+      "#EF4444",
+      "#10B981",
+      "#3B82F6"
+    ],
+    "notes": "Flagship dark obsidian launcher badge combining architectural D frame + SAR tri-accent pulse dot.",
+    "svgFile": "svg/50-dhurandhar-wordmark-badge.svg",
+    "pngFile": "png/50-dhurandhar-wordmark-badge.png"
+  }
+]

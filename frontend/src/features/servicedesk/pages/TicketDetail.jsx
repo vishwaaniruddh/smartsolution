@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useServiceDesk } from '../context/ServiceDeskContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { ArrowLeft, MessageSquare, Lock, CheckCircle2, Clock, UserCheck, AlertTriangle, Paperclip, Send, X, RefreshCw } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const PRIORITY_COLORS = {
   Critical: { color: '#ef4444', bg: 'rgba(239,68,68,0.12)' },
@@ -28,6 +29,7 @@ const ACT_LABELS = {
 };
 
 export default function TicketDetail() {
+  const { t: _t } = useI18n();
   const { id } = useParams();
   const navigate = useNavigate();
   const { tenantId, user, toast, confirm, categories, agents } = useServiceDesk();
@@ -330,10 +332,10 @@ export default function TicketDetail() {
 
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-      Loading ticket...
+      {_t("Loading ticket...")}
     </div>
   );
-  if (!ticket) return <div style={{ color: 'var(--accent-red)', padding: '40px', textAlign: 'center' }}>Ticket not found.</div>;
+  if (!ticket) return <div style={{ color: 'var(--accent-red)', padding: '40px', textAlign: 'center' }}>{_t("Ticket not found.")}</div>;
 
   const sc = STATUS_COLORS[ticket.status] || {};
   const pc = PRIORITY_COLORS[ticket.priority] || {};
@@ -355,7 +357,7 @@ export default function TicketDetail() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
         <button className="modal-btn secondary" onClick={() => navigate(-1)} style={{ height: '34px', padding: '0 12px', minHeight: 0, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
-          <ArrowLeft size={14} /> Back
+          <ArrowLeft size={14} /> {_t("Back")}
         </button>
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -363,10 +365,10 @@ export default function TicketDetail() {
             <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-white)' }}>{ticket.subject}</span>
             <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '10px', background: sc.bg, color: sc.color, border: `1px solid ${sc.color}33` }}>{ticket.status}</span>
             <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '10px', background: pc.bg, color: pc.color, border: `1px solid ${pc.color}33` }}>{ticket.priority}</span>
-            {slaBreach && <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '10px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)' }}>🔴 SLA Breached</span>}
+            {slaBreach && <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '10px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)' }}>{_t("🔴 SLA Breached")}</span>}
           </div>
         </div>
-        <button className="modal-btn secondary" onClick={fetchTicket} style={{ height: '34px', padding: '0 10px', minHeight: 0 }} title="Refresh"><RefreshCw size={14} /></button>
+        <button className="modal-btn secondary" onClick={fetchTicket} style={{ height: '34px', padding: '0 10px', minHeight: 0 }} title={_t("Refresh")}><RefreshCw size={14} /></button>
       </div>
 
       {/* Tabs */}
@@ -406,13 +408,13 @@ export default function TicketDetail() {
             <>
               {/* Ticket description */}
               <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>Description</div>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>{_t("Description")}</div>
                 <p style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: 1.7, margin: 0, whiteSpace: 'pre-wrap' }}>{ticket.description}</p>
                 
                 {otherDocs.length > 0 && (
                   <div style={{ marginTop: '16px', borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
                     <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Paperclip size={13} /> General Documents
+                      <Paperclip size={13} /> {_t("General Documents")}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                       {otherDocs.map(att => (
@@ -429,15 +431,15 @@ export default function TicketDetail() {
               {/* Before and After Photos Section */}
               <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  🖼 Visual Proof & Media
+                  {_t("🖼 Visual Proof & Media")}
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                   {/* Before Photos */}
                   <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px' }}>
-                    <h4 style={{ margin: '0 0 10px', fontSize: '12.5px', color: '#ff8a65' }}>⚠️ Before Photos / Videos</h4>
+                    <h4 style={{ margin: '0 0 10px', fontSize: '12.5px', color: '#ff8a65' }}>{_t("⚠️ Before Photos / Videos")}</h4>
                     {beforePhotos.length === 0 && videos.length === 0 ? (
-                      <div style={{ height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '12.5px' }}>No media attached at creation.</div>
+                      <div style={{ height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '12.5px' }}>{_t("No media attached at creation.")}</div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {beforePhotos.map(p => (
@@ -458,9 +460,9 @@ export default function TicketDetail() {
 
                   {/* After Photos */}
                   <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px' }}>
-                    <h4 style={{ margin: '0 0 10px', fontSize: '12.5px', color: '#4db6ac' }}>✅ After Photos (Proof of Resolution)</h4>
+                    <h4 style={{ margin: '0 0 10px', fontSize: '12.5px', color: '#4db6ac' }}>{_t("✅ After Photos (Proof of Resolution)")}</h4>
                     {afterPhotos.length === 0 ? (
-                      <div style={{ height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '12.5px' }}>No resolution proof uploaded yet.</div>
+                      <div style={{ height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '12.5px' }}>{_t("No resolution proof uploaded yet.")}</div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         {afterPhotos.map(p => (
@@ -477,12 +479,12 @@ export default function TicketDetail() {
                 {/* Upload After Photo form */}
                 {!['Closed'].includes(ticket.status) && (
                   <form onSubmit={handleUploadAfterPhoto} style={{ borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
-                    <h5 style={{ margin: '0 0 8px', fontSize: '12px', color: 'var(--text-white)' }}>Upload Proof of Work (After Photo)</h5>
+                    <h5 style={{ margin: '0 0 8px', fontSize: '12px', color: 'var(--text-white)' }}>{_t("Upload Proof of Work (After Photo)")}</h5>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 100px', gap: '8px', alignItems: 'center' }}>
                       <input type="file" className="form-control" onChange={e => setAfterPhotoFile(e.target.files?.[0] || null)} accept="image/*" required style={{ fontSize: '12px', height: 'auto', paddingTop: '5px' }} />
-                      <input type="text" className="form-control" placeholder="Describe photo (e.g. Fixed compressor wiring)" value={afterPhotoDesc} onChange={e => setAfterPhotoDesc(e.target.value)} style={{ fontSize: '12.5px', height: '32px' }} />
+                      <input type="text" className="form-control" placeholder={_t("Describe photo (e.g. Fixed compressor wiring)")} value={afterPhotoDesc} onChange={e => setAfterPhotoDesc(e.target.value)} style={{ fontSize: '12.5px', height: '32px' }} />
                       <button type="submit" className="modal-btn primary" disabled={uploadingAfterPhoto || !afterPhotoFile} style={{ height: '32px', minHeight: 0, fontSize: '12px', opacity: uploadingAfterPhoto ? 0.6 : 1 }}>
-                        {uploadingAfterPhoto ? 'Uploading...' : 'Upload'}
+                        {uploadingAfterPhoto ? _t("Uploading...") : _t("Upload")}
                       </button>
                     </div>
                   </form>
@@ -492,13 +494,13 @@ export default function TicketDetail() {
               {/* Discussion Timeline */}
               <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <MessageSquare size={14} /> Activity & Comments Thread
+                  <MessageSquare size={14} /> {_t("Activity & Comments Thread")}
                 </div>
 
                 {/* Timeline */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px', maxHeight: '400px', overflowY: 'auto' }}>
                   {(ticket.activity || []).length === 0 && (ticket.comments || []).length === 0 && (
-                    <div style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', padding: '20px 0' }}>No activity logs.</div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '13px', textAlign: 'center', padding: '20px 0' }}>{_t("No activity logs.")}</div>
                   )}
                   {[
                     ...(ticket.activity || []).map(a => ({ ...a, _type: 'activity' })),
@@ -526,7 +528,7 @@ export default function TicketDetail() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                               <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-white)' }}>{item.author_name}</span>
                               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{item.author_role}</span>
-                              {item.is_internal === 1 && <span style={{ fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '8px', background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}>Internal Note</span>}
+                              {item.is_internal === 1 && <span style={{ fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '8px', background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}>{_t("Internal Note")}</span>}
                               <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginLeft: 'auto' }}>{new Date(item.created_at).toLocaleString()}</span>
                             </div>
                             <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-primary)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{item.body}</p>
@@ -537,7 +539,7 @@ export default function TicketDetail() {
                               {ACT_LABELS[item.action] || item.action}
                               {item.new_value && <strong style={{ color: 'var(--text-primary)' }}> {item.new_value}</strong>}
                             </span>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>by {item.actor_name} · {new Date(item.created_at).toLocaleString()}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("by")} {item.actor_name} · {new Date(item.created_at).toLocaleString()}</span>
                           </div>
                         )}
                       </div>
@@ -548,7 +550,7 @@ export default function TicketDetail() {
                 {/* Add Comment */}
                 {!['Closed'].includes(ticket.status) && (
                   <form onSubmit={handleAddComment} style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-                    <textarea className="form-control" rows={3} placeholder={isInternal ? 'Write an internal note (only visible to agents)...' : 'Write a public comment...'}
+                    <textarea className="form-control" rows={3} placeholder={isInternal ? _t("Write an internal note (only visible to agents)...") : _t("Write a public comment...")}
                       value={commentBody} onChange={e => setCommentBody(e.target.value)}
                       style={{ resize: 'vertical', marginBottom: '10px', background: isInternal ? 'rgba(245,158,11,0.04)' : undefined, borderColor: isInternal ? 'rgba(245,158,11,0.3)' : undefined }}
                     />
@@ -556,12 +558,12 @@ export default function TicketDetail() {
                       {isAdmin && (
                         <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                           <input type="checkbox" checked={isInternal} onChange={e => setIsInternal(e.target.checked)} />
-                          <Lock size={12} /> Internal note (hidden from requester)
+                          <Lock size={12} /> {_t("Internal note (hidden from requester)")}
                         </label>
                       )}
                       <button type="submit" className="modal-btn primary" disabled={submittingComment || !commentBody.trim()}
                         style={{ height: '36px', padding: '0 16px', minHeight: 0, marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', opacity: (!commentBody.trim() || submittingComment) ? 0.5 : 1 }}>
-                        <Send size={14} /> {submittingComment ? 'Sending...' : (isInternal ? 'Add Note' : 'Add Comment')}
+                        <Send size={14} /> {submittingComment ? _t("Sending...") : (isInternal ? 'Add Note' : 'Add Comment')}
                       </button>
                     </div>
                   </form>
@@ -574,7 +576,7 @@ export default function TicketDetail() {
           {activeTab === 'materials' && (
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)' }}>Material Requirements & Orders</span>
+                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)' }}>{_t("Material Requirements & Orders")}</span>
               </div>
 
               {/* Material Requests Table */}
@@ -582,17 +584,17 @@ export default function TicketDetail() {
                 <table className="leads-table" style={{ width: '100%' }}>
                   <thead>
                     <tr>
-                      <th>Material Name</th>
-                      <th>Quantity</th>
-                      <th>Requested By</th>
-                      <th>Status</th>
-                      <th>Date</th>
-                      {isAdmin && <th style={{ textAlign: 'right' }}>Actions</th>}
+                      <th>{_t("Material Name")}</th>
+                      <th>{_t("Quantity")}</th>
+                      <th>{_t("Requested By")}</th>
+                      <th>{_t("Status")}</th>
+                      <th>{_t("Date")}</th>
+                      {isAdmin && <th style={{ textAlign: 'right' }}>{_t("Actions")}</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {(ticket.material_requests || []).length === 0 ? (
-                      <tr><td colSpan={isAdmin ? 6 : 5} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>No material requests raised for this ticket.</td></tr>
+                      <tr><td colSpan={isAdmin ? 6 : 5} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>{_t("No material requests raised for this ticket.")}</td></tr>
                     ) : (
                       ticket.material_requests.map(m => (
                         <tr key={m.id}>
@@ -612,17 +614,17 @@ export default function TicketDetail() {
                             <td style={{ textAlign: 'right' }}>
                               <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
                                 {m.status === 'Pending' && (
-                                  <button onClick={() => handleUpdateMaterialStatus(m.id, 'Approved')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px' }}>Approve</button>
+                                  <button onClick={() => handleUpdateMaterialStatus(m.id, 'Approved')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px' }}>{_t("Approve")}</button>
                                 )}
                                 {m.status === 'Approved' && (
-                                  <button onClick={() => handleUpdateMaterialStatus(m.id, 'Dispatched')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px', background: 'var(--accent-orange)' }}>Dispatch</button>
+                                  <button onClick={() => handleUpdateMaterialStatus(m.id, 'Dispatched')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px', background: 'var(--accent-orange)' }}>{_t("Dispatch")}</button>
                                 )}
                                 {m.status === 'Dispatched' && (
-                                  <button onClick={() => handleUpdateMaterialStatus(m.id, 'Delivered')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px', background: 'var(--accent-green)' }}>Deliver</button>
+                                  <button onClick={() => handleUpdateMaterialStatus(m.id, 'Delivered')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px', background: 'var(--accent-green)' }}>{_t("Deliver")}</button>
                                 )}
                                 {!['Delivered', 'Cancelled'].includes(m.status) && (
                                   <button onClick={() => handleUpdateMaterialStatus(m.id, 'Cancelled')}
-                                    style={{ height: '24px', padding: '0 8px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: '11px' }}>Cancel</button>
+                                    style={{ height: '24px', padding: '0 8px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: '11px' }}>{_t("Cancel")}</button>
                                 )}
                               </div>
                             </td>
@@ -637,33 +639,33 @@ export default function TicketDetail() {
               {/* Add Material Request Form */}
               {!['Closed'].includes(ticket.status) && (
                 <form onSubmit={handleAddMaterial} style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-                  <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-white)' }}>Request Additional Materials</h4>
+                  <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-white)' }}>{_t("Request Additional Materials")}</h4>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px 90px', gap: '10px', marginBottom: '10px' }}>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>Item Name *</label>
-                      <input type="text" className="form-control" placeholder=" Compressor model, RJ45 patch..." value={materialName} onChange={e => setMaterialName(e.target.value)} required style={{ fontSize: '13px', height: '32px' }} />
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("Item Name *")}</label>
+                      <input type="text" className="form-control" placeholder={_t("Compressor model, RJ45 patch...")} value={materialName} onChange={e => setMaterialName(e.target.value)} required style={{ fontSize: '13px', height: '32px' }} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>Qty *</label>
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("Qty *")}</label>
                       <input type="number" className="form-control" value={materialQty} min="1" step="any" onChange={e => setMaterialQty(parseFloat(e.target.value) || 1)} required style={{ fontSize: '13px', height: '32px' }} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>Unit</label>
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("Unit")}</label>
                       <select className="form-control" value={materialUnit} onChange={e => setMaterialUnit(e.target.value)} style={{ fontSize: '13px', height: '32px', padding: '0 4px' }}>
-                        <option value="pcs">pcs</option>
-                        <option value="meters">meters</option>
-                        <option value="kg">kg</option>
-                        <option value="box">box</option>
-                        <option value="liter">liter</option>
+                        <option value="pcs">{_t("pcs")}</option>
+                        <option value="meters">{_t("meters")}</option>
+                        <option value="kg">{_t("kg")}</option>
+                        <option value="box">{_t("box")}</option>
+                        <option value="liter">{_t("liter")}</option>
                       </select>
                     </div>
                   </div>
                   <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label" style={{ fontSize: '11px' }}>Remarks / Purpose</label>
-                    <input type="text" className="form-control" placeholder="Specify why materials are needed on site..." value={materialRemarks} onChange={e => setMaterialRemarks(e.target.value)} style={{ fontSize: '13px', height: '32px' }} />
+                    <label className="form-label" style={{ fontSize: '11px' }}>{_t("Remarks / Purpose")}</label>
+                    <input type="text" className="form-control" placeholder={_t("Specify why materials are needed on site...")} value={materialRemarks} onChange={e => setMaterialRemarks(e.target.value)} style={{ fontSize: '13px', height: '32px' }} />
                   </div>
                   <button type="submit" className="modal-btn primary" disabled={submittingMaterial || !materialName.trim()} style={{ height: '34px', minHeight: 0, fontSize: '13px', opacity: submittingMaterial ? 0.6 : 1 }}>
-                    {submittingMaterial ? 'Submitting...' : 'Request Materials'}
+                    {submittingMaterial ? _t("Submitting...") : _t("Request Materials")}
                   </button>
                 </form>
               )}
@@ -674,7 +676,7 @@ export default function TicketDetail() {
           {activeTab === 'funds' && (
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)' }}>Petty Cash & Expense Fund Requests</span>
+                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)' }}>{_t("Petty Cash & Expense Fund Requests")}</span>
               </div>
 
               {/* Fund Requests Table */}
@@ -682,18 +684,18 @@ export default function TicketDetail() {
                 <table className="leads-table" style={{ width: '100%' }}>
                   <thead>
                     <tr>
-                      <th>Amount</th>
-                      <th>Payment Method</th>
-                      <th>Details / Purpose</th>
-                      <th>Requested By</th>
-                      <th>Status</th>
-                      <th>Date</th>
-                      {isAdmin && <th style={{ textAlign: 'right' }}>Actions</th>}
+                      <th>{_t("Amount")}</th>
+                      <th>{_t("Payment Method")}</th>
+                      <th>{_t("Details / Purpose")}</th>
+                      <th>{_t("Requested By")}</th>
+                      <th>{_t("Status")}</th>
+                      <th>{_t("Date")}</th>
+                      {isAdmin && <th style={{ textAlign: 'right' }}>{_t("Actions")}</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {(ticket.fund_requests || []).length === 0 ? (
-                      <tr><td colSpan={isAdmin ? 7 : 6} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>No fund requests raised for this ticket.</td></tr>
+                      <tr><td colSpan={isAdmin ? 7 : 6} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>{_t("No fund requests raised for this ticket.")}</td></tr>
                     ) : (
                       ticket.fund_requests.map(f => (
                         <tr key={f.id}>
@@ -714,14 +716,14 @@ export default function TicketDetail() {
                             <td style={{ textAlign: 'right' }}>
                               <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
                                 {f.status === 'Pending' && (
-                                  <button onClick={() => handleUpdateFundStatus(f.id, 'Approved')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px' }}>Approve</button>
+                                  <button onClick={() => handleUpdateFundStatus(f.id, 'Approved')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px' }}>{_t("Approve")}</button>
                                 )}
                                 {f.status === 'Approved' && (
-                                  <button onClick={() => handleUpdateFundStatus(f.id, 'Paid')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px', background: 'var(--accent-green)' }}>Mark Paid</button>
+                                  <button onClick={() => handleUpdateFundStatus(f.id, 'Paid')} className="modal-btn primary" style={{ height: '24px', padding: '0 8px', minHeight: 0, fontSize: '11px', background: 'var(--accent-green)' }}>{_t("Mark Paid")}</button>
                                 )}
                                 {!['Paid', 'Rejected'].includes(f.status) && (
                                   <button onClick={() => handleUpdateFundStatus(f.id, 'Rejected')}
-                                    style={{ height: '24px', padding: '0 8px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: '11px' }}>Reject</button>
+                                    style={{ height: '24px', padding: '0 8px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: '11px' }}>{_t("Reject")}</button>
                                 )}
                               </div>
                             </td>
@@ -736,31 +738,31 @@ export default function TicketDetail() {
               {/* Add Fund Request Form */}
               {!['Closed'].includes(ticket.status) && (
                 <form onSubmit={handleAddFund} style={{ borderTop: '1px solid var(--border)', paddingTop: '16px' }}>
-                  <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-white)' }}>Request Site Funds / Reimbursement</h4>
+                  <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-white)' }}>{_t("Request Site Funds / Reimbursement")}</h4>
                   <div style={{ display: 'grid', gridTemplateColumns: '120px 140px 1fr', gap: '10px', marginBottom: '10px' }}>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>Amount (INR) *</label>
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("Amount (INR) *")}</label>
                       <input type="number" className="form-control" placeholder="0.00" value={fundAmount} min="1" step="any" onChange={e => setFundAmount(e.target.value)} required style={{ fontSize: '13px', height: '32px' }} />
                     </div>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>Payment Mode</label>
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("Payment Mode")}</label>
                       <select className="form-control" value={fundMethod} onChange={e => setFundMethod(e.target.value)} style={{ fontSize: '13px', height: '32px' }}>
-                        <option value="UPI">UPI</option>
-                        <option value="Cash">Cash</option>
-                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="UPI">{_t("UPI")}</option>
+                        <option value="Cash">{_t("Cash")}</option>
+                        <option value="Bank Transfer">{_t("Bank Transfer")}</option>
                       </select>
                     </div>
                     <div className="form-group">
-                      <label className="form-label" style={{ fontSize: '11px' }}>UPI ID / Bank details *</label>
-                      <input type="text" className="form-control" placeholder="e.g. mobile@upi or account/IFSC details" value={fundDetails} onChange={e => setFundDetails(e.target.value)} required style={{ fontSize: '13px', height: '32px' }} />
+                      <label className="form-label" style={{ fontSize: '11px' }}>{_t("UPI ID / Bank details *")}</label>
+                      <input type="text" className="form-control" placeholder={_t("e.g. mobile@upi or account/IFSC details")} value={fundDetails} onChange={e => setFundDetails(e.target.value)} required style={{ fontSize: '13px', height: '32px' }} />
                     </div>
                   </div>
                   <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label" style={{ fontSize: '11px' }}>Purpose / Remarks</label>
-                    <input type="text" className="form-control" placeholder="e.g. Purchase of CAT6 cable on site" value={fundRemarks} onChange={e => setFundRemarks(e.target.value)} style={{ fontSize: '13px', height: '32px' }} />
+                    <label className="form-label" style={{ fontSize: '11px' }}>{_t("Purpose / Remarks")}</label>
+                    <input type="text" className="form-control" placeholder={_t("e.g. Purchase of CAT6 cable on site")} value={fundRemarks} onChange={e => setFundRemarks(e.target.value)} style={{ fontSize: '13px', height: '32px' }} />
                   </div>
                   <button type="submit" className="modal-btn primary" disabled={submittingFund || parseFloat(fundAmount) <= 0} style={{ height: '34px', minHeight: 0, fontSize: '13px', opacity: (submittingFund || parseFloat(fundAmount) <= 0) ? 0.6 : 1 }}>
-                    {submittingFund ? 'Submitting...' : 'Request Cash Funds'}
+                    {submittingFund ? _t("Submitting...") : _t("Request Cash Funds")}
                   </button>
                 </form>
               )}
@@ -770,12 +772,12 @@ export default function TicketDetail() {
           {/* TAB 4: VISIT SCHEDULING */}
           {activeTab === 'schedule' && (
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
-              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', display: 'block', marginBottom: '14px' }}>Visit Schedule & Confirmation</span>
+              <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', display: 'block', marginBottom: '14px' }}>{_t("Visit Schedule & Confirmation")}</span>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
                 {/* Visit info */}
                 <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '16px' }}>
-                  <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>Current Schedule Status</h4>
+                  <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>{_t("Current Schedule Status")}</h4>
                   {[
                     { label: 'Scheduled Date/Time', value: ticket.scheduled_visit_at ? new Date(ticket.scheduled_visit_at).toLocaleString() : 'Not scheduled yet' },
                     { label: 'Confirmation Status', value: (
@@ -798,9 +800,9 @@ export default function TicketDetail() {
                   {ticket.scheduled_visit_at && ticket.scheduled_status !== 'Completed' && (
                     <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
                       {ticket.scheduled_status !== 'Confirmed' && (
-                        <button onClick={() => handleUpdateSchedule('Confirmed')} className="modal-btn primary" style={{ height: '32px', minHeight: 0, fontSize: '12px' }}>Confirm Schedule</button>
+                        <button onClick={() => handleUpdateSchedule('Confirmed')} className="modal-btn primary" style={{ height: '32px', minHeight: 0, fontSize: '12px' }}>{_t("Confirm Schedule")}</button>
                       )}
-                      <button onClick={() => handleUpdateSchedule('Completed')} className="modal-btn primary" style={{ height: '32px', minHeight: 0, fontSize: '12px', background: 'var(--accent-green)' }}>Mark Completed</button>
+                      <button onClick={() => handleUpdateSchedule('Completed')} className="modal-btn primary" style={{ height: '32px', minHeight: 0, fontSize: '12px', background: 'var(--accent-green)' }}>{_t("Mark Completed")}</button>
                     </div>
                   )}
                 </div>
@@ -808,12 +810,12 @@ export default function TicketDetail() {
                 {/* Edit Schedule */}
                 {!['Closed'].includes(ticket.status) && (
                   <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '16px' }}>
-                    <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>Suggest / Update Visit Date & Time</h4>
+                    <h4 style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--text-secondary)' }}>{_t("Suggest / Update Visit Date & Time")}</h4>
                     <div className="form-group" style={{ marginBottom: '12px' }}>
                       <input type="datetime-local" className="form-control" value={scheduledVisitAt} onChange={e => setScheduledVisitAt(e.target.value)} />
                     </div>
                     <button onClick={() => handleUpdateSchedule(null)} disabled={submittingSchedule} className="modal-btn secondary" style={{ height: '34px', minHeight: 0, fontSize: '12.5px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {submittingSchedule ? 'Updating...' : 'Save Visit Schedule'}
+                      {submittingSchedule ? _t("Updating...") : _t("Save Visit Schedule")}
                     </button>
                   </div>
                 )}
@@ -828,7 +830,7 @@ export default function TicketDetail() {
 
           {/* Ticket Info */}
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '16px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>Ticket Info</div>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>{_t("Ticket Info")}</div>
             {[
               { label: 'Category', value: ticket.category },
               { label: 'Requester', value: ticket.requester_name },
@@ -845,13 +847,13 @@ export default function TicketDetail() {
             {slaDate && (
               <div style={{ marginTop: '10px', padding: '10px', borderRadius: 'var(--radius-md)', background: slaBreach ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.02)', border: `1px solid ${slaBreach ? 'rgba(239,68,68,0.3)' : 'var(--border)'}` }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <Clock size={11} /> SLA Deadline
+                  <Clock size={11} /> {_t("SLA Deadline")}
                 </div>
                 <div style={{ fontSize: '12.5px', fontWeight: 700, color: slaBreach ? '#ef4444' : slaDiff < 4 ? '#f59e0b' : 'var(--text-primary)' }}>
                   {slaDate.toLocaleString()}
                 </div>
                 <div style={{ fontSize: '11px', color: slaBreach ? '#ef4444' : 'var(--text-muted)', marginTop: '2px' }}>
-                  {slaBreach ? '🔴 SLA has been breached' : `${slaDiff}h remaining`}
+                  {slaBreach ? _t("🔴 SLA has been breached") : `${slaDiff}h remaining`}
                 </div>
               </div>
             )}
@@ -860,32 +862,32 @@ export default function TicketDetail() {
           {/* Actions (Admin only) */}
           {isAdmin && !['Closed'].includes(ticket.status) && (
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '16px' }}>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>Update Ticket</div>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>{_t("Update Ticket")}</div>
 
               <div className="form-group" style={{ marginBottom: '10px' }}>
-                <label className="form-label" style={{ fontSize: '12px' }}>Status</label>
+                <label className="form-label" style={{ fontSize: '12px' }}>{_t("Status")}</label>
                 <select className="form-control" value={editStatus} onChange={e => setEditStatus(e.target.value)} style={{ fontSize: '13px', height: '34px', padding: '0 10px' }}>
                   {['Open','In Progress','On Hold','Resolved','Closed'].map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
 
               <div className="form-group" style={{ marginBottom: '10px' }}>
-                <label className="form-label" style={{ fontSize: '12px' }}>Priority</label>
+                <label className="form-label" style={{ fontSize: '12px' }}>{_t("Priority")}</label>
                 <select className="form-control" value={editPriority} onChange={e => setEditPriority(e.target.value)} style={{ fontSize: '13px', height: '34px', padding: '0 10px' }}>
                   {['Low','Medium','High','Critical'].map(p => <option key={p} value={p}>{p}</option>)}
                 </select>
               </div>
 
               <div className="form-group" style={{ marginBottom: '10px' }}>
-                <label className="form-label" style={{ fontSize: '12px' }}>Assign To</label>
+                <label className="form-label" style={{ fontSize: '12px' }}>{_t("Assign To")}</label>
                 <select className="form-control" value={editAssigned} onChange={e => setEditAssigned(e.target.value)} style={{ fontSize: '13px', height: '34px', padding: '0 10px' }}>
-                  <option value="">— Unassigned —</option>
+                  <option value="">{_t("— Unassigned —")}</option>
                   {agents.map(a => <option key={a.id} value={a.id}>{a.first_name} {a.last_name}</option>)}
                 </select>
               </div>
 
               <div className="form-group" style={{ marginBottom: '12px' }}>
-                <label className="form-label" style={{ fontSize: '12px' }}>Category</label>
+                <label className="form-label" style={{ fontSize: '12px' }}>{_t("Category")}</label>
                 <select className="form-control" value={editCategory} onChange={e => setEditCategory(e.target.value)} style={{ fontSize: '13px', height: '34px', padding: '0 10px' }}>
                   {categories.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
                 </select>
@@ -893,7 +895,7 @@ export default function TicketDetail() {
 
               <button className="modal-btn primary" onClick={handleSaveChanges} disabled={saving}
                 style={{ width: '100%', height: '36px', minHeight: 0, fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                <CheckCircle2 size={14} /> {saving ? 'Saving...' : 'Save Changes'}
+                <CheckCircle2 size={14} /> {saving ? _t("Saving...") : _t("Save Changes")}
               </button>
             </div>
           )}
@@ -902,7 +904,7 @@ export default function TicketDetail() {
           {!isAdmin && !['Resolved','Closed'].includes(ticket.status) && ticket.assigned_to === user?.id && (
             <button className="modal-btn primary" onClick={handleQuickResolve}
               style={{ width: '100%', height: '38px', minHeight: 0, fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'var(--accent-green)' }}>
-              <CheckCircle2 size={15} /> Mark as Resolved
+              <CheckCircle2 size={15} /> {_t("Mark as Resolved")}
             </button>
           )}
         </div>

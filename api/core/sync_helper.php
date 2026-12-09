@@ -81,9 +81,11 @@ function syncUserToHRMS($pdo, $tenant_id, $email, $first_name, $last_name, $phon
             $leave_types = $leave_types_stmt->fetchAll();
         }
 
-        $bl_stmt = $pdo->prepare("INSERT INTO hrms_employee_leave_balances (employee_id, leave_type_id, total_days, used_days, tenant_id) VALUES (?, ?, ?, 0, ?)");
+        $year = intval(date('Y'));
+        $bl_stmt = $pdo->prepare("INSERT INTO hrms_leave_balances (employee_id, leave_type_id, allocated, used, remaining, year, tenant_id) VALUES (?, ?, ?, 0, ?, ?, ?)");
         foreach ($leave_types as $lt) {
-            $bl_stmt->execute([$new_emp_id, $lt['id'], $lt['default_days'], $tenant_id]);
+            $days = intval($lt['default_days']);
+            $bl_stmt->execute([$new_emp_id, $lt['id'], $days, $days, $year, $tenant_id]);
         }
     }
 }
@@ -110,8 +112,8 @@ function syncHRMSToUser($pdo, $tenant_id, $email, $first_name, $last_name, $phon
     $hashed_password = password_hash($password, PASSWORD_BCRYPT);
     $role = 'Sales Associate';
 
-    $ins = $pdo->prepare("INSERT INTO users (first_name, last_name, email, contact, gender, password, role, tenant_id, is_first_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)");
-    $ins->execute([$first_name, $last_name, $email, $phone, $gender, $hashed_password, $role, $tenant_id]);
+    $ins = $pdo->prepare("INSERT INTO users (first_name, last_name, email, contact, gender, address, password, role, tenant_id, is_first_login) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, 1)");
+    $ins->execute([$first_name, $last_name, $email, (string) $phone, (string) ($gender ?: 'Other'), $hashed_password, $role, $tenant_id]);
     $new_user_id = $pdo->lastInsertId();
 
     // Assign HRMS app

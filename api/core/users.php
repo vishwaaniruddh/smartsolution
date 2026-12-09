@@ -40,7 +40,7 @@ switch ($method) {
             $role = $decoded['role'] ?? null;
             
             if ($role === 'Superadmin') {
-                $stmt = $pdo->query("SELECT u.id, u.first_name, u.last_name, u.email, u.contact, u.gender, u.address, u.profile_photo, u.role, u.created_at, t.name as tenant_name FROM users u LEFT JOIN tenants t ON u.tenant_id = t.id ORDER BY u.created_at DESC");
+                $stmt = $pdo->query("SELECT u.id, u.first_name, u.last_name, u.email, u.contact, u.gender, u.address, u.profile_photo, u.role, u.tenant_id, u.created_at, t.name as tenant_name FROM users u LEFT JOIN tenants t ON u.tenant_id = t.id ORDER BY u.created_at DESC");
                 $users = $stmt->fetchAll();
             } else {
                 $tenant_id = getTenantId();
@@ -64,9 +64,15 @@ switch ($method) {
 
 
     case 'POST':
+    case 'PUT':
+        $rawBody = file_get_contents("php://input") ?: '';
+        $data = json_decode($rawBody, true);
+        if (!is_array($data)) {
+            $data = [];
+        }
+
         // Handle User Impersonation (Admin impersonating employee)
-        $data = json_decode(file_get_contents("php://input"), true);
-        if (isset($data['action']) && $data['action'] === 'impersonate') {
+        if ($method === 'POST' && isset($data['action']) && $data['action'] === 'impersonate') {
             $token = getBearerToken();
             if (!$token) {
                 http_response_code(401);
@@ -104,33 +110,84 @@ switch ($method) {
             exit();
         }
 
-        // Handle User Creation or Update (if ID is provided)
-        $id = isset($_POST['id']) ? intval($_POST['id']) : (isset($data['id']) ? intval($data['id']) : null);
-        $first_name = isset($_POST['first_name']) ? $_POST['first_name'] : (isset($data['first_name']) ? $data['first_name'] : '');
-        $last_name = isset($_POST['last_name']) ? $_POST['last_name'] : '';
-        $email = isset($_POST['email']) ? $_POST['email'] : '';
-        $contact = isset($_POST['contact']) ? $_POST['contact'] : '';
-        $gender = isset($_POST['gender']) ? $_POST['gender'] : '';
-        $address = isset($_POST['address']) ? $_POST['address'] : '';
-        $password = isset($_POST['password']) ? $_POST['password'] : '';
-        $role = isset($_POST['role']) ? $_POST['role'] : '';
-        $assigned_apps = isset($_POST['assigned_apps']) ? json_decode($_POST['assigned_apps'], true) : [];
-
-        // If JSON was sent instead of Form Data (fallback)
-        if (empty($first_name)) {
-            $json = json_decode(file_get_contents("php://input"), true);
-            if ($json) {
-                $id = isset($json['id']) ? intval($json['id']) : null;
-                $first_name = isset($json['first_name']) ? $json['first_name'] : '';
-                $last_name = isset($json['last_name']) ? $json['last_name'] : '';
-                $email = isset($json['email']) ? $json['email'] : '';
-                $contact = isset($json['contact']) ? $json['contact'] : '';
-                $gender = isset($json['gender']) ? $json['gender'] : '';
-                $address = isset($json['address']) ? $json['address'] : '';
-                $password = isset($json['password']) ? $json['password'] : '';
-                $role = isset($json['role']) ? $json['role'] : '';
-                $assigned_apps = isset($json['assigned_apps']) ? $json['assigned_apps'] : [];
+        // Handle Superadmin direct password reset (no current password needed)
+        if (isset($data['action']) && $data['action'] === 'superadmin_reset_password') {
+            $token = getBearerToken();
+            if (!$token) {
+                http_response_code(401);
+                echo json_encode(["success" => false, "error" => "Unauthorized"]);
+                exit();
             }
+            $decoded = jwt_decode($token);
+            if (!$decoded || $decoded['role'] !== 'Superadmin') {
+                http_response_code(403);
+                echo json_encode(["success" => false, "error" => "Only Superadmin can reset user passwords without verification."]);
+                exit();
+            }
+
+            $target_user_id = isset($data['user_id']) ? intval($data['user_id']) : 0;
+            $new_password = isset($data['new_password']) ? trim($data['new_password']) : '';
+
+            if (!$target_user_id || empty($new_password)) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "User ID and new password are required."]);
+                exit();
+            }
+
+            if (strlen($new_password) < 6) {
+                http_response_code(400);
+                echo json_encode(["success" => false, "error" => "Password must be at least 6 characters long."]);
+                exit();
+            }
+
+            $hashed = password_hash($new_password, PASSWORD_BCRYPT);
+            $stmt = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+            $stmt->execute([$hashed, $target_user_id]);
+
+            echo json_encode(["success" => true, "message" => "User password successfully reset."]);
+            exit();
+        }
+
+        // Require authenticated caller for user create/update
+        $token = getBearerToken();
+        $decoded = $token ? jwt_decode($token) : null;
+        if (!$decoded || empty($decoded['user_id'])) {
+            http_response_code(401);
+            echo json_encode(["success" => false, "error" => "Unauthorized - Please sign in again."]);
+            exit();
+        }
+        $callerId = intval($decoded['user_id']);
+        $callerRole = $decoded['role'] ?? '';
+        $is_caller_superadmin = ($callerRole === 'Superadmin');
+        $is_caller_manager = in_array($callerRole, ['Admin', 'Manager', 'Superadmin'], true);
+
+        // Unify FormData ($_POST) and JSON ($data) inputs so both clients behave identically
+        $src = !empty($_POST) ? $_POST : $data;
+
+        $id = isset($src['id']) && $src['id'] !== '' ? intval($src['id']) : null;
+        $first_name = trim((string) ($src['first_name'] ?? ''));
+        $last_name = trim((string) ($src['last_name'] ?? ''));
+        $email = trim((string) ($src['email'] ?? ''));
+        $contact = trim((string) ($src['contact'] ?? ''));
+        $gender = trim((string) ($src['gender'] ?? 'Other')) ?: 'Other';
+        $address = trim((string) ($src['address'] ?? ''));
+        $password = (string) ($src['password'] ?? '');
+        $role = trim((string) ($src['role'] ?? ''));
+
+        $rawApps = $src['assigned_apps'] ?? [];
+        if (is_string($rawApps)) {
+            $decodedApps = json_decode($rawApps, true);
+            $assigned_apps = is_array($decodedApps) ? $decodedApps : [];
+        } elseif (is_array($rawApps)) {
+            $assigned_apps = $rawApps;
+        } else {
+            $assigned_apps = [];
+        }
+
+        if (!$is_caller_manager && ($id === null || $id !== $callerId)) {
+            http_response_code(403);
+            echo json_encode(["success" => false, "error" => "Only Admins or Managers can manage user accounts."]);
+            exit();
         }
 
         // Required fields validation
@@ -185,16 +242,29 @@ switch ($method) {
         if ($id !== null) {
             // PERFORM UPDATE
             try {
-                $fields = [
-                    "`first_name` = ?",
-                    "`last_name` = ?",
-                    "`email` = ?",
-                    "`contact` = ?",
-                    "`gender` = ?",
-                    "`address` = ?",
-                    "`role` = ?"
-                ];
-                $params = [$first_name, $last_name, $email, $contact, $gender, $address, $role];
+                if ($is_caller_manager) {
+                    $fields = [
+                        "`first_name` = ?",
+                        "`last_name` = ?",
+                        "`email` = ?",
+                        "`contact` = ?",
+                        "`gender` = ?",
+                        "`address` = ?",
+                        "`role` = ?"
+                    ];
+                    $params = [$first_name, $last_name, $email, $contact, $gender, $address, $role];
+                } else {
+                    // Self-service profile update cannot escalate role
+                    $fields = [
+                        "`first_name` = ?",
+                        "`last_name` = ?",
+                        "`email` = ?",
+                        "`contact` = ?",
+                        "`gender` = ?",
+                        "`address` = ?"
+                    ];
+                    $params = [$first_name, $last_name, $email, $contact, $gender, $address];
+                }
 
                 // If a new photo was uploaded, update path
                 if ($profile_photo_path !== null) {
@@ -208,11 +278,17 @@ switch ($method) {
                     $params[] = password_hash($password, PASSWORD_BCRYPT);
                 }
 
-                $check_stmt = $pdo->prepare("SELECT role FROM users WHERE id = ?");
+                $tenant_id_to_set = isset($src['tenant_id']) && $src['tenant_id'] !== '' ? intval($src['tenant_id']) : null;
+                if ($is_caller_superadmin && $tenant_id_to_set) {
+                    $fields[] = "`tenant_id` = ?";
+                    $params[] = $tenant_id_to_set;
+                }
+
+                $check_stmt = $pdo->prepare("SELECT role, tenant_id FROM users WHERE id = ?");
                 $check_stmt->execute([$id]);
                 $existing_user = $check_stmt->fetch();
                 
-                if ($existing_user && $existing_user['role'] === 'Superadmin') {
+                if ($is_caller_superadmin || ($existing_user && $existing_user['role'] === 'Superadmin')) {
                     $params[] = $id;
                     $sql = "UPDATE users SET " . implode(", ", $fields) . " WHERE id = ?";
                 } else {
@@ -225,7 +301,7 @@ switch ($method) {
                 $stmt = $pdo->prepare($sql);
                 $stmt->execute($params);
 
-                if (is_array($assigned_apps)) {
+                if ($is_caller_manager && is_array($assigned_apps)) {
                     $delStmt = $pdo->prepare("DELETE FROM user_apps WHERE user_id = ?");
                     $delStmt->execute([$id]);
 
@@ -274,12 +350,21 @@ switch ($method) {
             $hashed_password = password_hash($password, PASSWORD_BCRYPT);
 
             try {
-                $tenant_id = getTenantId();
+                $requested_tenant_id = isset($src['tenant_id']) && $src['tenant_id'] !== '' && $src['tenant_id'] !== null
+                    ? intval($src['tenant_id'])
+                    : null;
+
+                if ($is_caller_superadmin) {
+                    $tenant_id = ($role === 'Superadmin' && !$requested_tenant_id) ? null : ($requested_tenant_id ?: getTenantId());
+                } else {
+                    $tenant_id = getTenantId();
+                }
+
                 $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, contact, gender, address, profile_photo, password, role, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 $stmt->execute([$first_name, $last_name, $email, $contact, $gender, $address, $profile_photo_path, $hashed_password, $role, $tenant_id]);
                 $newId = $pdo->lastInsertId();
                 
-                if (is_array($assigned_apps) && !empty($assigned_apps)) {
+                if (is_array($assigned_apps) && !empty($assigned_apps) && $tenant_id) {
                     $insStmt = $pdo->prepare("INSERT INTO user_apps (user_id, app_id, tenant_id) VALUES (?, ?, ?)");
                     foreach ($assigned_apps as $app_id) {
                         $insStmt->execute([$newId, $app_id, $tenant_id]);
@@ -314,7 +399,7 @@ switch ($method) {
                 $login_link = $protocol . "://" . $host . $base_path . "login";
 
                 try {
-                    $mail = getMailer($pdo);
+                    $mail = getMailer($pdo, $tenant_id ?: 1);
                     $mail->addAddress($email, "$first_name $last_name");
                     $mail->isHTML(true);
                     $mail->Subject = 'Welcome to SAR Workforce - Your Account Details';
@@ -354,9 +439,11 @@ switch ($method) {
                     $mail->send();
                     $email_sent = true;
                     logEmailAttempt($pdo, $email, $mail->Subject, 'Success');
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     $email_error = isset($mail) ? ($mail->ErrorInfo ?: $e->getMessage()) : $e->getMessage();
-                    logEmailAttempt($pdo, $email, 'Welcome to SAR Workforce - Your Account Details', 'Failed', $email_error);
+                    if (function_exists('logEmailAttempt')) {
+                        logEmailAttempt($pdo, $email, 'Welcome to SAR Workforce - Your Account Details', 'Failed', $email_error);
+                    }
                 }
 
                 echo json_encode([
@@ -368,18 +455,27 @@ switch ($method) {
                     "email_error" => $email_error
                 ]);
             } catch (PDOException $e) {
-                if ($e->getCode() == 23000) {
+                $errMsg = $e->getMessage();
+                if ($e->getCode() == 23000 && stripos($errMsg, 'Duplicate') !== false) {
                     http_response_code(409);
                     echo json_encode(["success" => false, "error" => "Email address already registered"]);
                 } else {
                     http_response_code(500);
-                    echo json_encode(["success" => false, "error" => $e->getMessage()]);
+                    echo json_encode(["success" => false, "error" => $errMsg]);
                 }
             }
         }
         break;
 
     case 'DELETE':
+        $token = getBearerToken();
+        $decoded = $token ? jwt_decode($token) : null;
+        if (!$decoded || !in_array($decoded['role'] ?? '', ['Admin', 'Manager', 'Superadmin'], true)) {
+            http_response_code(403);
+            echo json_encode(["success" => false, "error" => "Only Admins or Managers can delete users."]);
+            exit();
+        }
+
         // Delete user account
         $id = isset($_GET['id']) ? intval($_GET['id']) : null;
         if ($id === null) {
@@ -387,16 +483,21 @@ switch ($method) {
             $id = isset($json['id']) ? intval($json['id']) : null;
         }
 
-        if ($id === null) {
+        if ($id === null || $id <= 0) {
             http_response_code(400);
             echo json_encode(["success" => false, "error" => "Missing user ID"]);
             exit();
         }
 
         try {
-            $tenant_id = getTenantId();
-            $stmt = $pdo->prepare("DELETE FROM users WHERE id = ? AND tenant_id = ?");
-            $stmt->execute([$id, $tenant_id]);
+            if (($decoded['role'] ?? '') === 'Superadmin') {
+                $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
+                $stmt->execute([$id]);
+            } else {
+                $tenant_id = getTenantId();
+                $stmt = $pdo->prepare("DELETE FROM users WHERE id = ? AND tenant_id = ?");
+                $stmt->execute([$id, $tenant_id]);
+            }
             echo json_encode(["success" => true, "message" => "User deleted successfully"]);
         } catch (PDOException $e) {
             http_response_code(500);

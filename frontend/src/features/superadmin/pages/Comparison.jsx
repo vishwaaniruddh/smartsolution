@@ -4,8 +4,10 @@ import {
   CheckSquare, Zap, Building, HelpCircle, ArrowRight, 
   Award, ShieldAlert, Sparkles, TrendingUp, DollarSign
 } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const Comparison = () => {
+  const { t: _t } = useI18n();
   const [activeTab, setActiveTab] = useState('matrix'); // 'matrix' | 'deepdive' | 'analytics'
   const [matrixFilter, setMatrixFilter] = useState('All'); // 'All' | 'Core CRM' | 'Advanced' | 'Security'
   const [searchTerm, setSearchTerm] = useState('');
@@ -252,7 +254,7 @@ const Comparison = () => {
               borderRadius: '12px',
               border: '1px solid rgba(16, 185, 129, 0.2)'
             }}>
-              <Check size={12} strokeWidth={3} /> Excellent
+              <Check size={12} strokeWidth={3} /> {_t("Excellent")}
             </span>
             <span style={{ fontSize: '10px', color: 'var(--text-secondary)', textAlign: 'center' }}>{val.text}</span>
           </div>
@@ -272,7 +274,7 @@ const Comparison = () => {
               borderRadius: '12px',
               border: '1px solid rgba(59, 130, 246, 0.2)'
             }}>
-              <Check size={12} /> Good
+              <Check size={12} /> {_t("Good")}
             </span>
             <span style={{ fontSize: '10px', color: 'var(--text-secondary)', textAlign: 'center' }}>{val.text}</span>
           </div>
@@ -292,7 +294,7 @@ const Comparison = () => {
               borderRadius: '12px',
               border: '1px solid rgba(245, 158, 11, 0.2)'
             }}>
-              <Info size={12} /> Fair
+              <Info size={12} /> {_t("Fair")}
             </span>
             <span style={{ fontSize: '10px', color: 'var(--text-secondary)', textAlign: 'center' }}>{val.text}</span>
           </div>
@@ -312,7 +314,7 @@ const Comparison = () => {
               borderRadius: '12px',
               border: '1px solid rgba(239, 68, 68, 0.2)'
             }}>
-              <X size={12} strokeWidth={3} /> Limited
+              <X size={12} strokeWidth={3} /> {_t("Limited")}
             </span>
             <span style={{ fontSize: '10px', color: 'var(--text-secondary)', textAlign: 'center' }}>{val.text}</span>
           </div>
@@ -375,9 +377,9 @@ const Comparison = () => {
             <Sparkles size={24} />
           </div>
           <div className="stat-info">
-            <div className="stat-label">CRM Feature Match Rate</div>
+            <div className="stat-label">{_t("CRM Feature Match Rate")}</div>
             <h3>45.0%</h3>
-            <span style={{ fontSize: '12px', color: 'var(--accent-cyan)' }}>9 of 20 standard capabilities</span>
+            <span style={{ fontSize: '12px', color: 'var(--accent-cyan)' }}>{_t("9 of 20 standard capabilities")}</span>
           </div>
         </div>
 
@@ -386,9 +388,9 @@ const Comparison = () => {
             <CircleDollarSign size={24} />
           </div>
           <div className="stat-info">
-            <div className="stat-label">Relative Cost Efficiency</div>
+            <div className="stat-label">{_t("Relative Cost Efficiency")}</div>
             <h3>91%</h3>
-            <span style={{ fontSize: '12px', color: 'var(--accent-green)' }}>Cost savings vs HubSpot</span>
+            <span style={{ fontSize: '12px', color: 'var(--accent-green)' }}>{_t("Cost savings vs HubSpot")}</span>
           </div>
         </div>
 
@@ -397,9 +399,9 @@ const Comparison = () => {
             <CheckSquare size={24} />
           </div>
           <div className="stat-info">
-            <div className="stat-label">Core CRM Coverage</div>
+            <div className="stat-label">{_t("Core CRM Coverage")}</div>
             <h3>5 / 8</h3>
-            <span style={{ fontSize: '12px', color: 'var(--accent-blue)' }}>Lead & Sales pipeline depth</span>
+            <span style={{ fontSize: '12px', color: 'var(--accent-blue)' }}>{_t("Lead & Sales pipeline depth")}</span>
           </div>
         </div>
 
@@ -408,9 +410,9 @@ const Comparison = () => {
             <ShieldAlert size={24} />
           </div>
           <div className="stat-info">
-            <div className="stat-label">Security & Trust Alignment</div>
+            <div className="stat-label">{_t("Security & Trust Alignment")}</div>
             <h3>0 / 4</h3>
-            <span style={{ fontSize: '12px', color: 'var(--accent-red)' }}>Enterprise compliance score</span>
+            <span style={{ fontSize: '12px', color: 'var(--accent-red)' }}>{_t("Enterprise compliance score")}</span>
           </div>
         </div>
       </div>
@@ -431,7 +433,7 @@ const Comparison = () => {
             transition: 'all 0.2s'
           }}
         >
-          Feature Matrix
+          {_t("Feature Matrix")}
         </button>
         <button
           onClick={() => setActiveTab('deepdive')}
@@ -447,7 +449,7 @@ const Comparison = () => {
             transition: 'all 0.2s'
           }}
         >
-          Ecosystem Deep-Dive
+          {_t("Ecosystem Deep-Dive")}
         </button>
         <button
           onClick={() => setActiveTab('analytics')}
@@ -463,7 +465,7 @@ const Comparison = () => {
             transition: 'all 0.2s'
           }}
         >
-          Market Positioning & Costs
+          {_t("Market Positioning & Costs")}
         </button>
         <button
           onClick={() => setActiveTab('roadmap')}
@@ -479,7 +481,7 @@ const Comparison = () => {
             transition: 'all 0.2s'
           }}
         >
-          Strategic Betterment Roadmap
+          {_t("Strategic Betterment Roadmap")}
         </button>
       </div>
 
@@ -507,7 +509,7 @@ const Comparison = () => {
                     transition: 'all 0.2s'
                   }}
                 >
-                  {cat} Features
+                  {cat} {_t("Features")}
                 </button>
               ))}
             </div>
@@ -516,7 +518,7 @@ const Comparison = () => {
               <div className="leads-search">
                 <input
                   type="text"
-                  placeholder="Search comparison matrix..."
+                  placeholder={_t("Search comparison matrix...")}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   style={{ width: '100%' }}
@@ -531,11 +533,11 @@ const Comparison = () => {
               <table className="leads-table" style={{ width: '100%', minWidth: '900px' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: '25%' }}>Capability / Feature</th>
-                    <th style={{ width: '18.75%', textAlign: 'center', color: 'var(--accent-cyan)' }}>Our CRM</th>
-                    <th style={{ width: '18.75%', textAlign: 'center' }}>Odoo CRM</th>
-                    <th style={{ width: '18.75%', textAlign: 'center' }}>HubSpot CRM</th>
-                    <th style={{ width: '18.75%', textAlign: 'center' }}>Zoho CRM</th>
+                    <th style={{ width: '25%' }}>{_t("Capability / Feature")}</th>
+                    <th style={{ width: '18.75%', textAlign: 'center', color: 'var(--accent-cyan)' }}>{_t("Our CRM")}</th>
+                    <th style={{ width: '18.75%', textAlign: 'center' }}>{_t("Odoo CRM")}</th>
+                    <th style={{ width: '18.75%', textAlign: 'center' }}>{_t("HubSpot CRM")}</th>
+                    <th style={{ width: '18.75%', textAlign: 'center' }}>{_t("Zoho CRM")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -571,17 +573,17 @@ const Comparison = () => {
             gap: '12px'
           }}>
             <h4 style={{ color: 'var(--accent-cyan)', fontWeight: 600, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Zap size={16} /> Key CRM Advantage Highlights
+              <Zap size={16} /> {_t("Key CRM Advantage Highlights")}
             </h4>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
               <div>
-                <strong>🥇 Milestone Payments:</strong> While Odoo/Zoho require separate modular setup or external books, and HubSpot has no native support, we support multi-method partial payments built straight into the lead card.
+                <strong>{_t("🥇 Milestone Payments:")}</strong> While Odoo/Zoho require separate modular setup or external books, and HubSpot has no native support, we support multi-method partial payments built straight into the lead card.
               </div>
               <div>
-                <strong>📊 Role Visibility Shielding:</strong> Standard CRM platforms charge extra to customize view/edit privileges per agent. Our workspace restricts agents to their assigned leads automatically by design.
+                <strong>{_t("📊 Role Visibility Shielding:")}</strong> {_t("Standard CRM platforms charge extra to customize view/edit privileges per agent. Our workspace restricts agents to their assigned leads automatically by design.")}
               </div>
               <div>
-                <strong>💸 Total Cost Ownership:</strong> Standard CRM suites demand $40-$100+ per user per month. Our platform uses a flat organizational licensing system, eliminating user seat tax.
+                <strong>{_t("💸 Total Cost Ownership:")}</strong> {_t("Standard CRM suites demand $40-$100+ per user per month. Our platform uses a flat organizational licensing system, eliminating user seat tax.")}
               </div>
             </div>
           </div>
@@ -599,7 +601,7 @@ const Comparison = () => {
               onClick={() => setDeepDiveTab('payments')}
               className={`comparison-subnav-btn ${deepDiveTab === 'payments' ? 'active' : ''}`}
             >
-              <span>Milestone & Payments Ledger</span>
+              <span>{_t("Milestone & Payments Ledger")}</span>
               <ArrowRight size={14} className="subnav-arrow" style={{ opacity: deepDiveTab === 'payments' ? 1 : 0 }} />
             </button>
             
@@ -607,7 +609,7 @@ const Comparison = () => {
               onClick={() => setDeepDiveTab('webforms')}
               className={`comparison-subnav-btn ${deepDiveTab === 'webforms' ? 'active' : ''}`}
             >
-              <span>Webforms & Auto-Routing</span>
+              <span>{_t("Webforms & Auto-Routing")}</span>
               <ArrowRight size={14} className="subnav-arrow" style={{ opacity: deepDiveTab === 'webforms' ? 1 : 0 }} />
             </button>
  
@@ -615,7 +617,7 @@ const Comparison = () => {
               onClick={() => setDeepDiveTab('workspace')}
               className={`comparison-subnav-btn ${deepDiveTab === 'workspace' ? 'active' : ''}`}
             >
-              <span>Agent Workspace Shielding</span>
+              <span>{_t("Agent Workspace Shielding")}</span>
               <ArrowRight size={14} className="subnav-arrow" style={{ opacity: deepDiveTab === 'workspace' ? 1 : 0 }} />
             </button>
  
@@ -623,7 +625,7 @@ const Comparison = () => {
               onClick={() => setDeepDiveTab('pricing')}
               className={`comparison-subnav-btn ${deepDiveTab === 'pricing' ? 'active' : ''}`}
             >
-              <span>Licensing Structure Dynamics</span>
+              <span>{_t("Licensing Structure Dynamics")}</span>
               <ArrowRight size={14} className="subnav-arrow" style={{ opacity: deepDiveTab === 'pricing' ? 1 : 0 }} />
             </button>
  
@@ -631,7 +633,7 @@ const Comparison = () => {
               onClick={() => setDeepDiveTab('security')}
               className={`comparison-subnav-btn ${deepDiveTab === 'security' ? 'active' : ''}`}
             >
-              <span>Security, Trust & Reliability</span>
+              <span>{_t("Security, Trust & Reliability")}</span>
               <ArrowRight size={14} className="subnav-arrow" style={{ opacity: deepDiveTab === 'security' ? 1 : 0 }} />
             </button>
           </div>
@@ -642,23 +644,23 @@ const Comparison = () => {
             {deepDiveTab === 'payments' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>Milestone & Partial Payments Ledger</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>How each platform manages payments received during the lead acquisition stage.</p>
+                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>{_t("Milestone & Partial Payments Ledger")}</h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>{_t("How each platform manages payments received during the lead acquisition stage.")}</p>
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div className="comparison-grid-2col">
                     <div style={{ background: 'rgba(34, 211, 238, 0.03)', border: '1px solid rgba(34, 211, 238, 0.1)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>Our Implementation</span>
-                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>Native Multi-Method Ledger</h4>
+                      <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("Our Implementation")}</span>
+                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>{_t("Native Multi-Method Ledger")}</h4>
                       <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                         Each lead has an embedded Payments Ledger. Managers can log payments (Cash, Bank Transfer, UPI, Credit Card, Cheque), assign receipts, and track partial milestone receipts. The lead's total value, received payment, and payment status (Unpaid/Partial/Paid) update automatically.
                       </p>
                     </div>
 
                     <div style={{ background: 'rgba(255, 122, 89, 0.03)', border: '1px solid rgba(255, 122, 89, 0.1)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>HubSpot CRM</span>
-                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>Stripe-Centric invoices Only</h4>
+                      <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("HubSpot CRM")}</span>
+                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>{_t("Stripe-Centric invoices Only")}</h4>
                       <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                         HubSpot relies on HubSpot Payments (Stripe) or external invoices. It has no native multi-method partial payment ledger attached directly to standard deal object records. Out-of-band payment milestones are difficult to log without high-tier custom schemas.
                       </p>
@@ -667,16 +669,16 @@ const Comparison = () => {
 
                   <div className="comparison-grid-2col">
                     <div style={{ background: 'rgba(168, 85, 247, 0.03)', border: '1px solid rgba(168, 85, 247, 0.1)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--accent-purple)', fontWeight: 700, textTransform: 'uppercase' }}>Odoo CRM</span>
-                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>Module-Dependent Flow</h4>
+                      <span style={{ fontSize: '11px', color: 'var(--accent-purple)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("Odoo CRM")}</span>
+                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>{_t("Module-Dependent Flow")}</h4>
                       <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                         Odoo CRM handles payments only when linked to Sales and Invoicing modules. If running CRM as a standalone module, milestone tracking is absent, requiring full-suite installation and workflow routing.
                       </p>
                     </div>
 
                     <div style={{ background: 'rgba(34, 197, 94, 0.03)', border: '1px solid rgba(34, 197, 94, 0.1)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 700, textTransform: 'uppercase' }}>Zoho CRM</span>
-                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>Zoho Books Integration Needed</h4>
+                      <span style={{ fontSize: '11px', color: 'var(--accent-green)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("Zoho CRM")}</span>
+                      <h4 style={{ color: 'var(--text-primary)', margin: '4px 0 8px', fontSize: '14px' }}>{_t("Zoho Books Integration Needed")}</h4>
                       <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                         Zoho CRM does not have a native transaction ledger for leads. Users must purchase and configure Zoho Books, then sync quotes and invoices. Standalone tracking is manual via custom text fields.
                       </p>
@@ -689,19 +691,19 @@ const Comparison = () => {
             {deepDiveTab === 'webforms' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>Webforms & Auto-Routing Systems</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>Automating inbound lead ingestion and distribution channels.</p>
+                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>{_t("Webforms & Auto-Routing Systems")}</h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>{_t("Automating inbound lead ingestion and distribution channels.")}</p>
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <h4 style={{ color: 'var(--accent-cyan)', fontSize: '13.5px', fontWeight: 600 }}>The Inbound Automation Deficit</h4>
+                    <h4 style={{ color: 'var(--accent-cyan)', fontSize: '13.5px', fontWeight: 600 }}>{_t("The Inbound Automation Deficit")}</h4>
                     <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '8px', lineHeight: '1.6' }}>
-                      Currently, our CRM relies on manual lead creation or manager delegation. We lack two key pillars of a scalable CRM:
+                      {_t("Currently, our CRM relies on manual lead creation or manager delegation. We lack two key pillars of a scalable CRM:")}
                     </p>
                     <ul style={{ paddingLeft: '20px', margin: '10px 0 0', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <li><strong>Embeddable Webforms:</strong> Competitors let non-technical users build custom web contact forms that map submissions directly to lead fields. We require custom code or API hooks to ingest leads from external websites.</li>
-                      <li><strong>Round-Robin assignment:</strong> Competitors automatically distribute leads to active sales representatives using territories or load balancing. Our system relies on manual dashboard delegation.</li>
+                      <li><strong>{_t("Embeddable Webforms:")}</strong> Competitors let non-technical users build custom web contact forms that map submissions directly to lead fields. We require custom code or API hooks to ingest leads from external websites.</li>
+                      <li><strong>{_t("Round-Robin assignment:")}</strong> Competitors automatically distribute leads to active sales representatives using territories or load balancing. Our system relies on manual dashboard delegation.</li>
                     </ul>
                   </div>
 
@@ -709,34 +711,34 @@ const Comparison = () => {
                     <table className="leads-table" style={{ fontSize: '12px', minWidth: '700px' }}>
                       <thead>
                         <tr>
-                          <th>Lead Capture & Routing Feature</th>
-                          <th>SAR Workforce</th>
-                          <th>Odoo</th>
-                          <th>HubSpot</th>
-                          <th>Zoho</th>
+                          <th>{_t("Lead Capture & Routing Feature")}</th>
+                          <th>{_t("SAR Workforce")}</th>
+                          <th>{_t("Odoo")}</th>
+                          <th>{_t("HubSpot")}</th>
+                          <th>{_t("Zoho")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <td><strong>Webform Creator</strong></td>
-                          <td style={{ color: 'var(--accent-red)' }}>None (Manual/Custom API)</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Website form drag-&-drop</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Visual form builder</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Web-to-lead wizard</td>
+                          <td><strong>{_t("Webform Creator")}</strong></td>
+                          <td style={{ color: 'var(--accent-red)' }}>{_t("None (Manual/Custom API)")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Website form drag-&-drop")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Visual form builder")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Web-to-lead wizard")}</td>
                         </tr>
                         <tr>
-                          <td><strong>Assignment Rules</strong></td>
-                          <td style={{ color: 'var(--accent-yellow)' }}>Manual Delegation only</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Basic CRM rules</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Advanced routing workflows</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Criteria assignment & territories</td>
+                          <td><strong>{_t("Assignment Rules")}</strong></td>
+                          <td style={{ color: 'var(--accent-yellow)' }}>{_t("Manual Delegation only")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Basic CRM rules")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Advanced routing workflows")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Criteria assignment & territories")}</td>
                         </tr>
                         <tr>
-                          <td><strong>Third-party Webhooks</strong></td>
-                          <td style={{ color: 'var(--accent-red)' }}>None (Requires dev config)</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Supported via app hooks</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Robust API & native Zapier</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Zoho Flow & Webhooks</td>
+                          <td><strong>{_t("Third-party Webhooks")}</strong></td>
+                          <td style={{ color: 'var(--accent-red)' }}>{_t("None (Requires dev config)")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Supported via app hooks")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Robust API & native Zapier")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Zoho Flow & Webhooks")}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -748,41 +750,41 @@ const Comparison = () => {
             {deepDiveTab === 'workspace' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>Agent Workspace Shielding</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>Data privacy and role security configurations.</p>
+                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>{_t("Agent Workspace Shielding")}</h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>{_t("Data privacy and role security configurations.")}</p>
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
                   <p>
-                    Security controls must ensure that junior agents do not access sensitive client data, company reports, or accounts. 
+                    {_t("Security controls must ensure that junior agents do not access sensitive client data, company reports, or accounts.")} 
                   </p>
                   
                   <div className="comparison-grid-workspace" style={{ marginTop: '10px' }}>
                     <div>
-                      <h4 style={{ color: 'var(--text-primary)', fontSize: '14px', marginBottom: '8px' }}>Security & Visibility Levels</h4>
+                      <h4 style={{ color: 'var(--text-primary)', fontSize: '14px', marginBottom: '8px' }}>{_t("Security & Visibility Levels")}</h4>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <div style={{ background: 'var(--bg-hover)', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-                          <strong>Superadmin:</strong> Platform-wide tenant management and global analytical overview.
+                          <strong>{_t("Superadmin:")}</strong> {_t("Platform-wide tenant management and global analytical overview.")}
                         </div>
                         <div style={{ background: 'var(--bg-hover)', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-                          <strong>Admin & Manager:</strong> Full visibility of all tenant leads, delegations, sources, and accounting settings.
+                          <strong>{_t("Admin & Manager:")}</strong> {_t("Full visibility of all tenant leads, delegations, sources, and accounting settings.")}
                         </div>
                         <div style={{ background: 'var(--bg-hover)', padding: '10px', borderRadius: 'var(--radius-sm)' }}>
-                          <strong>Sales Associate (SA):</strong> Restrictive filter. Agents can only see, edit, and progression-track leads assigned to them.
+                          <strong>{_t("Sales Associate (SA):")}</strong> {_t("Restrictive filter. Agents can only see, edit, and progression-track leads assigned to them.")}
                         </div>
                       </div>
                     </div>
 
                     <div style={{ borderLeft: '1px solid var(--border)', paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      <h4 style={{ color: 'var(--text-primary)', fontSize: '14px' }}>Comparison vs Competitors</h4>
+                      <h4 style={{ color: 'var(--text-primary)', fontSize: '14px' }}>{_t("Comparison vs Competitors")}</h4>
                       <div>
-                        <strong>SAR CRM:</strong> Access shielding is baked directly into the data models. A single boolean query filter ensures Sales Associates are locked out of general tenant data. No complex permissions to set up.
+                        <strong>{_t("SAR CRM:")}</strong> Access shielding is baked directly into the data models. A single boolean query filter ensures Sales Associates are locked out of general tenant data. No complex permissions to set up.
                       </div>
                       <div>
-                        <strong>HubSpot:</strong> User permissions can be set to "Owned only". However, team dashboards, pricing pages, and pipeline setups are sometimes visible unless locked behind Professional/Enterprise tier permissions.
+                        <strong>{_t("HubSpot:")}</strong> User permissions can be set to "Owned only". However, team dashboards, pricing pages, and pipeline setups are sometimes visible unless locked behind Professional/Enterprise tier permissions.
                       </div>
                       <div>
-                        <strong>Odoo:</strong> Leverages Postgres-level security groups. Extremely detailed but requires complex access rights settings (security XML rules) which often break during updates.
+                        <strong>{_t("Odoo:")}</strong> {_t("Leverages Postgres-level security groups. Extremely detailed but requires complex access rights settings (security XML rules) which often break during updates.")}
                       </div>
                     </div>
                   </div>
@@ -793,39 +795,39 @@ const Comparison = () => {
             {deepDiveTab === 'pricing' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>Licensing Structure Dynamics</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>Flat fees vs per-seat escalating taxes.</p>
+                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>{_t("Licensing Structure Dynamics")}</h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>{_t("Flat fees vs per-seat escalating taxes.")}</p>
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div className="comparison-grid-3col">
                     <div style={{ border: '1px solid var(--border)', padding: '16px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>THE "USER TAX"</span>
-                      <h4 style={{ color: 'var(--accent-red)', margin: '6px 0', fontSize: '16px' }}>Per-Seat Scaling</h4>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{_t("THE \"USER TAX\"")}</span>
+                      <h4 style={{ color: 'var(--accent-red)', margin: '6px 0', fontSize: '16px' }}>{_t("Per-Seat Scaling")}</h4>
                       <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
                         HubSpot, Zoho, and Odoo charge on a per-user, per-month basis. Inviting your warehouse team or support agents to coordinate with sales results in a compounding monthly bill.
                       </p>
                     </div>
                     
                     <div style={{ border: '1px solid var(--border)', padding: '16px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>FEATURE GATING</span>
-                      <h4 style={{ color: 'var(--accent-orange)', margin: '6px 0', fontSize: '16px' }}>Tier Lockouts</h4>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{_t("FEATURE GATING")}</span>
+                      <h4 style={{ color: 'var(--accent-orange)', margin: '6px 0', fontSize: '16px' }}>{_t("Tier Lockouts")}</h4>
                       <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
                         Accessing custom properties (HubSpot), custom functions (Zoho), or custom fields requires upgrading the entire team subscription tier, forcing massive budget hikes.
                       </p>
                     </div>
 
                     <div style={{ border: '1px solid var(--border)', padding: '16px', borderRadius: 'var(--radius-md)', background: 'rgba(255,255,255,0.02)' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>INTEGRATION COSTS</span>
-                      <h4 style={{ color: 'var(--accent-yellow)', margin: '6px 0', fontSize: '16px' }}>Connector Fees</h4>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{_t("INTEGRATION COSTS")}</span>
+                      <h4 style={{ color: 'var(--accent-yellow)', margin: '6px 0', fontSize: '16px' }}>{_t("Connector Fees")}</h4>
                       <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                        Connecting HubSpot CRM to an external inventory system often requires Zapier, custom developer hours, or premium integration sync licenses ($100-$300/mo).
+                        {_t("Connecting HubSpot CRM to an external inventory system often requires Zapier, custom developer hours, or premium integration sync licenses ($100-$300/mo).")}
                       </p>
                     </div>
                   </div>
 
                   <div style={{ background: 'rgba(34, 211, 238, 0.03)', border: '1px solid rgba(34, 211, 238, 0.1)', padding: '16px', borderRadius: 'var(--radius-md)', fontSize: '12.5px' }}>
-                    <h4 style={{ color: 'var(--accent-cyan)', fontSize: '14px', marginBottom: '8px' }}>SAR Workforce CRM Flat Licensing Model</h4>
+                    <h4 style={{ color: 'var(--accent-cyan)', fontSize: '14px', marginBottom: '8px' }}>{_t("SAR Workforce CRM Flat Licensing Model")}</h4>
                     <p style={{ color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                       We offer a single flat organization license that provisions the CRM workspace for all agents. Organizations can scale their sales force from 5 to 500 users with zero seat taxes or tier lockout penalties. Since the platform operates on a multi-tenant framework, managers can assign roles and manage pipelines without billing penalties per login.
                     </p>
@@ -837,21 +839,21 @@ const Comparison = () => {
             {deepDiveTab === 'security' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>Security, Trust & Reliability Gaps</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>How competitors build enterprise trust and protect customer data vs our gaps.</p>
+                  <h3 style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: 700 }}>{_t("Security, Trust & Reliability Gaps")}</h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>{_t("How competitors build enterprise trust and protect customer data vs our gaps.")}</p>
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <h4 style={{ color: 'var(--accent-red)', fontSize: '13.5px', fontWeight: 600 }}>Why Enterprise Clients Can't Trust Our Current System</h4>
+                    <h4 style={{ color: 'var(--accent-red)', fontSize: '13.5px', fontWeight: 600 }}>{_t("Why Enterprise Clients Can't Trust Our Current System")}</h4>
                     <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '8px', lineHeight: '1.6' }}>
-                      Security is not just a feature; it is the foundation of client trust. Comparing our system against HubSpot, Zoho, and Odoo reveals severe structural deficits:
+                      {_t("Security is not just a feature; it is the foundation of client trust. Comparing our system against HubSpot, Zoho, and Odoo reveals severe structural deficits:")}
                     </p>
                     <ul style={{ paddingLeft: '20px', margin: '10px 0 0', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <li><strong>No MFA/SSO:</strong> We lack multi-factor authentication and SAML single sign-on. Users only authenticate with basic passwords, leaving tenant accounts vulnerable to brute force and credential stuffing.</li>
-                      <li><strong>No Field-Level Change Logs:</strong> While we log stage transitions, we do not log individual field changes (e.g., if an agent changes a contact's phone number or budget, there is no historical record of who edited what or when).</li>
-                      <li><strong>No Redundant Backups or SLA:</strong> We do not offer automated hot-standby database replication or self-serve recovery portals. Backups are manual server snapshots with no disaster recovery guarantees.</li>
-                      <li><strong>API Rate Throttling Deficits:</strong> We do not rate-limit API keys or enforce granular token permissions, leaving endpoints vulnerable to resource exhaustion (DoS) attacks.</li>
+                      <li><strong>{_t("No MFA/SSO:")}</strong> We lack multi-factor authentication and SAML single sign-on. Users only authenticate with basic passwords, leaving tenant accounts vulnerable to brute force and credential stuffing.</li>
+                      <li><strong>{_t("No Field-Level Change Logs:")}</strong> While we log stage transitions, we do not log individual field changes (e.g., if an agent changes a contact's phone number or budget, there is no historical record of who edited what or when).</li>
+                      <li><strong>{_t("No Redundant Backups or SLA:")}</strong> We do not offer automated hot-standby database replication or self-serve recovery portals. Backups are manual server snapshots with no disaster recovery guarantees.</li>
+                      <li><strong>{_t("API Rate Throttling Deficits:")}</strong> {_t("We do not rate-limit API keys or enforce granular token permissions, leaving endpoints vulnerable to resource exhaustion (DoS) attacks.")}</li>
                     </ul>
                   </div>
 
@@ -859,41 +861,41 @@ const Comparison = () => {
                     <table className="leads-table" style={{ fontSize: '12px', minWidth: '700px' }}>
                       <thead>
                         <tr>
-                          <th>Security & Compliance Dimension</th>
-                          <th>SAR Workforce</th>
-                          <th>Odoo</th>
-                          <th>HubSpot</th>
-                          <th>Zoho</th>
+                          <th>{_t("Security & Compliance Dimension")}</th>
+                          <th>{_t("SAR Workforce")}</th>
+                          <th>{_t("Odoo")}</th>
+                          <th>{_t("HubSpot")}</th>
+                          <th>{_t("Zoho")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <td><strong>Auth Security</strong></td>
-                          <td style={{ color: 'var(--accent-red)' }}>Basic passwords; No SSO/MFA</td>
-                          <td>SAML, Google/MS OAuth, MFA supported</td>
-                          <td style={{ color: 'var(--accent-green)' }}>SSO, Mandatory 2FA enforcement</td>
-                          <td style={{ color: 'var(--accent-green)' }}>SSO, MFA, IP & Session restrictions</td>
+                          <td><strong>{_t("Auth Security")}</strong></td>
+                          <td style={{ color: 'var(--accent-red)' }}>{_t("Basic passwords; No SSO/MFA")}</td>
+                          <td>{_t("SAML, Google/MS OAuth, MFA supported")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("SSO, Mandatory 2FA enforcement")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("SSO, MFA, IP & Session restrictions")}</td>
                         </tr>
                         <tr>
-                          <td><strong>Audit Trails</strong></td>
-                          <td style={{ color: 'var(--accent-red)' }}>State logs only; no field history</td>
-                          <td>Revisions logged in chatter feed</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Field-level history database</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Full audit trails & exportable reports</td>
+                          <td><strong>{_t("Audit Trails")}</strong></td>
+                          <td style={{ color: 'var(--accent-red)' }}>{_t("State logs only; no field history")}</td>
+                          <td>{_t("Revisions logged in chatter feed")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Field-level history database")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Full audit trails & exportable reports")}</td>
                         </tr>
                         <tr>
-                          <td><strong>DR & Backup SLA</strong></td>
-                          <td style={{ color: 'var(--accent-red)' }}>Manual dumps; No SLA guarantee</td>
-                          <td>Odoo.sh automated daily backups</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Hourly backups, 99.99% SLA</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Daily backups, hot-standby replication</td>
+                          <td><strong>{_t("DR & Backup SLA")}</strong></td>
+                          <td style={{ color: 'var(--accent-red)' }}>{_t("Manual dumps; No SLA guarantee")}</td>
+                          <td>{_t("Odoo.sh automated daily backups")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Hourly backups, 99.99% SLA")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Daily backups, hot-standby replication")}</td>
                         </tr>
                         <tr>
-                          <td><strong>API Defenses</strong></td>
-                          <td style={{ color: 'var(--accent-red)' }}>Basic authentication only</td>
-                          <td>Standard key scoping</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Granular OAuth scopes & throttling</td>
-                          <td style={{ color: 'var(--accent-green)' }}>Fine-grained scopes & daily limits</td>
+                          <td><strong>{_t("API Defenses")}</strong></td>
+                          <td style={{ color: 'var(--accent-red)' }}>{_t("Basic authentication only")}</td>
+                          <td>{_t("Standard key scoping")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Granular OAuth scopes & throttling")}</td>
+                          <td style={{ color: 'var(--accent-green)' }}>{_t("Fine-grained scopes & daily limits")}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -915,7 +917,7 @@ const Comparison = () => {
             {/* Visual 1: Dimensions Comparison Radar */}
             <div className="chart-card">
               <div className="chart-header">
-                <h3>CRM Capabilities Assessment Radar</h3>
+                <h3>{_t("CRM Capabilities Assessment Radar")}</h3>
                 <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                   {Object.keys(platformScores).map(key => (
                     <button
@@ -957,7 +959,7 @@ const Comparison = () => {
                         fill="none"
                         stroke="var(--border)"
                         strokeWidth="1"
-                        strokeDasharray={r === 100 ? 'none' : '3,3'}
+                        strokeDasharray={r === 100 ? _t("none") : '3,3'}
                       />
                     );
                   })}
@@ -1062,15 +1064,15 @@ const Comparison = () => {
             <div className="chart-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <div className="chart-header">
-                  <h3>Monthly Cost Scaling Calculator</h3>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Slide to adjust tenant user count</span>
+                  <h3>{_t("Monthly Cost Scaling Calculator")}</h3>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("Slide to adjust tenant user count")}</span>
                 </div>
                 
                 {/* User slider */}
                 <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', marginBottom: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 600 }}>Active Workspace Users</span>
-                    <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--accent-cyan)' }}>{userCount} Users</span>
+                    <span style={{ fontSize: '12px', fontWeight: 600 }}>{_t("Active Workspace Users")}</span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--accent-cyan)' }}>{userCount} {_t("Users")}</span>
                   </div>
                   <input
                     type="range"
@@ -1088,10 +1090,10 @@ const Comparison = () => {
                     }}
                   />
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                    <span>5 Users</span>
-                    <span>50 Users</span>
-                    <span>100 Users</span>
-                    <span>150 Users</span>
+                    <span>{_t("5 Users")}</span>
+                    <span>{_t("50 Users")}</span>
+                    <span>{_t("100 Users")}</span>
+                    <span>{_t("150 Users")}</span>
                   </div>
                 </div>
 
@@ -1134,7 +1136,7 @@ const Comparison = () => {
                 gap: '8px'
               }}>
                 <ShieldAlert size={14} style={{ color: 'var(--accent-yellow)' }} />
-                <span>Note: Competitor pricing estimates reflect standard enterprise list tiers, excluding onboarding fees or custom support packages.</span>
+                <span>{_t("Note: Competitor pricing estimates reflect standard enterprise list tiers, excluding onboarding fees or custom support packages.")}</span>
               </div>
             </div>
             
@@ -1144,24 +1146,24 @@ const Comparison = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
             
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
-              <span style={{ color: 'var(--accent-orange)', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>vs HubSpot</span>
-              <h4 style={{ color: 'var(--text-primary)', margin: '6px 0', fontSize: '14px' }}>Eliminate the "Seat Tax"</h4>
+              <span style={{ color: 'var(--accent-orange)', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>{_t("vs HubSpot")}</span>
+              <h4 style={{ color: 'var(--text-primary)', margin: '6px 0', fontSize: '14px' }}>{_t("Eliminate the \"Seat Tax\"")}</h4>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                 HubSpot forces upgrades by locking core features (like teams, custom reporting, and custom object attributes) behind high-tier monthly packages ($1,200/mo+ starting) and escalating per-user licensing taxes. Our flat-tier module catalog provides ultimate feature access at one fixed price.
               </p>
             </div>
 
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
-              <span style={{ color: 'var(--accent-purple)', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>vs Odoo</span>
-              <h4 style={{ color: 'var(--text-primary)', margin: '6px 0', fontSize: '14px' }}>Zero-friction configuration</h4>
+              <span style={{ color: 'var(--accent-purple)', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>{_t("vs Odoo")}</span>
+              <h4 style={{ color: 'var(--text-primary)', margin: '6px 0', fontSize: '14px' }}>{_t("Zero-friction configuration")}</h4>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                 Odoo CRM requires manual package mapping, module routing configuration, and database maintenance. Simple connections like converting a won opportunity into a milestone payments invoice require complex database configurations. Our ERP integrations are built-in from day one.
               </p>
             </div>
 
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
-              <span style={{ color: 'var(--accent-green)', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>vs Zoho CRM</span>
-              <h4 style={{ color: 'var(--text-primary)', margin: '6px 0', fontSize: '14px' }}>Modern, clean UI / UX</h4>
+              <span style={{ color: 'var(--accent-green)', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>{_t("vs Zoho CRM")}</span>
+              <h4 style={{ color: 'var(--text-primary)', margin: '6px 0', fontSize: '14px' }}>{_t("Modern, clean UI / UX")}</h4>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
                 Zoho CRM has a cluttered, dated interface and separates features into disjointed applications (Zoho Books, Zoho Creator, Zoho People), causing database fragmentation. We offer a unified tenant-wide layout and modern interface (glassmorphism) that improves agent productivity.
               </p>
@@ -1201,7 +1203,7 @@ const Comparison = () => {
               <ShieldAlert size={24} />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <h3 style={{ color: 'var(--text-white)', fontSize: '16px', fontWeight: 700 }}>Honest Product CRM Gaps</h3>
+              <h3 style={{ color: 'var(--text-white)', fontSize: '16px', fontWeight: 700 }}>{_t("Honest Product CRM Gaps")}</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
                 While our CRM excels at visual Kanban tracking, agent access shielding, and milestone payments ledger, it has critical functional gaps in automation and communications. Outlining these gaps transparently is essential for planning our CRM development investments.
               </p>
@@ -1214,51 +1216,51 @@ const Comparison = () => {
             {/* Phase 1 */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '10px', background: 'rgba(239, 68, 68, 0.15)', color: 'var(--accent-red)', padding: '2px 8px', borderRadius: '12px', fontWeight: 700, border: '1px solid rgba(239, 68, 68, 0.2)' }}>PHASE 1 (CRITICAL)</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Inbound & Access Security</span>
+                <span style={{ fontSize: '10px', background: 'rgba(239, 68, 68, 0.15)', color: 'var(--accent-red)', padding: '2px 8px', borderRadius: '12px', fontWeight: 700, border: '1px solid rgba(239, 68, 68, 0.2)' }}>{_t("PHASE 1 (CRITICAL)")}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("Inbound & Access Security")}</span>
               </div>
-              <h4 style={{ color: 'var(--text-white)', fontSize: '15px', fontWeight: 600 }}>Webforms, Routing & Basic MFA</h4>
+              <h4 style={{ color: 'var(--text-white)', fontSize: '15px', fontWeight: 600 }}>{_t("Webforms, Routing & Basic MFA")}</h4>
               <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                Automate the initial intake of inbound opportunities and enforce account security.
+                {_t("Automate the initial intake of inbound opportunities and enforce account security.")}
               </p>
               <ul style={{ paddingLeft: '20px', fontSize: '12px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '8px', margin: 0 }}>
-                <li><strong>Embeddable Form Builder:</strong> Let users visual-build forms to embed on external websites.</li>
-                <li><strong>Auto-Routing Algorithms:</strong> Automatically distribute leads via round-robin assignment.</li>
-                <li><strong>MFA Authenticator Apps:</strong> Implement mandatory Google/Microsoft Authenticator app 2FA.</li>
+                <li><strong>{_t("Embeddable Form Builder:")}</strong> {_t("Let users visual-build forms to embed on external websites.")}</li>
+                <li><strong>{_t("Auto-Routing Algorithms:")}</strong> {_t("Automatically distribute leads via round-robin assignment.")}</li>
+                <li><strong>{_t("MFA Authenticator Apps:")}</strong> {_t("Implement mandatory Google/Microsoft Authenticator app 2FA.")}</li>
               </ul>
             </div>
 
             {/* Phase 2 */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '10px', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--accent-yellow)', padding: '2px 8px', borderRadius: '12px', fontWeight: 700, border: '1px solid rgba(245, 158, 11, 0.2)' }}>PHASE 2 (HIGH)</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Communications & Audit</span>
+                <span style={{ fontSize: '10px', background: 'rgba(245, 158, 11, 0.15)', color: 'var(--accent-yellow)', padding: '2px 8px', borderRadius: '12px', fontWeight: 700, border: '1px solid rgba(245, 158, 11, 0.2)' }}>{_t("PHASE 2 (HIGH)")}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("Communications & Audit")}</span>
               </div>
-              <h4 style={{ color: 'var(--text-white)', fontSize: '15px', fontWeight: 600 }}>Email/VoIP Sync & Field Auditing</h4>
+              <h4 style={{ color: 'var(--text-white)', fontSize: '15px', fontWeight: 600 }}>{_t("Email/VoIP Sync & Field Auditing")}</h4>
               <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                Increase sales agent productivity while tracking field-level changes.
+                {_t("Increase sales agent productivity while tracking field-level changes.")}
               </p>
               <ul style={{ paddingLeft: '20px', fontSize: '12px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '8px', margin: 0 }}>
-                <li><strong>Two-Way Email Sync:</strong> Connect Gmail/Outlook via IMAP to log history on lead cards.</li>
-                <li><strong>VoIP Click-to-Call:</strong> Native browser dialing with automated call recordings.</li>
-                <li><strong>Field-Level Change Logs:</strong> Audit trails tracking historical values for all lead properties.</li>
+                <li><strong>{_t("Two-Way Email Sync:")}</strong> {_t("Connect Gmail/Outlook via IMAP to log history on lead cards.")}</li>
+                <li><strong>{_t("VoIP Click-to-Call:")}</strong> {_t("Native browser dialing with automated call recordings.")}</li>
+                <li><strong>{_t("Field-Level Change Logs:")}</strong> {_t("Audit trails tracking historical values for all lead properties.")}</li>
               </ul>
             </div>
 
             {/* Phase 3 */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '10px', background: 'rgba(59, 130, 246, 0.15)', color: 'var(--accent-blue)', padding: '2px 8px', borderRadius: '12px', fontWeight: 700, border: '1px solid rgba(59, 130, 246, 0.2)' }}>PHASE 3 (MEDIUM)</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Enterprise Scale & DR</span>
+                <span style={{ fontSize: '10px', background: 'rgba(59, 130, 246, 0.15)', color: 'var(--accent-blue)', padding: '2px 8px', borderRadius: '12px', fontWeight: 700, border: '1px solid rgba(59, 130, 246, 0.2)' }}>{_t("PHASE 3 (MEDIUM)")}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("Enterprise Scale & DR")}</span>
               </div>
-              <h4 style={{ color: 'var(--text-white)', fontSize: '15px', fontWeight: 600 }}>e-Sign, SLA Backups & SAML SSO</h4>
+              <h4 style={{ color: 'var(--text-white)', fontSize: '15px', fontWeight: 600 }}>{_t("e-Sign, SLA Backups & SAML SSO")}</h4>
               <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
-                Support corporate security standards and automate deal contracts closing.
+                {_t("Support corporate security standards and automate deal contracts closing.")}
               </p>
               <ul style={{ paddingLeft: '20px', fontSize: '12px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '8px', margin: 0 }}>
-                <li><strong>SAML SSO Integration:</strong> Authenticate users using enterprise identity providers (Okta, Google Workspace).</li>
-                <li><strong>Automated Backup Recovery:</strong> Daily hot-standby backups with SLA-guaranteed system recovery.</li>
-                <li><strong>Quote PDF & e-Signature:</strong> Visual quote PDF builder and integrated digital contract signatures.</li>
+                <li><strong>{_t("SAML SSO Integration:")}</strong> {_t("Authenticate users using enterprise identity providers (Okta, Google Workspace).")}</li>
+                <li><strong>{_t("Automated Backup Recovery:")}</strong> {_t("Daily hot-standby backups with SLA-guaranteed system recovery.")}</li>
+                <li><strong>{_t("Quote PDF & e-Signature:")}</strong> {_t("Visual quote PDF builder and integrated digital contract signatures.")}</li>
               </ul>
             </div>
 
@@ -1266,9 +1268,9 @@ const Comparison = () => {
 
           {/* Blueprint Selector Title */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '12px' }}>
-            <h3 style={{ color: 'var(--text-white)', fontSize: '18px', fontWeight: 700 }}>Technical Implementation Blueprints</h3>
+            <h3 style={{ color: 'var(--text-white)', fontSize: '18px', fontWeight: 700 }}>{_t("Technical Implementation Blueprints")}</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
-              Select a phase below to inspect the step-by-step development specifications, database schema modifications, and UI/UX design directives.
+              {_t("Select a phase below to inspect the step-by-step development specifications, database schema modifications, and UI/UX design directives.")}
             </p>
           </div>
 
@@ -1300,7 +1302,7 @@ const Comparison = () => {
                   outline: 'none'
                 }}
               >
-                Phase {num} Specifications
+                {_t("Phase")} {num} {_t("Specifications")}
               </button>
             ))}
           </div>
@@ -1318,39 +1320,39 @@ const Comparison = () => {
             {selectedBlueprintPhase === 1 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h4 style={{ color: 'var(--accent-cyan)', fontSize: '16px', fontWeight: 700 }}>Phase 1: Inbound Automation & Access Security</h4>
+                  <h4 style={{ color: 'var(--accent-cyan)', fontSize: '16px', fontWeight: 700 }}>{_t("Phase 1: Inbound Automation & Access Security")}</h4>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '12.5px', marginTop: '4px' }}>
-                    Critical focus on visual lead ingestion tools, automated routing distribution, and securing login boundaries.
+                    {_t("Critical focus on visual lead ingestion tools, automated routing distribution, and securing login boundaries.")}
                   </p>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
                   {/* UI UX design specs */}
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--accent-blue)', fontWeight: 700, textTransform: 'uppercase' }}>1. UI/UX DESIGN SPEC</span>
-                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>Visual Form Builder & MFA Screen</h5>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-blue)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("1. UI/UX DESIGN SPEC")}</span>
+                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>{_t("Visual Form Builder & MFA Screen")}</h5>
                     <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px', margin: 0 }}>
-                      <li><strong>Canvas Area:</strong> Center grid displaying fields like Name, Email, Custom input fields; left sidebar containing draggable field objects.</li>
-                      <li><strong>Embed Code Drawer:</strong> Slide-out drawer rendering iframe copy codes.</li>
-                      <li><strong>TOTP QR Portal:</strong> Setup screen displaying base64 QR code and key secret with verify input.</li>
+                      <li><strong>{_t("Canvas Area:")}</strong> {_t("Center grid displaying fields like Name, Email, Custom input fields; left sidebar containing draggable field objects.")}</li>
+                      <li><strong>{_t("Embed Code Drawer:")}</strong> {_t("Slide-out drawer rendering iframe copy codes.")}</li>
+                      <li><strong>{_t("TOTP QR Portal:")}</strong> {_t("Setup screen displaying base64 QR code and key secret with verify input.")}</li>
                     </ul>
                   </div>
 
                   {/* Backend & API specs */}
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>2. BACKEND & API SERVICES</span>
-                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>Ingestion Endpoint & Auto Routing</h5>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("2. BACKEND & API SERVICES")}</span>
+                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>{_t("Ingestion Endpoint & Auto Routing")}</h5>
                     <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px', margin: 0 }}>
-                      <li><strong>POST /api/webforms/submit/:formId:</strong> Webhook endpoint validating CSRF-exempt inputs, parsing metadata, and instantiating Lead records.</li>
-                      <li><strong>TOTP Verification Middleware:</strong> Auth controller verifying OTP codes using speakeasy library.</li>
-                      <li><strong>Round-Robin Assign service:</strong> Background job fetching active agent queue indices and auto-assigning lead owner IDs.</li>
+                      <li><strong>{_t("POST /api/webforms/submit/:formId:")}</strong> {_t("Webhook endpoint validating CSRF-exempt inputs, parsing metadata, and instantiating Lead records.")}</li>
+                      <li><strong>{_t("TOTP Verification Middleware:")}</strong> {_t("Auth controller verifying OTP codes using speakeasy library.")}</li>
+                      <li><strong>{_t("Round-Robin Assign service:")}</strong> {_t("Background job fetching active agent queue indices and auto-assigning lead owner IDs.")}</li>
                     </ul>
                   </div>
                 </div>
 
                 {/* Database changes */}
                 <div style={{ background: 'rgba(34, 211, 238, 0.02)', padding: '18px', borderRadius: 'var(--radius-md)', border: '1px dashed rgba(34, 211, 238, 0.2)' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>3. DATABASE SCHEMA MODIFICATIONS (SQL Blueprint)</span>
+                  <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("3. DATABASE SCHEMA MODIFICATIONS (SQL Blueprint)")}</span>
                   <pre style={{ 
                     marginTop: '10px', 
                     fontSize: '11.5px', 
@@ -1393,39 +1395,39 @@ ALTER TABLE users
             {selectedBlueprintPhase === 2 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h4 style={{ color: 'var(--accent-cyan)', fontSize: '16px', fontWeight: 700 }}>Phase 2: Agent Communication & Field Compliance</h4>
+                  <h4 style={{ color: 'var(--accent-cyan)', fontSize: '16px', fontWeight: 700 }}>{_t("Phase 2: Agent Communication & Field Compliance")}</h4>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '12.5px', marginTop: '4px' }}>
-                    Focus on synchronizing agent communications, enabling direct click-to-dial, and logging granular property change history.
+                    {_t("Focus on synchronizing agent communications, enabling direct click-to-dial, and logging granular property change history.")}
                   </p>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
                   {/* UI UX design specs */}
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--accent-blue)', fontWeight: 700, textTransform: 'uppercase' }}>1. UI/UX DESIGN SPEC</span>
-                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>Email Timeline Composer & Dialer UI</h5>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-blue)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("1. UI/UX DESIGN SPEC")}</span>
+                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>{_t("Email Timeline Composer & Dialer UI")}</h5>
                     <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px', margin: 0 }}>
-                      <li><strong>Inline Email Composer:</strong> Tabbed box within lead card with template selectors, rich-text markdown, and draft recovery.</li>
-                      <li><strong>VoIP Floating Widget:</strong> Minimizable bottom-right call status overlay showing active call timer, mute state, and audio waveform animations.</li>
-                      <li><strong>Audit Changelog Tab:</strong> Sub-tab on lead profile showing chronologically ordered log items of changed fields.</li>
+                      <li><strong>{_t("Inline Email Composer:")}</strong> {_t("Tabbed box within lead card with template selectors, rich-text markdown, and draft recovery.")}</li>
+                      <li><strong>{_t("VoIP Floating Widget:")}</strong> {_t("Minimizable bottom-right call status overlay showing active call timer, mute state, and audio waveform animations.")}</li>
+                      <li><strong>{_t("Audit Changelog Tab:")}</strong> {_t("Sub-tab on lead profile showing chronologically ordered log items of changed fields.")}</li>
                     </ul>
                   </div>
 
                   {/* Backend & API specs */}
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>2. BACKEND & API SERVICES</span>
-                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>IMAP Daemon, Twilio Voice & Diff logs</h5>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("2. BACKEND & API SERVICES")}</span>
+                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>{_t("IMAP Daemon, Twilio Voice & Diff logs")}</h5>
                     <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px', margin: 0 }}>
-                      <li><strong>OAuth IMAP Sync Workers:</strong> Node background workers connecting using access tokens to fetch email diffs and map to matching leads.</li>
-                      <li><strong>Twilio Voice WebRTC capability:</strong> Generate client tokens and handle Call Status Webhooks to capture audio urls.</li>
-                      <li><strong>Express Diff Middleware:</strong> Middleware evaluating request changes vs DB current state to write JSON audits.</li>
+                      <li><strong>{_t("OAuth IMAP Sync Workers:")}</strong> {_t("Node background workers connecting using access tokens to fetch email diffs and map to matching leads.")}</li>
+                      <li><strong>{_t("Twilio Voice WebRTC capability:")}</strong> {_t("Generate client tokens and handle Call Status Webhooks to capture audio urls.")}</li>
+                      <li><strong>{_t("Express Diff Middleware:")}</strong> {_t("Middleware evaluating request changes vs DB current state to write JSON audits.")}</li>
                     </ul>
                   </div>
                 </div>
 
                 {/* Database changes */}
                 <div style={{ background: 'rgba(34, 211, 238, 0.02)', padding: '18px', borderRadius: 'var(--radius-md)', border: '1px dashed rgba(34, 211, 238, 0.2)' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>3. DATABASE SCHEMA MODIFICATIONS (SQL Blueprint)</span>
+                  <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("3. DATABASE SCHEMA MODIFICATIONS (SQL Blueprint)")}</span>
                   <pre style={{ 
                     marginTop: '10px', 
                     fontSize: '11.5px', 
@@ -1479,39 +1481,39 @@ CREATE TABLE field_audit_logs (
             {selectedBlueprintPhase === 3 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '12px' }}>
-                  <h4 style={{ color: 'var(--accent-cyan)', fontSize: '16px', fontWeight: 700 }}>Phase 3: Enterprise Scale & Disaster Recovery</h4>
+                  <h4 style={{ color: 'var(--accent-cyan)', fontSize: '16px', fontWeight: 700 }}>{_t("Phase 3: Enterprise Scale & Disaster Recovery")}</h4>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '12.5px', marginTop: '4px' }}>
-                    Implementing corporate SAML SSO boundaries, secure e-Sign quotes workflows, and high-availability database failovers.
+                    {_t("Implementing corporate SAML SSO boundaries, secure e-Sign quotes workflows, and high-availability database failovers.")}
                   </p>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
                   {/* UI UX design specs */}
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--accent-blue)', fontWeight: 700, textTransform: 'uppercase' }}>1. UI/UX DESIGN SPEC</span>
-                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>Quotation Creator & e-Sign Portal</h5>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-blue)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("1. UI/UX DESIGN SPEC")}</span>
+                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>{_t("Quotation Creator & e-Sign Portal")}</h5>
                     <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px', margin: 0 }}>
-                      <li><strong>Itemized Proposal Creator:</strong> Product table UI enabling agents to add line items, modify discount cells, and preview print PDFs.</li>
-                      <li><strong>e-Sign signing canvas:</strong> Signature drawer modal prompting client to draw signature on canvas, type signature, and verify details.</li>
-                      <li><strong>SAML SSO Portal button:</strong> Login portal integration adding "Corporate Single Sign-On" corporate credentials router.</li>
+                      <li><strong>{_t("Itemized Proposal Creator:")}</strong> {_t("Product table UI enabling agents to add line items, modify discount cells, and preview print PDFs.")}</li>
+                      <li><strong>{_t("e-Sign signing canvas:")}</strong> {_t("Signature drawer modal prompting client to draw signature on canvas, type signature, and verify details.")}</li>
+                      <li><strong>{_t("SAML SSO Portal button:")}</strong> {_t("Login portal integration adding \"Corporate Single Sign-On\" corporate credentials router.")}</li>
                     </ul>
                   </div>
 
                   {/* Backend & API specs */}
                   <div style={{ background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>2. BACKEND & API SERVICES</span>
-                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>PDF Engine, SAML SSO & DB backups scripts</h5>
+                    <span style={{ fontSize: '11px', color: 'var(--accent-orange)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("2. BACKEND & API SERVICES")}</span>
+                    <h5 style={{ color: 'var(--text-white)', margin: '6px 0 8px', fontSize: '13.5px' }}>{_t("PDF Engine, SAML SSO & DB backups scripts")}</h5>
                     <ul style={{ paddingLeft: '16px', fontSize: '12px', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px', margin: 0 }}>
-                      <li><strong>PDF Generation Microservice:</strong> Puppeteer service compiling HTML proposal grids into locked PDFs.</li>
-                      <li><strong>Passport SAML integration:</strong> SAML authentication handler parsing Okta xml certificates and matching session attributes.</li>
-                      <li><strong>Encrypted snapshot cron:</strong> Daily database cron executing encrypted hot dumps to AWS S3.</li>
+                      <li><strong>{_t("PDF Generation Microservice:")}</strong> {_t("Puppeteer service compiling HTML proposal grids into locked PDFs.")}</li>
+                      <li><strong>{_t("Passport SAML integration:")}</strong> {_t("SAML authentication handler parsing Okta xml certificates and matching session attributes.")}</li>
+                      <li><strong>{_t("Encrypted snapshot cron:")}</strong> {_t("Daily database cron executing encrypted hot dumps to AWS S3.")}</li>
                     </ul>
                   </div>
                 </div>
 
                 {/* Database changes */}
                 <div style={{ background: 'rgba(34, 211, 238, 0.02)', padding: '18px', borderRadius: 'var(--radius-md)', border: '1px dashed rgba(34, 211, 238, 0.2)' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>3. DATABASE SCHEMA MODIFICATIONS (SQL Blueprint)</span>
+                  <span style={{ fontSize: '11px', color: 'var(--accent-cyan)', fontWeight: 700, textTransform: 'uppercase' }}>{_t("3. DATABASE SCHEMA MODIFICATIONS (SQL Blueprint)")}</span>
                   <pre style={{ 
                     marginTop: '10px', 
                     fontSize: '11.5px', 
@@ -1560,7 +1562,7 @@ ALTER TABLE tenants
             gap: '16px'
           }}>
             <h4 style={{ color: 'var(--accent-cyan)', fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <TrendingUp size={18} /> Strategic Advantage of Gaps Resolution
+              <TrendingUp size={18} /> {_t("Strategic Advantage of Gaps Resolution")}
             </h4>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: '1.6', margin: 0 }}>
               By resolving these gaps, we unlock the true value of our **Leads & Sales CRM**. HubSpot and Zoho are isolated ecosystems that charge heavy integration and licensing fees. Resolving our inbound webform automation and communications gaps allows us to offer a lightweight, highly-integrated sales system that is **80% cheaper to scale** for enterprise teams, while keeping agent operations unified.
@@ -1583,7 +1585,7 @@ ALTER TABLE tenants
       }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxWidth: '650px' }}>
           <h4 style={{ color: 'var(--text-white)', fontSize: '16px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Award size={18} style={{ color: 'var(--accent-cyan)' }} /> Unified CRM Workspace Advantage
+            <Award size={18} style={{ color: 'var(--accent-cyan)' }} /> {_t("Unified CRM Workspace Advantage")}
           </h4>
           <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
             Our software integrates Lead Tracking, deal management, and client payment ledger info into a singular workspace. By resolving standard CRM pipeline fragmentation, we empower agents and managers with unified operational control at a fraction of the global market cost.
@@ -1592,10 +1594,10 @@ ALTER TABLE tenants
         
         <div style={{ display: 'flex', gap: '12px' }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Platform Status</div>
+            <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>{_t("Platform Status")}</div>
             <div style={{ fontSize: '13px', color: 'var(--accent-green)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
               <span style={{ width: '8px', height: '8px', background: 'var(--accent-green)', borderRadius: '50%', display: 'inline-block' }} />
-              Active and Synced
+              {_t("Active and Synced")}
             </div>
           </div>
         </div>

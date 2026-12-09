@@ -11,35 +11,58 @@ use PHPMailer\PHPMailer\Exception;
  * @param PDO $pdo The database connection
  * @param int|null $tenant_id The tenant ID. If null, tries to use the current session's tenant.
  * @return PHPMailer
- * @throws Exception If no SMTP settings are configured.
  */
 function getMailer($pdo, $tenant_id = null) {
+    // SAR Master Default Fallback Credentials
+    $sarMasterFallback = [
+        'host'       => 'smtp.hostinger.com',
+        'port'       => 465,
+        'encryption' => 'ssl',
+        'username'   => 'aniruddh@sarsspl.com',
+        'password'   => 'AVav@@2022',
+        'from_name'  => 'SAR Workforce',
+        'from_email' => 'aniruddh@sarsspl.com'
+    ];
+
     if ($tenant_id === null && function_exists('getTenantId')) {
         try {
             $tenant_id = getTenantId();
         } catch (\Exception $e) {
-            // It might fail if not logged in or in a cron context, default to 1 (Admin)
             $tenant_id = 1;
         }
     }
     
-    // Fallback to Tenant 1 if still null
+    // Default to Tenant 1 if still not resolved
     if (!$tenant_id) {
         $tenant_id = 1;
     }
 
-    $stmt = $pdo->prepare("SELECT * FROM smtp_settings WHERE tenant_id = ?");
-    $stmt->execute([$tenant_id]);
-    $config = $stmt->fetch();
+    $config = null;
 
-    if (!$config) {
-        // Fallback to Tenant 1 settings if a tenant hasn't configured theirs
-        $stmt->execute([1]);
-        $config = $stmt->fetch();
-        
-        if (!$config) {
-            throw new Exception("SMTP is not configured for this tenant, and no default configuration exists.");
+    try {
+        // 1. Try to fetch the tenant's own custom SMTP configuration
+        $stmt = $pdo->prepare("SELECT * FROM smtp_settings WHERE tenant_id = ?");
+        $stmt->execute([$tenant_id]);
+        $tenantConfig = $stmt->fetch();
+
+        if ($tenantConfig && !empty($tenantConfig['host']) && !empty($tenantConfig['username'])) {
+            $config = $tenantConfig;
+        } else if ($tenant_id != 1) {
+            // 2. If tenant hasn't configured theirs, check Tenant 1 (SAR default tenant in DB)
+            $stmt->execute([1]);
+            $defaultTenantConfig = $stmt->fetch();
+            if ($defaultTenantConfig && !empty($defaultTenantConfig['host']) && !empty($defaultTenantConfig['username'])) {
+                $config = $defaultTenantConfig;
+            }
         }
+    } catch (\Exception $e) {
+        // If DB query fails, fall back to master credentials
+        error_log("Failed querying smtp_settings: " . $e->getMessage());
+    }
+
+    // 3. Fallback to SAR Master credentials if no valid configuration in DB
+    if (!$config) {
+        $config = $sarMasterFallback;
     }
 
     $mail = new PHPMailer(true);
@@ -48,18 +71,30 @@ function getMailer($pdo, $tenant_id = null) {
     $mail->SMTPAuth   = true;
     $mail->Username   = $config['username'];
     $mail->Password   = $config['password'];
-    $mail->Port       = $config['port'];
+    $mail->Port       = intval($config['port'] ?? 465);
     
-    if ($config['encryption'] === 'ssl') {
+    $encryption = strtolower($config['encryption'] ?? 'ssl');
+    if ($encryption === 'ssl' || $mail->Port === 465) {
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
-    } elseif ($config['encryption'] === 'tls') {
+    } elseif ($encryption === 'tls' || $mail->Port === 587) {
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
     } else {
         $mail->SMTPAutoTLS = false;
         $mail->SMTPSecure = '';
     }
 
-    $mail->setFrom($config['from_email'], $config['from_name']);
+    // SSL options to ensure no certificate handshake issues on local or production environments
+    $mail->SMTPOptions = [
+        'ssl' => [
+            'verify_peer' => false,
+            'verify_peer_name' => false,
+            'allow_self_signed' => true
+        ]
+    ];
+
+    $fromEmail = !empty($config['from_email']) ? $config['from_email'] : $config['username'];
+    $fromName = !empty($config['from_name']) ? $config['from_name'] : 'SAR Workforce';
+    $mail->setFrom($fromEmail, $fromName);
 
     return $mail;
 }
@@ -78,7 +113,6 @@ function logEmailAttempt($pdo, $recipient_email, $subject, $status, $error_messa
         $stmt = $pdo->prepare("INSERT INTO email_logs (recipient_email, subject, status, error_message) VALUES (?, ?, ?, ?)");
         $stmt->execute([$recipient_email, $subject, $status, $error_message]);
     } catch (\PDOException $e) {
-        // Silently fail if logging fails so it doesn't break the main flow.
         error_log("Failed to log email attempt: " . $e->getMessage());
     }
 }

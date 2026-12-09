@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_06"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg06" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#111827"/>
+  <stop offset="100%" stop-color="#05080F"/>
+</linearGradient>
+<linearGradient id="s06" x1="200" y1="260" x2="520" y2="740" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#FF4D2E"/>
+  <stop offset="100%" stop-color="#DC2626"/>
+</linearGradient>
+<linearGradient id="a06" x1="360" y1="220" x2="680" y2="780" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#22C55E"/>
+  <stop offset="100%" stop-color="#059669"/>
+</linearGradient>
+<linearGradient id="r06" x1="540" y1="260" x2="840" y2="760" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#38BDF8"/>
+  <stop offset="100%" stop-color="#1D4ED8"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_06)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg06)"/>
+        <path d="M210 730 L348 310 C358 280 386 260 418 260 H484 L322 760 H234 C214 760 203 746 210 730 Z" fill="url(#s06)"/>
+        <path d="M402 760 L544 260 H656 L514 760 Z" fill="url(#a06)"/>
+        <path d="M582 760 L720 280 H814 C832 280 842 296 836 312 L696 760 Z" fill="url(#r06)"/>
+        <circle cx="512" cy="836" r="24" fill="#F8FAFC" fill-opacity="0.85"/>
+      
+</g>
+</svg>

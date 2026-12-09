@@ -90,30 +90,58 @@ switch ($method) {
                 }
                 $entries = $filtered_entries;
             }
-            $date = $input['date'] ?? date('Y-m-d');
+            $default_date = $input['date'] ?? date('Y-m-d');
             $inserted = 0;
             
+            // Prepare lookups for employee code or email if employee_id not provided
+            $findEmp = $pdo->prepare("SELECT id FROM hrms_employees WHERE tenant_id = ? AND (emp_code = ? OR biometric_id = ? OR email = ?) LIMIT 1");
+            
             $check = $pdo->prepare("SELECT id FROM hrms_attendance WHERE employee_id = ? AND date = ? AND tenant_id = ?");
-            $insert = $pdo->prepare("INSERT INTO hrms_attendance (employee_id, date, status, clock_in, clock_out, remarks, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            $update = $pdo->prepare("UPDATE hrms_attendance SET status = ?, clock_in = ?, clock_out = ?, remarks = ? WHERE employee_id = ? AND date = ? AND tenant_id = ?");
+            $insert = $pdo->prepare("INSERT INTO hrms_attendance (employee_id, date, status, clock_in, clock_out, working_hours, remarks, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            $update = $pdo->prepare("UPDATE hrms_attendance SET status = ?, clock_in = ?, clock_out = ?, working_hours = ?, remarks = ? WHERE employee_id = ? AND date = ? AND tenant_id = ?");
             
             foreach ($entries as $entry) {
-                $emp_id = $entry['employee_id'];
+                $emp_id = $entry['employee_id'] ?? null;
+                
+                // If employee_id is not specified directly, try resolving from emp_code, biometric_id, or email
+                if (!$emp_id && (!empty($entry['emp_code']) || !empty($entry['biometric_id']) || !empty($entry['email']))) {
+                    $code = $entry['emp_code'] ?? ($entry['biometric_id'] ?? '');
+                    $bio = $entry['biometric_id'] ?? $code;
+                    $mail = $entry['email'] ?? '';
+                    $findEmp->execute([$tenant_id, $code, $bio, $mail]);
+                    $emp_id = $findEmp->fetchColumn();
+                }
+
+                if (!$emp_id) {
+                    continue; // Skip unknown employee row
+                }
+
+                $entry_date = !empty($entry['date']) ? $entry['date'] : $default_date;
                 $status = $entry['status'] ?? 'Present';
-                $clock_in = $entry['clock_in'] ?? null;
-                $clock_out = $entry['clock_out'] ?? null;
+                $clock_in = !empty($entry['clock_in']) ? $entry['clock_in'] : null;
+                $clock_out = !empty($entry['clock_out']) ? $entry['clock_out'] : null;
                 $remarks = $entry['remarks'] ?? '';
                 
-                $check->execute([$emp_id, $date, $tenant_id]);
+                $working_hours = $entry['working_hours'] ?? null;
+                if ($working_hours === null && $clock_in && $clock_out) {
+                    try {
+                        $in = new DateTime($clock_in);
+                        $out = new DateTime($clock_out);
+                        $diff = $in->diff($out);
+                        $working_hours = round($diff->h + ($diff->i / 60), 2);
+                    } catch (Exception $e) {}
+                }
+                
+                $check->execute([$emp_id, $entry_date, $tenant_id]);
                 if ($check->fetch()) {
-                    $update->execute([$status, $clock_in, $clock_out, $remarks, $emp_id, $date, $tenant_id]);
+                    $update->execute([$status, $clock_in, $clock_out, $working_hours, $remarks, $emp_id, $entry_date, $tenant_id]);
                 } else {
-                    $insert->execute([$emp_id, $date, $status, $clock_in, $clock_out, $remarks, $tenant_id]);
+                    $insert->execute([$emp_id, $entry_date, $status, $clock_in, $clock_out, $working_hours, $remarks, $tenant_id]);
                 }
                 $inserted++;
             }
             
-            echo json_encode(["success" => true, "message" => "$inserted attendance records saved."]);
+            echo json_encode(["success" => true, "message" => "$inserted attendance records processed successfully.", "count" => $inserted]);
         } else {
             // Single entry
             $employee_id = $input['employee_id'] ?? null;
@@ -134,6 +162,16 @@ switch ($method) {
             $clock_out = $input['clock_out'] ?? null;
             $remarks = $input['remarks'] ?? '';
             
+            $working_hours = $input['working_hours'] ?? null;
+            if ($working_hours === null && $clock_in && $clock_out) {
+                try {
+                    $in = new DateTime($clock_in);
+                    $out = new DateTime($clock_out);
+                    $diff = $in->diff($out);
+                    $working_hours = round($diff->h + ($diff->i / 60), 2);
+                } catch (Exception $e) {}
+            }
+            
             if (!$employee_id) {
                 echo json_encode(["success" => false, "error" => "Employee ID is required."]);
                 exit;
@@ -145,12 +183,12 @@ switch ($method) {
             
             if ($existing = $check->fetch()) {
                 // Update existing
-                $stmt = $pdo->prepare("UPDATE hrms_attendance SET status = ?, clock_in = ?, clock_out = ?, remarks = ? WHERE id = ? AND tenant_id = ?");
-                $stmt->execute([$status, $clock_in, $clock_out, $remarks, $existing['id'], $tenant_id]);
+                $stmt = $pdo->prepare("UPDATE hrms_attendance SET status = ?, clock_in = ?, clock_out = ?, working_hours = ?, remarks = ? WHERE id = ? AND tenant_id = ?");
+                $stmt->execute([$status, $clock_in, $clock_out, $working_hours, $remarks, $existing['id'], $tenant_id]);
                 echo json_encode(["success" => true, "message" => "Attendance updated."]);
             } else {
-                $stmt = $pdo->prepare("INSERT INTO hrms_attendance (employee_id, date, status, clock_in, clock_out, remarks, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$employee_id, $date, $status, $clock_in, $clock_out, $remarks, $tenant_id]);
+                $stmt = $pdo->prepare("INSERT INTO hrms_attendance (employee_id, date, status, clock_in, clock_out, working_hours, remarks, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$employee_id, $date, $status, $clock_in, $clock_out, $working_hours, $remarks, $tenant_id]);
                 echo json_encode(["success" => true, "message" => "Attendance marked.", "id" => $pdo->lastInsertId()]);
             }
         }

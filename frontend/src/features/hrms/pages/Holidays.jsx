@@ -1,10 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { useHRMS } from '../context/HRMSContext';
-import { Plus, Edit3, Trash2, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Edit3, Trash2, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
+import { Card, CardContent } from '../../../components/ui/card';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../../../components/ui/dialog';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const Holidays = () => {
+  const { t: _t } = useI18n();
   const { toast, tenantId } = useHRMS();
 
   const [holidays, setHolidays] = useState([]);
@@ -26,7 +32,7 @@ const Holidays = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name || !form.date) { toast.error('Name and date are required.'); return; }
+    if (!form.name || !form.date) { toast.error(_t("Name and date are required.")); return; }
 
     const payload = { ...form, tenant_id: tenantId };
     if (editingHoliday) payload.id = editingHoliday.id;
@@ -60,13 +66,6 @@ const Holidays = () => {
       });
   };
 
-  const inputStyle = {
-    width: '100%', padding: '10px 12px', background: 'var(--bg-input)',
-    border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-    color: 'var(--text-primary)', fontSize: '13px', outline: 'none'
-  };
-  const labelStyle = { fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' };
-
   // Group holidays by month
   const groupedByMonth = {};
   holidays.forEach(h => {
@@ -76,72 +75,133 @@ const Holidays = () => {
   });
 
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Toolbar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button onClick={() => setYear(year - 1)}
-            style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', cursor: 'pointer', padding: '6px' }}>
-            <ChevronLeft size={16} />
-          </button>
-          <span style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', minWidth: '60px', textAlign: 'center' }}>{year}</span>
-          <button onClick={() => setYear(year + 1)}
-            style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', color: 'var(--text-primary)', cursor: 'pointer', padding: '6px' }}>
-            <ChevronRight size={16} />
-          </button>
-          <span style={{ fontSize: '13px', color: 'var(--text-muted)', marginLeft: '8px' }}>{holidays.length} holidays</span>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
+      {/* Top Header & Year Filter */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Company Holiday Calendar")}
+          </h2>
+          <p className="text-xs text-neutral-500 mt-1">
+            {_t("Configure public and designated organizational paid holidays for leave calculations.")}
+          </p>
         </div>
-        <button className="add-lead-btn" onClick={() => { setEditingHoliday(null); setForm({ name: '', date: '' }); setShowModal(true); }} style={{ gap: '6px' }}>
-          <Plus size={16} /> Add Holiday
-        </button>
+
+        <div className="flex items-center gap-3">
+          {/* Year Navigator */}
+          <div className="inline-flex items-center bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-1 shadow-2xs">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setYear(year - 1)}
+              className="h-7 w-7 text-neutral-600 dark:text-neutral-400"
+            >
+              <ChevronLeft size={15} />
+            </Button>
+            <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100 min-w-[50px] text-center px-1">
+              {year}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setYear(year + 1)}
+              className="h-7 w-7 text-neutral-600 dark:text-neutral-400"
+            >
+              <ChevronRight size={15} />
+            </Button>
+          </div>
+
+          <Badge variant="outline" className="text-xs py-1 px-2.5 font-normal text-neutral-600 dark:text-neutral-400 bg-neutral-50 dark:bg-neutral-800">
+            {holidays.length} {_t("holidays")}
+          </Badge>
+
+          <Button
+            onClick={() => { setEditingHoliday(null); setForm({ name: '', date: '' }); setShowModal(true); }}
+            className="gap-1.5 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900"
+          >
+            <Plus size={15} />
+            {_t("Add Holiday")}
+          </Button>
+        </div>
       </div>
 
       {/* Holidays List */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>Loading holidays...</div>
+        <div className="text-center py-12 text-xs text-neutral-400">{_t("Loading holidays...")}</div>
       ) : holidays.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px dashed var(--border)', borderRadius: 'var(--radius-lg)' }}>
-          No holidays configured for {year}. Add your first holiday!
-        </div>
+        <Card className="border-dashed py-12 text-center">
+          <CalendarIcon className="mx-auto h-9 w-9 text-neutral-400 mb-2 opacity-50" />
+          <p className="text-xs text-neutral-500 font-medium">{_t("No holidays configured for")} {year}.</p>
+          <p className="text-[11px] text-neutral-400 mt-0.5">{_t("Click \"Add Holiday\" to establish the yearly holiday list.")}</p>
+        </Card>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="space-y-6">
           {Object.entries(groupedByMonth).map(([month, items]) => (
-            <div key={month}>
-              <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '10px', letterSpacing: '0.02em' }}>{month}</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div key={month} className="space-y-3">
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
+                  {month}
+                </h3>
+                <span className="text-[11px] text-neutral-400">
+                  ({items.length} {items.length === 1 ? 'day' : 'days'})
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {items.map(h => {
                   const d = new Date(h.date);
                   const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
                   const dayNum = d.getDate();
                   const isPast = d < new Date(new Date().toDateString());
+
                   return (
-                    <div key={h.id} style={{
-                      background: 'var(--bg-card)', borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border)', padding: '14px 20px',
-                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                      opacity: isPast ? 0.6 : 1, transition: 'opacity 0.2s'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                        <div style={{
-                          width: '48px', height: '48px', borderRadius: 'var(--radius-md)',
-                          background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(139, 92, 246, 0.05))',
-                          color: 'var(--accent-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '18px', fontWeight: 700, border: '1px solid rgba(139, 92, 246, 0.2)'
-                        }}>
-                          {dayNum}
+                    <Card
+                      key={h.id}
+                      className={`border border-neutral-200/80 dark:border-neutral-800 shadow-2xs transition-all ${
+                        isPast ? 'opacity-60 bg-neutral-50/50 dark:bg-neutral-900/50' : 'bg-white dark:bg-neutral-900 hover:shadow-xs'
+                      }`}
+                    >
+                      <CardContent className="p-4 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-11 h-11 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex flex-col items-center justify-center border border-neutral-200 dark:border-neutral-700 shrink-0">
+                            <span className="text-sm font-bold text-neutral-900 dark:text-white leading-none">
+                              {dayNum}
+                            </span>
+                            <span className="text-[9px] uppercase font-semibold text-neutral-500 tracking-tighter mt-0.5">
+                              {d.toLocaleDateString('en-US', { month: 'short' })}
+                            </span>
+                          </div>
+
+                          <div>
+                            <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 leading-snug">
+                              {h.name}
+                            </div>
+                            <div className="text-[11px] text-neutral-500 mt-0.5">
+                              {dayName} · {d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text-primary)' }}>{h.name}</div>
-                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{dayName}, {d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => { setEditingHoliday(h); setForm({ name: h.name, date: h.date }); setShowModal(true); }}
+                            className="h-7 w-7 text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+                          >
+                            <Edit3 size={13} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(h.id)}
+                            className="h-7 w-7 text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400"
+                          >
+                            <Trash2 size={13} />
+                          </Button>
                         </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button onClick={() => { setEditingHoliday(h); setForm({ name: h.name, date: h.date }); setShowModal(true); }}
-                          style={{ background: 'none', border: 'none', color: 'var(--accent-blue)', cursor: 'pointer', padding: '4px' }}><Edit3 size={14} /></button>
-                        <button onClick={() => handleDelete(h.id)}
-                          style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', padding: '4px' }}><Trash2 size={14} /></button>
-                      </div>
-                    </div>
+                      </CardContent>
+                    </Card>
                   );
                 })}
               </div>
@@ -150,27 +210,51 @@ const Holidays = () => {
         </div>
       )}
 
-      {/* Modal */}
-      {showModal && createPortal(
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '400px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">{editingHoliday ? 'Edit Holiday' : 'Add Holiday'}</h2>
-              <button className="modal-close" onClick={() => setShowModal(false)}><X size={20} /></button>
+      {/* Add / Edit Holiday Dialog */}
+      {showModal && (
+        <Dialog isOpen={showModal} onClose={() => setShowModal(false)} maxWidth="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{editingHoliday ? _t("Edit Holiday") : _t("Add Holiday")}</DialogTitle>
+            <DialogDescription>
+              {_t("Record an official recognized organization holiday.")}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                {_t("Holiday Name *")}
+              </label>
+              <Input
+                value={form.name}
+                onChange={e => setForm({ ...form, name: e.target.value })}
+                placeholder={_t("e.g. Diwali, Independence Day, Christmas")}
+                required
+              />
             </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div><label style={labelStyle}>Holiday Name *</label><input style={inputStyle} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Diwali" required /></div>
-                <div><label style={labelStyle}>Date *</label><input type="date" style={inputStyle} value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} required /></div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">{editingHoliday ? 'Update' : 'Add Holiday'}</button>
-              </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                {_t("Date *")}
+              </label>
+              <Input
+                type="date"
+                value={form.date}
+                onChange={e => setForm({ ...form, date: e.target.value })}
+                required
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
+                {_t("Cancel")}
+              </Button>
+              <Button type="submit" className="bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900">
+                {editingHoliday ? _t("Update") : _t("Add Holiday")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
     </div>
   );

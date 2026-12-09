@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_23"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg23" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#1E1B4B"/>
+  <stop offset="100%" stop-color="#09090B"/>
+</linearGradient>
+<linearGradient id="st23" x1="240" y1="240" x2="784" y2="784" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#60A5FA"/>
+  <stop offset="50%" stop-color="#C084FC"/>
+  <stop offset="100%" stop-color="#F472B6"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_23)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg23)"/>
+        <path d="M512 164 C544 374 650 480 860 512 C650 544 544 650 512 860 C480 650 374 544 164 512 C374 480 480 374 512 164 Z" fill="url(#st23)"/>
+        <circle cx="512" cy="512" r="64" fill="#FFFFFF"/>
+      
+</g>
+</svg>

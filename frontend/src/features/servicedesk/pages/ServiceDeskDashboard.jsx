@@ -6,6 +6,7 @@ import {
   Ticket, AlertTriangle, Clock, CheckCircle2, Users, 
   TrendingUp, BarChart3, Wallet, Box, Percent, Calendar, RefreshCw 
 } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const PRIORITY_COLORS = {
   Critical: { color: 'var(--accent-red)',    bg: 'rgba(239,68,68,0.1)' },
@@ -23,6 +24,7 @@ const STATUS_COLORS = {
 };
 
 export default function ServiceDeskDashboard() {
+  const { t: _t } = useI18n();
   const { tenantId, user, toast } = useServiceDesk();
   const navigate = useNavigate();
   const [data, setData]       = useState(null);
@@ -49,7 +51,7 @@ export default function ServiceDeskDashboard() {
   if (loading) return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)', gap: '10px' }}>
       <RefreshCw className="animate-spin" size={18} />
-      Loading Service Desk Dashboard...
+      {_t("Loading Service Desk Dashboard...")}
     </div>
   );
 
@@ -123,7 +125,7 @@ export default function ServiceDeskDashboard() {
               outline: 'none'
             }}
           >
-            Overview
+            {_t("Overview")}
           </button>
           <button 
             onClick={() => setActiveTab('reports')} 
@@ -140,13 +142,13 @@ export default function ServiceDeskDashboard() {
               outline: 'none'
             }}
           >
-            Reports & Analytics
+            {_t("Reports & Analytics")}
           </button>
         </div>
 
         <div style={{ display: 'flex', gap: '8px' }}>
           <button onClick={() => navigate('/feature/servicedesk/tickets')} className="add-lead-btn" style={{ fontSize: '13px', height: '34px', minHeight: 0 }}>
-            <Ticket size={14} style={{ marginRight: '6px' }} /> View Tickets
+            <Ticket size={14} style={{ marginRight: '6px' }} /> {_t("View Tickets")}
           </button>
         </div>
       </div>
@@ -181,7 +183,7 @@ export default function ServiceDeskDashboard() {
             {/* Status Breakdown */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <BarChart3 size={16} style={{ color: '#60a5fa' }} /> Status Breakdown
+                <BarChart3 size={16} style={{ color: '#60a5fa' }} /> {_t("Status Breakdown")}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {Object.entries(STATUS_COLORS).map(([status, { color, bg }]) => {
@@ -207,7 +209,7 @@ export default function ServiceDeskDashboard() {
             {/* Priority Breakdown */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <AlertTriangle size={16} style={{ color: 'var(--accent-orange)' }} /> Open by Priority
+                <AlertTriangle size={16} style={{ color: 'var(--accent-orange)' }} /> {_t("Open by Priority")}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {['Critical', 'High', 'Medium', 'Low'].map(p => {
@@ -232,11 +234,11 @@ export default function ServiceDeskDashboard() {
             {/* My Queue */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Ticket size={16} style={{ color: 'var(--accent-cyan)' }} /> My Queue
-                <span style={{ fontSize: '11px', fontWeight: 600, background: 'rgba(34,211,238,0.1)', color: 'var(--accent-cyan)', padding: '2px 8px', borderRadius: '10px', marginLeft: 'auto' }}>{my_queue.length} tickets</span>
+                <Ticket size={16} style={{ color: 'var(--accent-cyan)' }} /> {_t("My Queue")}
+                <span style={{ fontSize: '11px', fontWeight: 600, background: 'rgba(34,211,238,0.1)', color: 'var(--accent-cyan)', padding: '2px 8px', borderRadius: '10px', marginLeft: 'auto' }}>{my_queue.length} {_t("tickets")}</span>
               </div>
               {my_queue.length === 0 ? (
-                <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '24px 0' }}>🎉 No tickets in your queue</div>
+                <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '24px 0' }}>{_t("🎉 No tickets in your queue")}</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '300px', overflowY: 'auto' }}>
                   {my_queue.map(t => (
@@ -259,10 +261,10 @@ export default function ServiceDeskDashboard() {
             {/* Recent Activity */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Clock size={16} style={{ color: 'var(--accent-purple)' }} /> Recent Activity
+                <Clock size={16} style={{ color: 'var(--accent-purple)' }} /> {_t("Recent Activity")}
               </div>
               {recent_activity.length === 0 ? (
-                <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '24px 0' }}>No activity yet</div>
+                <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '24px 0' }}>{_t("No activity yet")}</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '300px', overflowY: 'auto' }}>
                   {recent_activity.map(a => (
@@ -276,7 +278,7 @@ export default function ServiceDeskDashboard() {
                           {' — '}{actLabels[a.action] || a.action}
                           {a.new_value && <span style={{ color: 'var(--text-white)', fontWeight: 600 }}> {a.new_value}</span>}
                         </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>by {a.actor_name} • {new Date(a.created_at).toLocaleString()}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{_t("by")} {a.actor_name} • {new Date(a.created_at).toLocaleString()}</div>
                       </div>
                     </div>
                   ))}
@@ -289,7 +291,7 @@ export default function ServiceDeskDashboard() {
           {category_counts.length > 0 && (
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <TrendingUp size={16} style={{ color: 'var(--accent-green)' }} /> Open Tickets by Category
+                <TrendingUp size={16} style={{ color: 'var(--accent-green)' }} /> {_t("Open Tickets by Category")}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                 {category_counts.map(c => (
@@ -325,8 +327,8 @@ export default function ServiceDeskDashboard() {
               </div>
               <div>
                 <span style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-white)', display: 'block', lineHeight: 1.1 }}>{slaComplianceRate}%</span>
-                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>SLA Compliance Rate</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{reports.sla_met} Met / {reports.sla_breached} Breached</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>{_t("SLA Compliance Rate")}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{reports.sla_met} {_t("Met /")} {reports.sla_breached} {_t("Breached")}</span>
               </div>
             </div>
 
@@ -345,8 +347,8 @@ export default function ServiceDeskDashboard() {
               </div>
               <div>
                 <span style={{ fontSize: '28px', fontWeight: 800, color: 'var(--text-white)', display: 'block', lineHeight: 1.1 }}>{materialDeliveryRate}%</span>
-                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>Material Fulfillment Rate</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{reports.total_materials_delivered} Delivered of {reports.total_materials_requested} Req</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>{_t("Material Fulfillment Rate")}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{reports.total_materials_delivered} {_t("Delivered of")} {reports.total_materials_requested} {_t("Req")}</span>
               </div>
             </div>
 
@@ -365,8 +367,8 @@ export default function ServiceDeskDashboard() {
               </div>
               <div>
                 <span style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-white)', display: 'block', lineHeight: 1.1 }}>₹{parseFloat(reports.total_funds_paid).toLocaleString(undefined, { minimumFractionDigits: 0 })}</span>
-                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>Disbursed Cash Funds ({fundPayoutRate}%)</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Requested: ₹{parseFloat(reports.total_funds_requested).toLocaleString(undefined, { minimumFractionDigits: 0 })}</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginTop: '4px' }}>{_t("Disbursed Cash Funds (")}{fundPayoutRate}%)</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("Requested: ₹")}{parseFloat(reports.total_funds_requested).toLocaleString(undefined, { minimumFractionDigits: 0 })}</span>
               </div>
             </div>
 
@@ -376,13 +378,13 @@ export default function ServiceDeskDashboard() {
           <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Calendar size={16} style={{ color: 'var(--accent-cyan)' }} /> Ticket Creation Trend (Last 14 Days)
+                <Calendar size={16} style={{ color: 'var(--accent-cyan)' }} /> {_t("Ticket Creation Trend (Last 14 Days)")}
               </span>
             </div>
             
             {daily_trend.length === 0 ? (
               <div style={{ height: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                No trend data available for the last 14 days.
+                {_t("No trend data available for the last 14 days.")}
               </div>
             ) : (
               <div>
@@ -423,14 +425,14 @@ export default function ServiceDeskDashboard() {
             {/* SLA Detailed Audit */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <h3 style={{ margin: '0 0 16px', fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Percent size={16} style={{ color: 'var(--accent-green)' }} /> SLA Compliance breakdown
+                <Percent size={16} style={{ color: 'var(--accent-green)' }} /> {_t("SLA Compliance breakdown")}
               </h3>
               
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Met SLA Limit</span>
-                    <strong style={{ color: 'var(--accent-green)' }}>{reports.sla_met} Tickets ({slaComplianceRate}%)</strong>
+                    <span style={{ color: 'var(--text-secondary)' }}>{_t("Met SLA Limit")}</span>
+                    <strong style={{ color: 'var(--accent-green)' }}>{reports.sla_met} {_t("Tickets (")}{slaComplianceRate}%)</strong>
                   </div>
                   <div style={{ height: '8px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }}>
                     <div style={{ height: '100%', background: 'var(--accent-green)', borderRadius: '4px', width: `${slaComplianceRate}%` }} />
@@ -439,8 +441,8 @@ export default function ServiceDeskDashboard() {
 
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Breached SLA Limit</span>
-                    <strong style={{ color: 'var(--accent-red)' }}>{reports.sla_breached} Tickets ({100 - slaComplianceRate}%)</strong>
+                    <span style={{ color: 'var(--text-secondary)' }}>{_t("Breached SLA Limit")}</span>
+                    <strong style={{ color: 'var(--accent-red)' }}>{reports.sla_breached} {_t("Tickets (")}{100 - slaComplianceRate}%)</strong>
                   </div>
                   <div style={{ height: '8px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }}>
                     <div style={{ height: '100%', background: 'var(--accent-red)', borderRadius: '4px', width: `${100 - slaComplianceRate}%` }} />
@@ -456,15 +458,15 @@ export default function ServiceDeskDashboard() {
             {/* Fund & Material Resource Flow */}
             <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px' }}>
               <h3 style={{ margin: '0 0 16px', fontSize: '14px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Box size={16} style={{ color: 'var(--accent-cyan)' }} /> Resource Allocations
+                <Box size={16} style={{ color: 'var(--accent-cyan)' }} /> {_t("Resource Allocations")}
               </h3>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {/* Material Delivery Progress */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Material Deliveries</span>
-                    <strong style={{ color: 'var(--text-white)' }}>{reports.total_materials_delivered} of {reports.total_materials_requested} Delivered ({materialDeliveryRate}%)</strong>
+                    <span style={{ color: 'var(--text-secondary)' }}>{_t("Material Deliveries")}</span>
+                    <strong style={{ color: 'var(--text-white)' }}>{reports.total_materials_delivered} {_t("of")} {reports.total_materials_requested} {_t("Delivered (")}{materialDeliveryRate}%)</strong>
                   </div>
                   <div style={{ height: '8px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }}>
                     <div style={{ height: '100%', background: 'var(--accent-cyan)', borderRadius: '4px', width: `${materialDeliveryRate}%` }} />
@@ -474,8 +476,8 @@ export default function ServiceDeskDashboard() {
                 {/* Fund Payout Progress */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>Petty Cash Disbursements</span>
-                    <strong style={{ color: 'var(--text-white)' }}>₹{reports.total_funds_paid} of ₹{reports.total_funds_requested} Paid ({fundPayoutRate}%)</strong>
+                    <span style={{ color: 'var(--text-secondary)' }}>{_t("Petty Cash Disbursements")}</span>
+                    <strong style={{ color: 'var(--text-white)' }}>₹{reports.total_funds_paid} {_t("of ₹")}{reports.total_funds_requested} {_t("Paid (")}{fundPayoutRate}%)</strong>
                   </div>
                   <div style={{ height: '8px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }}>
                     <div style={{ height: '100%', background: '#f59e0b', borderRadius: '4px', width: `${fundPayoutRate}%` }} />
@@ -484,11 +486,11 @@ export default function ServiceDeskDashboard() {
 
                 <div style={{ borderTop: '1px solid var(--border)', paddingTop: '14px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', textAlign: 'center' }}>
                   <div>
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block' }}>Pending Materials</span>
-                    <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--accent-yellow)' }}>{reports.total_materials_requested - reports.total_materials_delivered} Items</span>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block' }}>{_t("Pending Materials")}</span>
+                    <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--accent-yellow)' }}>{reports.total_materials_requested - reports.total_materials_delivered} {_t("Items")}</span>
                   </div>
                   <div>
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block' }}>Pending Cash Amount</span>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block' }}>{_t("Pending Cash Amount")}</span>
                     <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--accent-yellow)' }}>₹{(reports.total_funds_requested - reports.total_funds_paid).toLocaleString()}</span>
                   </div>
                 </div>

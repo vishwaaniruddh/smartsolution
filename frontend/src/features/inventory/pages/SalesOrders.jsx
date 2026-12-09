@@ -1,13 +1,38 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useInventory } from '../context/InventoryContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { 
-  Plus, X, ClipboardList, Trash2, Calendar, FileText, CheckCircle2, 
-  Send, AlertCircle, ShoppingBag, ArrowUpFromLine, Eye
+  Plus, 
+  Trash2, 
+  Calendar, 
+  ShoppingBag, 
+  ArrowUpFromLine, 
+  RotateCcw, 
+  Eye, 
+  CheckCircle2, 
+  Truck,
+  Building2,
+  PackageCheck
 } from 'lucide-react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Input,
+  Badge,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const SalesOrders = () => {
+  const { t: _t } = useI18n();
   const { tenantId, products, warehouses, toast, currencySymbol, refreshSharedData } = useInventory();
 
   const [orders, setOrders] = useState([]);
@@ -17,6 +42,15 @@ const SalesOrders = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDispatchModal, setShowDispatchModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
+  const [showQuickProduct, setShowQuickProduct] = useState(false);
+  const [quickProductForm, setQuickProductForm] = useState({
+    name: '',
+    sku: '',
+    category: 'Electronics',
+    sale_price: 100,
+    cost_price: 50,
+    reorder_level: 5
+  });
 
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [dispatchWarehouseId, setDispatchWarehouseId] = useState('');
@@ -47,19 +81,74 @@ const SalesOrders = () => {
   }, [tenantId]);
 
   const handleAddItemToForm = () => {
-    if (products.length === 0) return;
-    const defaultProduct = products[0];
+    const defaultProduct = (products && products.length > 0) ? products[0] : null;
     setSoForm(prev => ({
       ...prev,
       items: [
-        ...prev.items,
+        ...(prev.items || []),
         { 
-          product_id: defaultProduct.id, 
-          quantity: 5, 
-          unit_price: Number(defaultProduct.sale_price) || 0.00 
+          product_id: defaultProduct ? defaultProduct.id : (products && products[0]?.id) || 1, 
+          quantity: 1, 
+          unit_price: defaultProduct ? (Number(defaultProduct.sale_price) || 0.00) : 0.00 
         }
       ]
     }));
+    if (!products || products.length === 0) {
+      if (typeof refreshSharedData === 'function') {
+        refreshSharedData();
+      }
+    }
+  };
+
+  const handleQuickProductSubmit = (e) => {
+    e.preventDefault();
+    if (!quickProductForm.name || !quickProductForm.sku) {
+      toast.error(_t("Product Name and SKU are required."));
+      return;
+    }
+
+    fetch(`${apiBaseUrl}/inventory/products`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...quickProductForm,
+        tenant_id: tenantId
+      })
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          toast.success(_t("Product created and added to order items!"));
+          const newProdId = data.id || Date.now();
+          setSoForm(prev => ({
+            ...prev,
+            items: [
+              ...prev.items,
+              { 
+                product_id: newProdId, 
+                quantity: 1, 
+                unit_price: Number(quickProductForm.sale_price) || 0.00 
+              }
+            ]
+          }));
+          setShowQuickProduct(false);
+          setQuickProductForm({
+            name: '',
+            sku: '',
+            category: 'Electronics',
+            sale_price: 100,
+            cost_price: 50,
+            reorder_level: 5
+          });
+          refreshSharedData();
+        } else {
+          toast.error(data.error || "Failed to create product.");
+        }
+      })
+      .catch(err => {
+        console.error("Error creating quick product:", err);
+        toast.error(_t("Network error creating product."));
+      });
   };
 
   const handleRemoveItemFromForm = (idx) => {
@@ -72,11 +161,10 @@ const SalesOrders = () => {
   const handleItemFieldChange = (idx, field, value) => {
     setSoForm(prev => {
       const updatedItems = [...prev.items];
-      updatedItems[idx][field] = value;
+      updatedItems[idx] = { ...updatedItems[idx], [field]: value };
       
-      // If product changes, auto update default unit price
-      if (field === 'product_id') {
-        const prod = products.find(p => p.id === parseInt(value, 10));
+      if (field === 'product_id' && products && products.length > 0) {
+        const prod = products.find(p => String(p.id) === String(value));
         if (prod) {
           updatedItems[idx]['unit_price'] = Number(prod.sale_price) || 0.00;
         }
@@ -92,11 +180,11 @@ const SalesOrders = () => {
   const handleCreateSoSubmit = (e) => {
     e.preventDefault();
     if (!soForm.customer_name) {
-      toast.error("Please enter a customer name.");
+      toast.error(_t("Please enter a customer name."));
       return;
     }
     if (soForm.items.length === 0) {
-      toast.error("Please add at least one item to the order.");
+      toast.error(_t("Please add at least one item to the order."));
       return;
     }
 
@@ -130,7 +218,7 @@ const SalesOrders = () => {
   const handleDispatchSubmit = (e) => {
     e.preventDefault();
     if (!dispatchWarehouseId) {
-      toast.error("Please select a source warehouse.");
+      toast.error(_t("Please select a source warehouse."));
       return;
     }
 
@@ -209,343 +297,537 @@ const SalesOrders = () => {
       });
   };
 
-  const inputStyle = {
-    width: '100%', padding: '10px 12px', background: 'var(--bg-input)',
-    border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-    color: 'var(--text-primary)', fontSize: '13px', outline: 'none'
-  };
-  const labelStyle = { fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '4px', display: 'block' };
-
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="space-y-6 pb-12 animate-in fade-in-50">
       
-      {/* Page Header */}
-      <div className="leads-page-header" style={{ marginBottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShoppingBag size={18} style={{ color: 'var(--accent-cyan)' }} />
-          Customer Sales Orders (Stock OUT)
-        </h3>
-        <button 
-          className="add-lead-btn" 
-          onClick={() => {
-            setSoForm({
-              customer_name: '',
-              order_date: new Date().toISOString().split('T')[0],
-              status: 'Draft',
-              items: []
-            });
-            setShowCreateModal(true);
-          }}
-          style={{ gap: '6px' }}
-        >
-          <Plus size={16} /> Create Sales Order
-        </button>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+            {_t("Customer Sales Orders & Dispatches")}
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+            {_t("Track outbound customer orders, deduct stock allocations from warehouses, and manage consignments.")}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={fetchOrders}
+            className="h-9 gap-1.5"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>{_t("Refresh")}</span>
+          </Button>
+
+          <Button 
+            size="sm" 
+            onClick={() => {
+              const defaultProd = products && products.length > 0 ? products[0] : null;
+              setSoForm({
+                customer_name: '',
+                order_date: new Date().toISOString().split('T')[0],
+                status: 'Draft',
+                items: [
+                  { 
+                    product_id: defaultProd ? defaultProd.id : 1, 
+                    quantity: 1, 
+                    unit_price: defaultProd ? (Number(defaultProd.sale_price) || 0.00) : 0.00 
+                  }
+                ]
+              });
+              setShowCreateModal(true);
+            }}
+            className="h-9 gap-1.5 bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 shadow-sm"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{_t("Create Sales Order")}</span>
+          </Button>
+        </div>
       </div>
 
-      <div className="table-wrapper" style={{ borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflowX: 'auto' }}>
-        <table className="leads-table">
-          <thead>
-            <tr>
-              <th>Order ID</th>
-              <th>Customer Name</th>
-              <th>Order Date</th>
-              <th>Total Amount</th>
-              <th>Status</th>
-              <th style={{ textAlign: 'center' }}>Delivery Courier</th>
-              <th style={{ textAlign: 'center' }}>Action triggers</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading sales orders...</td></tr>
-            ) : orders.length === 0 ? (
-              <tr><td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>No Sales Orders recorded. Click Create Sales Order above.</td></tr>
-            ) : orders.map((so) => {
-              let badgeColor = 'var(--text-muted)';
-              let badgeBg = 'rgba(255,255,255,0.05)';
-              if (so.status === 'Approved') { badgeColor = 'var(--accent-blue)'; badgeBg = 'rgba(59, 130, 246, 0.1)'; }
-              if (so.status === 'Shipped') { badgeColor = 'var(--accent-green)'; badgeBg = 'rgba(16, 185, 129, 0.1)'; }
-              if (so.status === 'Cancelled') { badgeColor = 'var(--accent-red)'; badgeBg = 'rgba(239, 68, 68, 0.1)'; }
+      {/* Main Table Card */}
+      <Card className="border border-neutral-200/80 dark:border-neutral-800 shadow-sm overflow-hidden">
+        <CardHeader className="p-4 border-b border-neutral-100 dark:border-neutral-800 flex flex-row items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="h-4.5 w-4.5 text-blue-600" />
+            <div>
+              <CardTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Outbound Sales Orders")}
+              </CardTitle>
+              <CardDescription className="text-xs text-neutral-500">
+                {_t("Customer fulfillment orders, approval workflow, and warehouse dispatching")}
+              </CardDescription>
+            </div>
+          </div>
+          <span className="text-xs text-neutral-500 font-medium">
+            {_t("Total Orders:")} {orders.length}
+          </span>
+        </CardHeader>
 
-              return (
-                <tr key={so.id}>
-                  <td style={{ fontWeight: 700, color: 'var(--accent-cyan)' }}>#SO-00{so.id}</td>
-                  <td style={{ fontWeight: 600, color: 'var(--text-white)' }}>{so.customer_name}</td>
-                  <td style={{ fontSize: '13px' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Calendar size={13} style={{ color: 'var(--text-muted)' }} /> {so.order_date}</span>
-                  </td>
-                  <td style={{ fontSize: '13.5px', fontWeight: 600 }}>{currencySymbol}{Number(so.total_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                  <td>
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: '10px',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      background: badgeBg,
-                      color: badgeColor,
-                      border: `1px solid ${badgeColor}33`
-                    }}>{so.status}</span>
-                  </td>
-                  <td style={{ textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)' }}>
-                    {so.status === 'Shipped' ? (
-                      <span style={{ color: 'var(--accent-cyan)' }}>🚚 Dispatched</span>
-                    ) : '—'}
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    <div style={{ display: 'inline-flex', gap: '8px', justifyContent: 'center', alignItems: 'center' }}>
-                      <button 
-                        onClick={() => handleOpenView(so)} 
-                        className="modal-btn secondary"
-                        style={{ padding: '4px 8px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                      >
-                        <Eye size={12} /> View Items
-                      </button>
-
-                      {so.status === 'Draft' && (
-                        <>
-                          <button 
-                            onClick={() => updateSOStatusDirectly(so.id, 'Approved')}
-                            className="modal-btn secondary"
-                            style={{ padding: '4px 8px', fontSize: '11px', borderColor: 'rgba(59, 130, 246, 0.2)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            <CheckCircle2 size={12} /> Approve
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteSo(so.id)}
-                            className="modal-btn secondary"
-                            style={{ padding: '4px 8px', fontSize: '11px', color: 'var(--accent-red)', borderColor: 'rgba(239, 68, 68, 0.1)' }}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </>
-                      )}
-
-                      {so.status === 'Approved' && (
-                        <button 
-                          onClick={() => handleOpenDispatch(so)}
-                          className="add-lead-btn"
-                          style={{ padding: '6px 10px', height: 'auto', minHeight: 0, fontSize: '11px', background: 'var(--accent-green)', color: '#000', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}
-                        >
-                          <ArrowUpFromLine size={12} /> Ship Stock OUT
-                        </button>
-                      )}
-                    </div>
-                  </td>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-200/80 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400">
+                <tr>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Order ID")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Customer / Client")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Order Date")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Order Value")}</th>
+                  <th className="py-2.5 px-4 font-semibold">{_t("Status")}</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">{_t("Delivery Fulfillment")}</th>
+                  <th className="py-2.5 px-4 font-semibold text-center">{_t("Actions")}</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-neutral-200/60 dark:divide-neutral-800/60 text-neutral-700 dark:text-neutral-300">
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" className="text-center py-12 text-neutral-400 text-xs">
+                      {_t("Loading sales orders...")}
+                    </td>
+                  </tr>
+                ) : orders.length === 0 ? (
+                  <tr>
+                    <td colSpan="7" className="text-center py-12 text-neutral-400 text-xs">
+                      {_t("No Sales Orders recorded. Click \"Create Sales Order\" above to issue a customer order.")}
+                    </td>
+                  </tr>
+                ) : orders.map((so) => {
+                  let badgeClass = "border-neutral-200 text-neutral-600";
+                  if (so.status === 'Approved') { 
+                    badgeClass = "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800"; 
+                  } else if (so.status === 'Shipped') { 
+                    badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"; 
+                  } else if (so.status === 'Cancelled') { 
+                    badgeClass = "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400 dark:border-red-800"; 
+                  }
+
+                  return (
+                    <tr key={so.id} className="hover:bg-neutral-50/60 dark:hover:bg-neutral-900/40 transition-colors">
+                      <td className="py-2.5 px-4 font-mono font-bold text-neutral-900 dark:text-neutral-100">
+                        #SO-00{so.id}
+                      </td>
+                      <td className="py-2.5 px-4 font-semibold text-neutral-800 dark:text-neutral-200">
+                        {so.customer_name}
+                      </td>
+                      <td className="py-2.5 px-4 whitespace-nowrap text-neutral-500">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="h-3 w-3 text-neutral-400" />
+                          <span>{so.order_date}</span>
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 font-semibold text-neutral-900 dark:text-neutral-100">
+                        {currencySymbol}{Number(so.total_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td className="py-2.5 px-4">
+                        <Badge variant="outline" className={`text-[10px] uppercase font-semibold px-2 py-0.5 border ${badgeClass}`}>
+                          {so.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-4 text-center">
+                        {so.status === 'Shipped' ? (
+                          <Badge variant="outline" className="text-[10px] border-emerald-200 bg-emerald-50/50 text-emerald-700 dark:border-emerald-900 dark:text-emerald-300 gap-1">
+                            <Truck className="h-3 w-3" />
+                            <span>{_t("Dispatched")}</span>
+                          </Badge>
+                        ) : (
+                          <span className="text-neutral-400">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={() => handleOpenView(so)} 
+                            className="h-7 text-xs px-2 gap-1 text-neutral-700 dark:text-neutral-300"
+                          >
+                            <Eye className="h-3 w-3" />
+                            <span>{_t("Items")}</span>
+                          </Button>
+
+                          {so.status === 'Draft' && (
+                            <>
+                              <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => updateSOStatusDirectly(so.id, 'Approved')}
+                                className="h-7 text-xs px-2 text-blue-600 hover:text-blue-700 border-blue-200 dark:border-blue-900 gap-1"
+                              >
+                                <CheckCircle2 className="h-3 w-3" />
+                                <span>{_t("Approve")}</span>
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                onClick={() => handleDeleteSo(so.id)}
+                                className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50"
+                                title={_t("Delete Order")}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          )}
+
+                          {so.status === 'Approved' && (
+                            <Button 
+                              size="sm" 
+                              onClick={() => handleOpenDispatch(so)}
+                              className="h-7 text-xs px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1"
+                            >
+                              <ArrowUpFromLine className="h-3 w-3" />
+                              <span>{_t("Ship Stock OUT")}</span>
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* CREATE SALES ORDER MODAL */}
-      {showCreateModal && createPortal(
-        <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="modal-container large" style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Create Sales Order</h2>
-              <button className="modal-close" onClick={() => setShowCreateModal(false)}><X size={20} /></button>
-            </div>
-            <form onSubmit={handleCreateSoSubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <label style={labelStyle}>Customer Name *</label>
-                    <input 
-                      type="text" 
-                      style={inputStyle} 
-                      value={soForm.customer_name} 
-                      onChange={e => setSoForm({ ...soForm, customer_name: e.target.value })}
-                      placeholder="e.g. Acme Corp" 
-                      required 
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Order Date *</label>
-                    <input type="date" style={inputStyle} value={soForm.order_date} onChange={e => setSoForm({ ...soForm, order_date: e.target.value })} required />
-                  </div>
-                </div>
+      {showCreateModal && (
+        <Dialog open={showCreateModal} onClose={() => setShowCreateModal(false)}>
+          <form onSubmit={handleCreateSoSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Create Customer Sales Order")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Specify client information, dispatch date, and items to be allocated for delivery.")}
+              </DialogDescription>
+            </DialogHeader>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <label style={labelStyle}>Initial Order Status</label>
-                    <select style={inputStyle} value={soForm.status} onChange={e => setSoForm({ ...soForm, status: e.target.value })}>
-                      <option value="Draft">Draft (Awaiting approval)</option>
-                      <option value="Approved">Approved (Ready for shipping)</option>
-                    </select>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end' }}>
-                    <button 
-                      type="button" 
+            <div className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Customer / Client Name *")}
+                  </label>
+                  <Input 
+                    type="text" 
+                    value={soForm.customer_name} 
+                    onChange={e => setSoForm({ ...soForm, customer_name: e.target.value })}
+                    placeholder={_t("e.g. Acme Corporation")} 
+                    required 
+                    className="h-8.5 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Order Date *")}
+                  </label>
+                  <Input 
+                    type="date" 
+                    value={soForm.order_date} 
+                    onChange={e => setSoForm({ ...soForm, order_date: e.target.value })} 
+                    required 
+                    className="h-8.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Initial Status")}
+                  </label>
+                  <select 
+                    value={soForm.status} 
+                    onChange={e => setSoForm({ ...soForm, status: e.target.value })}
+                    className="w-full h-8.5 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
+                  >
+                    <option value="Draft">{_t("Draft (Awaiting approval)")}</option>
+                    <option value="Approved">{_t("Approved (Ready for shipping)")}</option>
+                  </select>
+                </div>
+                <div className="text-right">
+                  <Button 
+                    type="button" 
+                    variant="outline"
+                    size="sm" 
+                    onClick={handleAddItemToForm}
+                    className="h-8.5 text-xs gap-1.5 font-medium border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{_t("Add Line Item")}</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Items Section Header */}
+              <div className="pt-1">
+                <div className="flex items-center justify-between pb-1.5">
+                  <span className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 uppercase tracking-wider block">
+                    {_t("Order Line Items (")}{soForm.items.length})
+                  </span>
+                  {soForm.items.length > 0 && (
+                    <button
+                      type="button"
                       onClick={handleAddItemToForm}
-                      className="modal-btn secondary"
-                      style={{ width: '100%', padding: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-medium cursor-pointer"
                     >
-                      <Plus size={14} /> Add Product Item
+                      <Plus className="h-3 w-3" /> {_t("Add item")}
                     </button>
-                  </div>
+                  )}
                 </div>
 
-                {/* Items Grid List */}
-                <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '200px', overflowY: 'auto' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>Order Items</span>
-                  
+                {/* Items Container */}
+                <div className="border border-neutral-200 dark:border-neutral-800 rounded-lg p-3 space-y-2 max-h-[260px] overflow-y-auto bg-neutral-50/50 dark:bg-neutral-900/30">
                   {soForm.items.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)', fontSize: '12.5px' }}>
-                      No items added yet. Click Add Product Item.
-                    </div>
-                  ) : soForm.items.map((item, idx) => (
-                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1.2fr 40px', gap: '8px', alignItems: 'center' }}>
-                      <select 
-                        style={{ ...inputStyle, padding: '6px' }}
-                        value={item.product_id}
-                        onChange={e => handleItemFieldChange(idx, 'product_id', e.target.value)}
+                    <div 
+                      onClick={handleAddItemToForm}
+                      className="text-center py-6 px-4 space-y-2 border-2 border-dashed border-neutral-300 dark:border-neutral-700 rounded-md bg-white/60 dark:bg-neutral-900/40 hover:border-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-900/80 cursor-pointer transition-colors"
+                    >
+                      <p className="text-xs text-neutral-600 dark:text-neutral-400 font-medium">
+                        {_t("No line items added yet.")}
+                      </p>
+                      <Button 
+                        type="button" 
+                        size="sm" 
+                        onClick={(e) => { e.stopPropagation(); handleAddItemToForm(); }}
+                        className="h-7 text-xs bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 gap-1.5"
                       >
-                        {products.map(p => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}
-                      </select>
-
-                      <input 
-                        type="number"
-                        min="1"
-                        style={{ ...inputStyle, padding: '6px' }}
-                        value={item.quantity}
-                        onChange={e => handleItemFieldChange(idx, 'quantity', parseInt(e.target.value, 10) || 0)}
-                        placeholder="Qty"
-                        required
-                      />
-
-                      <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '0 6px' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{currencySymbol}</span>
-                        <input 
-                          type="number" 
-                          step="0.01"
-                          style={{ width: '100%', border: 'none', background: 'none', padding: '6px', color: 'var(--text-primary)', fontSize: '13px', outline: 'none' }}
-                          value={item.unit_price}
-                          onChange={e => handleItemFieldChange(idx, 'unit_price', parseFloat(e.target.value) || 0)}
-                          placeholder="Price"
-                          required
-                        />
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>{_t("Add First Line Item")}</span>
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-12 gap-2 px-1 text-[11px] font-medium text-neutral-500 uppercase tracking-wider">
+                        <div className="col-span-6">{_t("Product / Catalog Item")}</div>
+                        <div className="col-span-2 text-center">{_t("Qty")}</div>
+                        <div className="col-span-3 text-right">{_t("Price (")}{currencySymbol})</div>
+                        <div className="col-span-1 text-center">{_t("Del")}</div>
                       </div>
 
-                      <button 
-                        type="button" 
-                        onClick={() => handleRemoveItemFromForm(idx)}
-                        style={{ background: 'none', border: 'none', color: 'var(--accent-red)', cursor: 'pointer', display: 'flex', justifyContent: 'center' }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                      {soForm.items.map((item, idx) => (
+                        <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white dark:bg-neutral-950 p-2 rounded-md border border-neutral-200 dark:border-neutral-800 shadow-2xs">
+                          <div className="col-span-6">
+                            <select 
+                              value={item.product_id}
+                              onChange={e => handleItemFieldChange(idx, 'product_id', e.target.value)}
+                              className="w-full h-8 text-xs px-2 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 truncate"
+                            >
+                              {products && products.length > 0 ? (
+                                products.map(p => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name} ({p.sku})
+                                  </option>
+                                ))
+                              ) : (
+                                <option value={item.product_id || 1}>{_t("Standard Item")}</option>
+                              )}
+                            </select>
+                          </div>
 
-                {/* total valuation block */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Order Value:</span>
-                  <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-cyan)' }}>
-                    {currencySymbol}{calculateFormTotal().toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                  </span>
+                          <div className="col-span-2">
+                            <Input 
+                              type="number"
+                              min="1"
+                              value={item.quantity}
+                              onChange={e => handleItemFieldChange(idx, 'quantity', parseInt(e.target.value, 10) || 1)}
+                              placeholder={_t("Qty")}
+                              required
+                              className="h-8 text-xs text-center"
+                            />
+                          </div>
+
+                          <div className="col-span-3">
+                            <Input 
+                              type="number" 
+                              step="0.01"
+                              value={item.unit_price}
+                              onChange={e => handleItemFieldChange(idx, 'unit_price', parseFloat(e.target.value) || 0)}
+                              placeholder={_t("Price")}
+                              required
+                              className="h-8 text-xs font-mono text-right"
+                            />
+                          </div>
+
+                          <div className="col-span-1 text-center">
+                            <Button 
+                              type="button" 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => handleRemoveItemFromForm(idx)}
+                              className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+                              title={_t("Delete Item")}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={handleAddItemToForm}
+                        className="w-full h-7 text-xs gap-1 border-dashed text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 mt-1"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>{_t("Add Another Item")}</span>
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
-              
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowCreateModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">Generate Sales Order</button>
+
+              {/* Total valuation block */}
+              <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-800 text-xs">
+                <span className="text-neutral-500 font-medium">{_t("Total Order Value:")}</span>
+                <span className="text-base font-bold text-neutral-900 dark:text-neutral-100 font-mono">
+                  {currencySymbol}{calculateFormTotal().toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
               </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+            </div>
+            
+            <DialogFooter className="pt-2">
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowCreateModal(false)}
+                className="h-8.5 text-xs"
+              >
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                type="submit" 
+                size="sm" 
+                className="h-8.5 px-4 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                {_t("Generate Sales Order")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
 
       {/* DISPATCH STOCK WAREHOUSE SELECTION MODAL */}
-      {showDispatchModal && selectedOrder && createPortal(
-        <div className="modal-overlay" onClick={() => setShowDispatchModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '400px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Dispatch Sales Order</h2>
-              <button className="modal-close" onClick={() => setShowDispatchModal(false)}><X size={20} /></button>
-            </div>
-            <form onSubmit={handleDispatchSubmit}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ background: 'var(--bg-hover)', padding: '12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', fontSize: '13px' }}>
-                  <div style={{ color: 'var(--text-muted)' }}>Order ID: <strong style={{ color: 'var(--text-primary)' }}>#SO-00{selectedOrder.id}</strong></div>
-                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Customer: <strong style={{ color: 'var(--text-primary)' }}>{selectedOrder.customer_name}</strong></div>
-                  <div style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Value: <strong style={{ color: 'var(--text-primary)' }}>{currencySymbol}{Number(selectedOrder.total_amount).toLocaleString()}</strong></div>
-                </div>
+      {showDispatchModal && selectedOrder && (
+        <Dialog open={showDispatchModal} onOpenChange={setShowDispatchModal}>
+          <form onSubmit={handleDispatchSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Dispatch Order: #SO-00")}{selectedOrder.id}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Select originating facility to deduct inventory and issue courier shipping dispatch.")}
+              </DialogDescription>
+            </DialogHeader>
 
-                <div>
-                  <label style={labelStyle}>Source Warehouse to Ship From *</label>
-                  <select 
-                    style={inputStyle} 
-                    value={dispatchWarehouseId} 
-                    onChange={e => setDispatchWarehouseId(e.target.value)}
-                    required
-                  >
-                    <option value="">Select Warehouse</option>
-                    {warehouses.filter(w => w.status === 'Active').map(w => (
-                      <option key={w.id} value={w.id}>{w.name} ({w.location})</option>
-                    ))}
-                  </select>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px', display: 'block' }}>
-                    Note: Shipping this order will instantly decrease product stock balances in the selected warehouse and auto-create courier dispatch records.
-                  </span>
+            <div className="space-y-3.5 text-xs">
+              <div className="p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30 space-y-1">
+                <div className="text-neutral-500">
+                  {_t("Customer:")} <strong className="text-neutral-900 dark:text-neutral-100">{selectedOrder.customer_name}</strong>
+                </div>
+                <div className="text-neutral-500">
+                  {_t("Order Total:")} <strong className="text-neutral-900 dark:text-neutral-100">{currencySymbol}{Number(selectedOrder.total_amount).toLocaleString()}</strong>
                 </div>
               </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowDispatchModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary" style={{ background: 'var(--accent-green)', color: '#000', fontWeight: 700 }}>Commit Stock Out</button>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Source Warehouse to Ship From *")}
+                </label>
+                <select 
+                  value={dispatchWarehouseId} 
+                  onChange={e => setDispatchWarehouseId(e.target.value)}
+                  required
+                  className="w-full h-8.5 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
+                >
+                  <option value="">{_t("Select Warehouse")}</option>
+                  {warehouses.filter(w => w.status === 'Active').map(w => (
+                    <option key={w.id} value={w.id}>{w.name} ({w.location || 'Default'})</option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-neutral-400 block pt-1">
+                  {_t("Shipping this order will deduct allocated items from the facility and automatically generate tracking courier records.")}
+                </span>
               </div>
-            </form>
-          </div>
-        </div>,
-        document.body
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowDispatchModal(false)}
+                className="h-8.5 text-xs"
+              >
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                type="submit" 
+                size="sm" 
+                className="h-8.5 px-4 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {_t("Commit Stock Out")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
 
       {/* VIEW ORDER ITEMS DETAILS MODAL */}
-      {showViewModal && selectedOrder && createPortal(
-        <div className="modal-overlay" onClick={() => setShowViewModal(false)}>
-          <div className="modal-container" style={{ maxWidth: '500px' }} onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Sales Order Details - #SO-00{selectedOrder.id}</h2>
-              <button className="modal-close" onClick={() => setShowViewModal(false)}><X size={20} /></button>
-            </div>
-            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '13px' }}>
+      {showViewModal && selectedOrder && (
+        <Dialog open={showViewModal} onOpenChange={setShowViewModal}>
+          <div className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Sales Order Details: #SO-00")}{selectedOrder.id}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Customer:")} {selectedOrder.customer_name} {_t("• Date:")} {selectedOrder.order_date}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
                 <div>
-                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Customer / Buyer:</span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{selectedOrder.customer_name}</strong>
+                  <span className="text-neutral-400 block text-[11px]">{_t("Customer / Client")}</span>
+                  <strong className="text-neutral-900 dark:text-neutral-100 text-xs">{selectedOrder.customer_name}</strong>
                 </div>
                 <div>
-                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Order Date:</span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{selectedOrder.order_date}</strong>
-                  <span style={{ display: 'block', color: 'var(--text-muted)', marginTop: '4px' }}>
-                    Status: <strong style={{ color: 'var(--text-primary)' }}>{selectedOrder.status}</strong>
-                  </span>
+                  <span className="text-neutral-400 block text-[11px]">{_t("Order Status")}</span>
+                  <strong className="text-neutral-900 dark:text-neutral-100 text-xs">{selectedOrder.status}</strong>
+                  <div className="text-neutral-500 text-[11px] mt-0.5">
+                    {_t("Logged on")} {selectedOrder.order_date}
+                  </div>
                 </div>
               </div>
 
               {/* Items detail list */}
-              <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
-                <table className="leads-table" style={{ margin: 0 }}>
-                  <thead>
+              <div className="border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-200 dark:border-neutral-800 text-neutral-600 dark:text-neutral-400">
                     <tr>
-                      <th style={{ padding: '8px 12px' }}>Product</th>
-                      <th style={{ padding: '8px 12px', textAlign: 'center' }}>Qty</th>
-                      <th style={{ padding: '8px 12px', textAlign: 'right' }}>Price</th>
-                      <th style={{ padding: '8px 12px', textAlign: 'right' }}>Subtotal</th>
+                      <th className="py-2 px-3 font-semibold">{_t("Product")}</th>
+                      <th className="py-2 px-3 font-semibold text-center">{_t("Qty")}</th>
+                      <th className="py-2 px-3 font-semibold text-right">{_t("Price")}</th>
+                      <th className="py-2 px-3 font-semibold text-right">{_t("Subtotal")}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-neutral-200/60 dark:divide-neutral-800/60 text-neutral-700 dark:text-neutral-300">
                     {selectedOrder.items && selectedOrder.items.map((item, idx) => (
                       <tr key={idx}>
-                        <td style={{ padding: '8px 12px' }}>
-                          <span style={{ fontWeight: 600, color: 'var(--text-white)' }}>{item.product_name}</span>
-                          <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', display: 'block' }}>{item.product_sku}</span>
+                        <td className="py-2 px-3">
+                          <span className="font-semibold text-neutral-900 dark:text-neutral-100 block">{item.product_name}</span>
+                          <span className="text-[10px] text-neutral-400 font-mono">{item.product_sku}</span>
                         </td>
-                        <td style={{ padding: '8px 12px', textAlign: 'center' }}>{item.quantity}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'right' }}>{currencySymbol}{Number(item.unit_price).toFixed(2)}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'right' }}>{currencySymbol}{(item.quantity * item.unit_price).toFixed(2)}</td>
+                        <td className="py-2 px-3 text-center">{item.quantity}</td>
+                        <td className="py-2 px-3 text-right">{currencySymbol}{Number(item.unit_price).toFixed(2)}</td>
+                        <td className="py-2 px-3 text-right font-medium">{currencySymbol}{(item.quantity * item.unit_price).toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -554,38 +836,151 @@ const SalesOrders = () => {
 
               {/* Courier Shipment detail link */}
               {selectedOrder.courier && (
-                <div style={{
-                  background: 'rgba(34, 211, 238, 0.05)',
-                  border: '1px solid rgba(34, 211, 238, 0.2)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '12px 14px',
-                  fontSize: '12.5px'
-                }}>
-                  <span style={{ color: 'var(--accent-cyan)', fontWeight: 700, display: 'block' }}>🚚 Courier Shipping Delivery details</span>
-                  <div style={{ marginTop: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div>Tracking Reference: <strong>{selectedOrder.courier.tracking_number}</strong> ({selectedOrder.courier.courier_name})</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Route: {selectedOrder.courier.origin} → {selectedOrder.courier.destination}</div>
+                <div className="p-3 rounded-lg border border-cyan-200 bg-cyan-50/40 dark:border-cyan-900/40 dark:bg-cyan-950/20 text-xs flex justify-between items-center">
+                  <div className="space-y-0.5">
+                    <span className="font-semibold text-cyan-800 dark:text-cyan-300 flex items-center gap-1.5">
+                      <Truck className="h-3.5 w-3.5" />
+                      {_t("Shipment Courier:")} {selectedOrder.courier.courier_name}
+                    </span>
+                    <div className="text-neutral-500 font-mono text-[11px]">
+                      {_t("Tracking #")}{selectedOrder.courier.tracking_number} ({selectedOrder.courier.origin} → {selectedOrder.courier.destination})
                     </div>
-                    <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{selectedOrder.courier.status}</span>
                   </div>
+                  <Badge variant="outline" className="border-cyan-300 text-cyan-800 dark:border-cyan-800 dark:text-cyan-300 text-[10px]">
+                    {selectedOrder.courier.status}
+                  </Badge>
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
-                <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Total Amount:</span>
-                <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-cyan)' }}>
+              <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-800 text-xs">
+                <span className="text-neutral-500 font-medium">{_t("Total Order Amount:")}</span>
+                <span className="text-base font-bold text-neutral-900 dark:text-neutral-100">
                   {currencySymbol}{Number(selectedOrder.total_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </span>
               </div>
+            </div>
 
-            </div>
-            <div className="modal-footer">
-              <button className="modal-btn primary" onClick={() => setShowViewModal(false)}>Close Details</button>
-            </div>
+            <DialogFooter className="pt-2">
+              <Button 
+                size="sm" 
+                onClick={() => setShowViewModal(false)}
+                className="h-8.5 text-xs bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900"
+              >
+                {_t("Close Details")}
+              </Button>
+            </DialogFooter>
           </div>
-        </div>,
-        document.body
+        </Dialog>
+      )}
+
+      {/* QUICK ADD PRODUCT MODAL */}
+      {showQuickProduct && (
+        <Dialog open={showQuickProduct} onOpenChange={setShowQuickProduct}>
+          <form onSubmit={handleQuickProductSubmit} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
+                {_t("Quick Register Catalog Product")}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-neutral-500">
+                {_t("Add an item to your catalog. It will automatically be included in this sales order.")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Product SKU *")}
+                  </label>
+                  <Input 
+                    value={quickProductForm.sku} 
+                    onChange={e => setQuickProductForm({ ...quickProductForm, sku: e.target.value })}
+                    required 
+                    placeholder={_t("e.g. PRD-001")} 
+                    className="h-8.5 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Category")}
+                  </label>
+                  <select 
+                    value={quickProductForm.category} 
+                    onChange={e => setQuickProductForm({ ...quickProductForm, category: e.target.value })}
+                    className="w-full h-8.5 text-xs px-2.5 rounded-md border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
+                  >
+                    <option value="Electronics">{_t("Electronics")}</option>
+                    <option value="Furniture">{_t("Furniture")}</option>
+                    <option value="Stationery">{_t("Stationery")}</option>
+                    <option value="Hardware">{_t("Hardware")}</option>
+                    <option value="General">{_t("General")}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                  {_t("Product Name *")}
+                </label>
+                <Input 
+                  value={quickProductForm.name} 
+                  onChange={e => setQuickProductForm({ ...quickProductForm, name: e.target.value })}
+                  required 
+                  placeholder={_t("e.g. Standard Wireless Mouse")} 
+                  className="h-8.5 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Selling Price (")}{currencySymbol}) *
+                  </label>
+                  <Input 
+                    type="number" 
+                    step="0.01" 
+                    value={quickProductForm.sale_price} 
+                    onChange={e => setQuickProductForm({ ...quickProductForm, sale_price: e.target.value })}
+                    required 
+                    className="h-8.5 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-neutral-700 dark:text-neutral-300 block">
+                    {_t("Cost Price (")}{currencySymbol}) *
+                  </label>
+                  <Input 
+                    type="number" 
+                    step="0.01" 
+                    value={quickProductForm.cost_price} 
+                    onChange={e => setQuickProductForm({ ...quickProductForm, cost_price: e.target.value })}
+                    required 
+                    className="h-8.5 text-xs font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setShowQuickProduct(false)}
+                className="h-8.5 text-xs"
+              >
+                {_t("Cancel")}
+              </Button>
+              <Button 
+                type="submit" 
+                size="sm" 
+                className="h-8.5 px-4 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900"
+              >
+                {_t("Save & Add to Order")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Dialog>
       )}
 
     </div>

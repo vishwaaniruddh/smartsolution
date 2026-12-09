@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { CheckCircle, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
+import { translateStatic, useI18n } from '../i18n/I18nContext';
 
 const NotificationContext = createContext(null);
 
@@ -16,12 +17,41 @@ export const useConfirm = () => {
 };
 
 export const NotificationProvider = ({ children }) => {
+  const { t: tr } = useI18n();
   const [toasts, setToasts] = useState([]);
   const [confirmState, setConfirmState] = useState(null); // { message, title, resolve }
 
-  const toast = useCallback((message, type = 'info', duration = 4000) => {
+  const toast = useCallback((messageOrObj, type = 'info', duration = 4000) => {
     const id = Date.now() + Math.random().toString(36).substr(2, 9);
-    setToasts((prev) => [...prev, { id, message, type }]);
+    let resolvedTitle = '';
+    let resolvedMessage = '';
+    let resolvedType = type;
+
+    if (typeof messageOrObj === 'object' && messageOrObj !== null) {
+      resolvedTitle = messageOrObj.title || '';
+      resolvedMessage = messageOrObj.description || messageOrObj.message || (typeof messageOrObj.error === 'string' ? messageOrObj.error : '');
+      if (messageOrObj.variant === 'destructive' || messageOrObj.type === 'error' || messageOrObj.title === 'Error') {
+        resolvedType = 'error';
+      } else if (messageOrObj.variant === 'warning' || messageOrObj.type === 'warning') {
+        resolvedType = 'warning';
+      } else if (messageOrObj.variant === 'success' || messageOrObj.type === 'success' || messageOrObj.title === 'Saved' || messageOrObj.title === 'Success' || messageOrObj.title === 'Copied' || messageOrObj.title === 'Deleted') {
+        resolvedType = 'success';
+      } else if (messageOrObj.type) {
+        resolvedType = messageOrObj.type;
+      }
+    } else {
+      resolvedMessage = String(messageOrObj ?? '');
+    }
+
+    setToasts((prev) => [
+      ...prev,
+      {
+        id,
+        title: resolvedTitle ? translateStatic(resolvedTitle) : '',
+        message: resolvedMessage ? translateStatic(resolvedMessage) : '',
+        type: resolvedType,
+      },
+    ]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, duration);
@@ -35,7 +65,11 @@ export const NotificationProvider = ({ children }) => {
 
   const confirm = useCallback((message, title = 'Confirm Action') => {
     return new Promise((resolve) => {
-      setConfirmState({ message, title, resolve });
+      setConfirmState({
+        message: translateStatic(message),
+        title: translateStatic(title),
+        resolve,
+      });
     });
   }, []);
 
@@ -76,6 +110,7 @@ export const NotificationProvider = ({ children }) => {
               {t.type === 'warning' && <AlertTriangle className="toast-icon" />}
               {t.type === 'info' && <Info className="toast-icon" />}
               <div className="toast-content">
+                {t.title && <div className="toast-title font-semibold text-xs mb-0.5">{t.title}</div>}
                 <div className="toast-message">{t.message}</div>
               </div>
               <button
@@ -108,13 +143,13 @@ export const NotificationProvider = ({ children }) => {
                 className="confirm-btn confirm-btn-cancel"
                 onClick={() => handleConfirmResolve(false)}
               >
-                Cancel
+                {tr('Cancel')}
               </button>
               <button
                 className="confirm-btn confirm-btn-confirm"
                 onClick={() => handleConfirmResolve(true)}
               >
-                Confirm
+                {tr('Confirm')}
               </button>
             </div>
           </div>

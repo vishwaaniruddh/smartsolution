@@ -3,6 +3,7 @@ import { LayoutGrid, Users, Wallet, Package, Search, Sparkles, ShieldCheck, Chec
 import { useToast } from '../../../components/NotificationContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import AppPricingModal from './AppPricingModal';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const appVisuals = {
   'crm': {
@@ -56,6 +57,7 @@ const appVisuals = {
 };
 
 const Apps = () => {
+  const { t: _t } = useI18n();
   const toast = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
@@ -133,7 +135,7 @@ const Apps = () => {
           </div>
           <div>
             <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)' }}>{appsList.length}</div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>Total Cataloged Modules</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>{_t("Total Cataloged Modules")}</div>
           </div>
         </div>
 
@@ -164,7 +166,7 @@ const Apps = () => {
             <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)' }}>
               {appsList.filter(a => a.status === 'Active').length}
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>Active Enterprise Licenses</div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>{_t("Active Enterprise Licenses")}</div>
           </div>
         </div>
       </div>
@@ -188,7 +190,7 @@ const Apps = () => {
                 cursor: 'pointer'
               }}
             >
-              {category} Modules
+              {category} {_t("Modules")}
             </button>
           ))}
         </div>
@@ -198,7 +200,7 @@ const Apps = () => {
             <Search size={16} />
             <input
               type="text"
-              placeholder="Search enterprise modules..."
+              placeholder={_t("Search enterprise modules...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -246,7 +248,7 @@ const Apps = () => {
                     {app.name}
                   </h3>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                    Category: {app.category}
+                    {_t("Category:")} {app.category}
                   </span>
                 </div>
               </div>
@@ -258,11 +260,11 @@ const Apps = () => {
                 </p>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Developer: SAR Solutions</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("Developer: SAR Solutions")}</span>
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <button 
                       onClick={() => setPricingModalApp(app)}
-                      title="Configure Pricing"
+                      title={_t("Configure Pricing")}
                       style={{
                         background: 'rgba(255, 255, 255, 0.05)',
                         border: '1px solid var(--border)',
@@ -300,7 +302,7 @@ const Apps = () => {
           ))
         ) : (
           <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '60px', color: 'var(--text-muted)', background: 'var(--bg-card)', border: '1px dashed var(--border)', borderRadius: 'var(--radius-lg)' }}>
-            No modules found matching filters.
+            {_t("No modules found matching filters.")}
           </div>
         )}
       </div>

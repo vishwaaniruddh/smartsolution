@@ -1,10 +1,26 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, Edit2, Trash2, Search, X } from 'lucide-react';
-import { createPortal } from 'react-dom';
-import { apiBaseUrl } from '../../../utils/env.js';
+import { Plus, Edit2, Trash2, Search } from 'lucide-react';
+import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
 import { useCRM } from '../context/CRMContext';
+import {
+  Card,
+  Button,
+  Input,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
+} from '../../../components/ui';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const LeadSources = () => {
+  const { t: _t } = useI18n();
   const { toast, confirm, tenantId } = useCRM();
   const [sources, setSources] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,7 +35,7 @@ const LeadSources = () => {
 
   const fetchSources = useCallback(() => {
     setLoading(true);
-    fetch(`${apiBaseUrl}/lead-sources?tenant_id=${tenantId}`)
+    crmFetch(`${apiBaseUrl}/lead-sources`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data) {
@@ -34,7 +50,7 @@ const LeadSources = () => {
       .finally(() => {
         setLoading(false);
       });
-  }, [tenantId]);
+  }, []);
 
   useEffect(() => {
     fetchSources();
@@ -63,7 +79,7 @@ const LeadSources = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formName.trim()) {
-      toast.warning('Source name is required.');
+      toast.warning(_t("Source name is required."));
       return;
     }
 
@@ -79,7 +95,7 @@ const LeadSources = () => {
 
     const method = modalMode === 'edit' ? 'PUT' : 'POST';
 
-    fetch(`${apiBaseUrl}/lead-sources`, {
+    crmFetch(`${apiBaseUrl}/lead-sources`, {
       method: method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -96,7 +112,7 @@ const LeadSources = () => {
       })
       .catch(err => {
         console.error('Error saving lead source:', err);
-        toast.error('Network error while saving.');
+        toast.error(_t("Network error while saving."));
       })
       .finally(() => {
         setSaving(false);
@@ -109,13 +125,13 @@ const LeadSources = () => {
       return;
     }
 
-    fetch(`${apiBaseUrl}/lead-sources?id=${id}&tenant_id=${tenantId}`, {
+    crmFetch(`${apiBaseUrl}/lead-sources?id=${id}`, {
       method: 'DELETE'
     })
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          toast.success('Lead source deleted successfully.');
+          toast.success(_t("Lead source deleted successfully."));
           fetchSources();
         } else {
           toast.error(data.error || 'Failed to delete lead source.');
@@ -123,7 +139,7 @@ const LeadSources = () => {
       })
       .catch(err => {
         console.error('Error deleting lead source:', err);
-        toast.error('Network error while deleting.');
+        toast.error(_t("Network error while deleting."));
       });
   };
 
@@ -132,117 +148,129 @@ const LeadSources = () => {
   );
 
   return (
-    <div className="animate-in">
-      <div className="leads-page-header">
+    <div className="space-y-6">
+      {/* Header & Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="page-title">Lead Sources</h1>
-          <p className="page-subtitle">Manage where your leads come from</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900">{_t("Lead Sources")}</h1>
+          <p className="text-xs sm:text-sm text-neutral-500 mt-1">{_t("Manage where your leads come from")}</p>
         </div>
         
-        <div className="leads-toolbar">
-          <div className="leads-search">
-            <Search size={16} />
-            <input
+        <div className="flex items-center gap-3">
+          <div className="relative w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+            <Input
               type="text"
-              placeholder="Search sources..."
+              placeholder={_t("Search sources...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 h-9 bg-white"
             />
           </div>
-          <button className="add-lead-btn" onClick={openAddModal}>
-            <Plus size={16} /> Add Source
-          </button>
+          <Button onClick={openAddModal} className="gap-2 h-9">
+            <Plus className="h-4 w-4" />
+            <span>{_t("Add Source")}</span>
+          </Button>
         </div>
       </div>
 
-      <div className="leads-table-card">
+      {/* Main Content Table Card */}
+      <Card className="overflow-hidden border border-neutral-200/80 shadow-xs">
         {loading ? (
-          <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-            Loading lead sources...
+          <div className="p-12 text-center text-sm text-neutral-500">
+            {_t("Loading lead sources...")}
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="leads-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Source Name</th>
-                  <th>Created At</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSources.length > 0 ? (
-                  filteredSources.map((source) => (
-                    <tr key={source.id}>
-                      <td style={{ color: 'var(--text-muted)' }}>#{source.id}</td>
-                      <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{source.name}</td>
-                      <td>{new Date(source.created_at).toLocaleDateString()}</td>
-                      <td style={{ textAlign: 'right' }}>
-                        <div className="action-buttons-cell" style={{ justifyContent: 'flex-end' }}>
-                          <button 
-                            className="action-icon-btn edit"
-                            onClick={() => openEditModal(source)}
-                            title="Edit"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                          <button 
-                            className="action-icon-btn delete"
-                            onClick={() => handleDelete(source.id, source.name)}
-                            title="Delete"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="4" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                      No lead sources found. Add one to get started.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-12 text-center">#</TableHead>
+                <TableHead>{_t("Source Name")}</TableHead>
+                <TableHead>{_t("Created At")}</TableHead>
+                <TableHead className="text-right">{_t("Actions")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredSources.length > 0 ? (
+                filteredSources.map((source, idx) => (
+                  <TableRow key={source.id}>
+                    <TableCell className="font-mono text-xs text-neutral-400 text-center w-12">
+                      {idx + 1}
+                    </TableCell>
+                    <TableCell className="font-medium text-neutral-900">
+                      {source.name}
+                    </TableCell>
+                    <TableCell className="text-neutral-500 text-xs sm:text-sm">
+                      {new Date(source.created_at).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => openEditModal(source)}
+                          title={_t("Edit")}
+                          className="h-8 w-8 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => handleDelete(source.id, source.name)}
+                          title={_t("Delete")}
+                          className="h-8 w-8 text-neutral-500 hover:text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={4} className="h-32 text-center text-neutral-500 text-sm">
+                    {_t("No lead sources found. Add one to get started.")}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         )}
-      </div>
+      </Card>
 
-      {isModalOpen && createPortal(
-        <div className="modal-overlay" onClick={closeModal}>
-          <div className="modal-container" onClick={e => e.stopPropagation()} style={{ maxWidth: '400px' }}>
-            <div className="modal-header">
-              <h2 className="modal-title">{modalMode === 'add' ? 'Add Lead Source' : 'Edit Lead Source'}</h2>
-              <button className="modal-close-btn" onClick={closeModal}><X size={20} /></button>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label className="form-label">Source Name *</label>
-                  <input
-                    type="text"
-                    required
-                    className="form-control"
-                    placeholder="e.g. Website, Referral"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={closeModal}>Cancel</button>
-                <button type="submit" className="modal-btn primary" disabled={saving}>
-                  {saving ? 'Saving...' : (modalMode === 'add' ? 'Add Source' : 'Save Changes')}
-                </button>
-              </div>
-            </form>
+      {/* Add / Edit Dialog */}
+      <Dialog open={isModalOpen} onClose={closeModal} maxWidth="sm">
+        <DialogHeader>
+          <DialogTitle>
+            {modalMode === 'add' ? _t("Add Lead Source") : _t("Edit Lead Source")}
+          </DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wider text-neutral-600">
+              {_t("Source Name *")}
+            </label>
+            <Input
+              type="text"
+              required
+              placeholder={_t("e.g. Website, Referral, Partner")}
+              value={formName}
+              onChange={(e) => setFormName(e.target.value)}
+              className="bg-white"
+              autoFocus
+            />
           </div>
-        </div>,
-        document.body
-      )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeModal}>
+              {_t("Cancel")}
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? _t("Saving...") : (modalMode === 'add' ? 'Add Source' : 'Save Changes')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
     </div>
   );
 };

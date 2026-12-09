@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_02"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg02" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#FFFFFF"/>
+  <stop offset="100%" stop-color="#EFF6FF"/>
+</linearGradient>
+<linearGradient id="a02" x1="260" y1="220" x2="620" y2="780" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#1D4ED8"/>
+  <stop offset="100%" stop-color="#3B82F6"/>
+</linearGradient>
+<linearGradient id="b02" x1="360" y1="260" x2="820" y2="760" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#10B981"/>
+  <stop offset="100%" stop-color="#059669"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_02)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg02)"/>
+        <rect x="32" y="32" width="960" height="960" rx="200" stroke="#DBEAFE" stroke-width="4"/>
+        <path d="M272 248 H460 C618 248 708 352 708 512 C708 672 618 776 460 776 H272 Z" fill="url(#a02)"/>
+        <path d="M388 304 H532 C692 304 784 396 784 540 C784 684 692 776 532 776 H388 Z" fill="url(#b02)" fill-opacity="0.86"/>
+        <path d="M388 378 V646 H504 C598 646 646 594 646 512 C646 430 598 378 504 378 Z" fill="#FFFFFF"/>
+        <rect x="272" y="248" width="94" height="528" rx="47" fill="#0F172A"/>
+      
+</g>
+</svg>

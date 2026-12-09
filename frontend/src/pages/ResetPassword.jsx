@@ -1,38 +1,76 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Lock, LogIn, AlertCircle, CheckCircle } from 'lucide-react';
-import { basePath, apiBaseUrl } from '../utils/env.js';
+import {
+  Lock,
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  ArrowRight,
+  KeyRound,
+  Loader2,
+} from 'lucide-react';
+import { apiBaseUrl } from '../utils/env.js';
+import { useI18n } from '../i18n/I18nContext';
+import AuthSplitShell from '../components/auth/AuthSplitShell';
+import { Button, Input } from '../components/ui';
 
 const ResetPassword = () => {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const email = searchParams.get('email');
-  const token = searchParams.get('token');
+  const email = searchParams.get('email') || '';
+  const token = searchParams.get('token') || '';
+
+  const uid = useId();
+  const passId = `${uid}-new-pass`;
+  const rulesId = `${uid}-pass-rules`;
+  const passErrId = `${uid}-pass-err`;
+  const confirmId = `${uid}-confirm-pass`;
+  const confirmErrId = `${uid}-confirm-err`;
+
+  const passRef = useRef(null);
+  const confirmRef = useRef(null);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [invalidMap, setInvalidMap] = useState({ password: false, confirm: false });
 
   useEffect(() => {
     if (!email || !token) {
-      setError('Invalid or missing password reset link.');
+      setError(t('Invalid or missing password reset link.'));
     }
-  }, [email, token]);
+  }, [email, token, t]);
+
+  const hasMinLen = password.length >= 6;
+  const passwordsMatch = Boolean(confirmPassword) && password === confirmPassword;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!password || !confirmPassword) {
-      setError('Please fill in all fields.');
+    if (!email || !token) {
+      setError(t('Invalid or missing password reset link.'));
       return;
     }
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+
+    if (!hasMinLen) {
+      setInvalidMap((p) => ({ ...p, password: true }));
+      passRef.current?.classList.add('user-invalid-fallback');
+      passRef.current?.focus();
+      setError(t('Password must be at least 6 characters.'));
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+
+    if (!passwordsMatch) {
+      setInvalidMap((p) => ({ ...p, confirm: true }));
+      confirmRef.current?.classList.add('user-invalid-fallback');
+      confirmRef.current?.focus();
+      setError(t('Passwords do not match.'));
       return;
     }
 
@@ -41,228 +79,214 @@ const ResetPassword = () => {
 
     fetch(`${apiBaseUrl}/reset-password`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ 
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
         action: 'verify_and_reset',
-        email, 
-        token, 
-        new_password: password 
-      })
+        email,
+        token,
+        new_password: password,
+      }),
     })
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success) {
-          setSuccess(data.message);
+          setSuccess(data.message || t('Password updated successfully. You can now sign in.'));
         } else {
-          setError(data.error || 'Failed to reset password.');
+          setError(data.error || t('Failed to reset password.'));
         }
       })
       .catch((err) => {
         console.error('Reset error:', err);
-        setError('Unable to connect to the server.');
+        setError(t('Unable to connect to the server.'));
       })
-      .finally(() => {
-        setLoading(false);
-      });
+      .finally(() => setLoading(false));
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '100vh',
-      background: 'radial-gradient(circle at top right, #1e293b, #0f172a, #020617)',
-      padding: '20px'
-    }}>
-      <div style={{
-        background: 'rgba(20, 27, 45, 0.7)',
-        backdropFilter: 'blur(16px)',
-        border: '1px solid var(--border-light)',
-        borderRadius: 'var(--radius-xl)',
-        width: '100%',
-        maxWidth: '400px',
-        padding: '36px',
-        boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5)',
-        textAlign: 'center',
-        animation: 'fadeInUp 0.5s ease-out'
-      }}>
-        {/* Logo */}
-        <div style={{
-          width: '56px',
-          height: '56px',
-          borderRadius: 'var(--radius-md)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 16px'
-        }}>
-          <img src={`${basePath}/sarlogoremovebg.png`} alt="SAR Workforce Logo" style={{ width: '56px', height: '56px', objectFit: 'contain' }} />
+    <AuthSplitShell>
+      <section
+        aria-label={t('Reset Password')}
+        className="bg-white border border-neutral-200/90 rounded-2xl shadow-[0_14px_40px_-14px_rgba(15,23,42,0.12)] overflow-hidden"
+      >
+        <div className="h-1 w-full bg-gradient-to-r from-neutral-900 via-blue-600 to-emerald-500" />
+        <div className="p-7 sm:p-8">
+          <div className="mb-6">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-[11px] font-semibold text-neutral-700 mb-3">
+              <KeyRound className="h-3 w-3 text-blue-600" />
+              <span>{t('Credential Recovery')}</span>
+            </span>
+            <h2 className="text-2xl font-bold tracking-tight text-neutral-900">
+              {t('Reset Password')}
+            </h2>
+            <p className="mt-1.5 text-xs text-neutral-500">
+              {t('Create a new password for your account')}
+              {email ? ` (${email})` : ''}
+            </p>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="mb-5 rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2.5 text-xs text-red-800 flex items-start gap-2.5"
+            >
+              <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+              <span className="font-medium leading-relaxed">{error}</span>
+            </div>
+          )}
+
+          {success ? (
+            <div className="space-y-4">
+              <div
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-3 text-xs text-emerald-800 flex items-start gap-2.5"
+              >
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span className="font-medium leading-relaxed">{success}</span>
+              </div>
+              <Button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="w-full min-h-[48px] text-sm font-semibold bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{t('Go to Login')}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} method="POST" noValidate className="space-y-4">
+              <div className="auth-field">
+                <label
+                  htmlFor={passId}
+                  className="block text-xs font-semibold text-neutral-800 mb-1"
+                >
+                  {t('New Password')} <span aria-hidden="true" className="text-red-500">*</span>
+                </label>
+
+                {/* Complexity requirements above the input so keyboards/autofill never obscure them */}
+                <ul
+                  id={rulesId}
+                  className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium"
+                >
+                  <li className={hasMinLen ? 'text-emerald-600' : 'text-neutral-500'}>
+                    • {t('At least 6 characters')}
+                  </li>
+                  <li className={passwordsMatch ? 'text-emerald-600' : 'text-neutral-500'}>
+                    • {t('Confirmation matches')}
+                  </li>
+                </ul>
+
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" />
+                  <Input
+                    ref={passRef}
+                    id={passId}
+                    name="new_password"
+                    type={showPass ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    enterKeyHint="next"
+                    minLength={6}
+                    required
+                    disabled={!email || !token}
+                    placeholder="••••••••"
+                    value={password}
+                    aria-invalid={invalidMap.password ? 'true' : 'false'}
+                    aria-describedby={invalidMap.password ? `${rulesId} ${passErrId}` : rulesId}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setInvalidMap((p) => ({ ...p, password: false }));
+                      e.target.classList.remove('user-invalid-fallback');
+                    }}
+                    className="auth-input pl-10 pr-11 min-h-[46px] bg-white border-neutral-300 rounded-xl font-mono"
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={showPass}
+                    aria-label={showPass ? t('Hide password') : t('Show password')}
+                    onClick={() => setShowPass((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-900 p-2 rounded-lg cursor-pointer"
+                  >
+                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <div id={passErrId} className="auth-field-error">
+                  <span role="img" aria-label={t('Error')}>!</span>
+                  <span>{t('Password must be at least 6 characters.')}</span>
+                </div>
+              </div>
+
+              <div className="auth-field">
+                <label
+                  htmlFor={confirmId}
+                  className="block text-xs font-semibold text-neutral-800 mb-1.5"
+                >
+                  {t('Confirm New Password')} <span aria-hidden="true" className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" />
+                  <Input
+                    ref={confirmRef}
+                    id={confirmId}
+                    name="confirm_password"
+                    type={showConfirm ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    enterKeyHint="done"
+                    required
+                    disabled={!email || !token}
+                    placeholder="••••••••"
+                    value={confirmPassword}
+                    aria-invalid={invalidMap.confirm ? 'true' : 'false'}
+                    aria-describedby={invalidMap.confirm ? confirmErrId : undefined}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setInvalidMap((p) => ({ ...p, confirm: false }));
+                      e.target.classList.remove('user-invalid-fallback');
+                    }}
+                    className="auth-input pl-10 pr-11 min-h-[46px] bg-white border-neutral-300 rounded-xl font-mono"
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={showConfirm}
+                    aria-label={showConfirm ? t('Hide password') : t('Show password')}
+                    onClick={() => setShowConfirm((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-900 p-2 rounded-lg cursor-pointer"
+                  >
+                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                <div id={confirmErrId} className="auth-field-error">
+                  <span role="img" aria-label={t('Error')}>!</span>
+                  <span>{t('Passwords do not match.')}</span>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full min-h-[48px] text-sm font-semibold bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{t('Resetting...')}</span>
+                  </>
+                ) : (
+                  <span>{t('Reset Password')}</span>
+                )}
+              </Button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="w-full text-xs font-semibold text-neutral-600 hover:text-neutral-900 flex items-center justify-center gap-1.5 pt-1 py-2 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{t('Back to Login')}</span>
+              </button>
+            </form>
+          )}
         </div>
-
-        <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-white)', marginBottom: '8px' }}>
-          Reset Password
-        </h2>
-        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-          Create a new password for your account
-        </p>
-
-        {error && (
-          <div style={{
-            background: 'rgba(239, 68, 68, 0.15)',
-            border: '1px solid var(--accent-red)',
-            color: 'var(--accent-red)',
-            padding: '10px 12px',
-            borderRadius: 'var(--radius-md)',
-            fontSize: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginBottom: '20px',
-            textAlign: 'left'
-          }}>
-            <AlertCircle size={16} style={{ flexShrink: 0 }} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {success ? (
-          <div>
-            <div style={{
-              background: 'rgba(34, 197, 94, 0.15)',
-              border: '1px solid var(--accent-green)',
-              color: 'var(--accent-green)',
-              padding: '10px 12px',
-              borderRadius: 'var(--radius-md)',
-              fontSize: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              marginBottom: '20px',
-              textAlign: 'left'
-            }}>
-              <CheckCircle size={16} style={{ flexShrink: 0 }} />
-              <span>{success}</span>
-            </div>
-            <button
-              onClick={() => navigate('/login')}
-              style={{
-                width: '100%',
-                padding: '12px',
-                background: 'var(--accent-blue)',
-                color: 'white',
-                border: 'none',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '14px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                marginTop: '8px'
-              }}
-            >
-              Go to Login
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ position: 'relative', textAlign: 'left' }}>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                New Password
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={!email || !token}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px 10px 38px',
-                    background: 'var(--bg-input)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius-md)',
-                    color: 'var(--text-primary)',
-                    fontSize: '13px',
-                    outline: 'none',
-                    transition: 'border-color 0.2s'
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={{ position: 'relative', textAlign: 'left' }}>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Confirm New Password
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  disabled={!email || !token}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px 10px 38px',
-                    background: 'var(--bg-input)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius-md)',
-                    color: 'var(--text-primary)',
-                    fontSize: '13px',
-                    outline: 'none',
-                    transition: 'border-color 0.2s'
-                  }}
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || !email || !token}
-              style={{
-                padding: '12px',
-                background: 'var(--accent-blue)',
-                color: 'white',
-                border: 'none',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '14px',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                marginTop: '8px',
-                cursor: (loading || !email || !token) ? 'not-allowed' : 'pointer',
-                opacity: (loading || !email || !token) ? 0.7 : 1,
-                transition: 'all 0.2s'
-              }}
-            >
-              {loading ? 'Resetting...' : 'Reset Password'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/login')}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                fontSize: '13px',
-                cursor: 'pointer',
-                textDecoration: 'underline'
-              }}
-            >
-              Back to Login
-            </button>
-          </form>
-        )}
-      </div>
-    </div>
+      </section>
+    </AuthSplitShell>
   );
 };
 

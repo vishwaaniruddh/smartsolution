@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_03"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="bg03" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#0F172A"/>
+  <stop offset="100%" stop-color="#1E1B4B"/>
+</linearGradient>
+<linearGradient id="r1_03" x1="280" y1="220" x2="780" y2="520" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#EC4899"/>
+  <stop offset="55%" stop-color="#8B5CF6"/>
+  <stop offset="100%" stop-color="#4F46E5"/>
+</linearGradient>
+<linearGradient id="r2_03" x1="280" y1="500" x2="780" y2="820" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#38BDF8"/>
+  <stop offset="100%" stop-color="#6366F1"/>
+</linearGradient>
+</defs>
+<g clip-path="url(#clip_03)">
+
+        <rect width="1024" height="1024" rx="224" fill="url(#bg03)"/>
+        <path d="M300 220 H518 C704 220 792 332 792 496 L652 512 C652 404 600 350 508 350 H420 V520 L300 600 Z" fill="url(#r1_03)"/>
+        <path d="M300 804 V560 L420 480 V674 H508 C600 674 652 618 652 512 L792 496 C792 678 704 804 518 804 Z" fill="url(#r2_03)"/>
+        <polygon points="300,560 420,480 420,618 300,698" fill="#1E1B4B" fill-opacity="0.32"/>
+      
+</g>
+</svg>

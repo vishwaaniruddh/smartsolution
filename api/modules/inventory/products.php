@@ -65,6 +65,31 @@ switch ($method) {
                     echo json_encode(["success" => false, "error" => "No product found with RFID tag: " . $rfid]);
                 }
             } else {
+                // Ensure initial seed products exist for tenant
+                $checkCount = $pdo->prepare("SELECT COUNT(*) FROM inventory_products WHERE tenant_id = ?");
+                $checkCount->execute([$tenant_id]);
+                if ($checkCount->fetchColumn() == 0) {
+                    $seedStmt = $pdo->prepare("INSERT INTO inventory_products (name, sku, barcode, rfid_tag, category, description, cost_price, sale_price, reorder_level, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                    $seedStmt->execute(['Wireless Mechanical Keyboard', 'KB-WRLS-01', '8901031200112', 'RFID-KB-001', 'Electronics', 'Custom mechanical keyboard with dual connectivity', 45.00, 89.99, 15, $tenant_id]);
+                    $seedStmt->execute(['USB-C Dual Docking Station', 'DK-USBC-02', '8901031200228', 'RFID-DK-002', 'Electronics', 'Dual 4K HDMI docking station', 60.00, 119.99, 8, $tenant_id]);
+                    $seedStmt->execute(['Ergonomic Office Chair', 'CH-ERGO-03', '8901031200334', 'RFID-CH-003', 'Furniture', 'Fully adjustable ergonomic mesh chair', 120.00, 249.99, 5, $tenant_id]);
+
+                    // Map initial stock to active warehouse if one exists
+                    $wStmt = $pdo->prepare("SELECT id FROM inventory_warehouses WHERE tenant_id = ? AND status = 'Active' LIMIT 1");
+                    $wStmt->execute([$tenant_id]);
+                    $wId = $wStmt->fetchColumn();
+                    if ($wId) {
+                        $pStmt = $pdo->prepare("SELECT id, sku FROM inventory_products WHERE tenant_id = ?");
+                        $pStmt->execute([$tenant_id]);
+                        $prods = $pStmt->fetchAll();
+                        $stockStmt = $pdo->prepare("INSERT IGNORE INTO inventory_warehouse_stock (warehouse_id, product_id, quantity, tenant_id) VALUES (?, ?, ?, ?)");
+                        foreach ($prods as $p) {
+                            $qty = $p['sku'] === 'KB-WRLS-01' ? 50 : ($p['sku'] === 'DK-USBC-02' ? 12 : 25);
+                            $stockStmt->execute([$wId, $p['id'], $qty, $tenant_id]);
+                        }
+                    }
+                }
+
                 // Get all products
                 $queryStr = "SELECT p.*, 
                     (SELECT COALESCE(SUM(quantity), 0) FROM inventory_warehouse_stock s WHERE s.product_id = p.id AND s.tenant_id = p.tenant_id) as total_stock

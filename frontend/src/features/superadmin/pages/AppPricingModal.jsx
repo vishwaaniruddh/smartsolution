@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, Save, CreditCard } from 'lucide-react';
 import { apiBaseUrl } from '../../../utils/env';
 import { useToast } from '../../../components/NotificationContext';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const AppPricingModal = ({ isOpen, onClose, app }) => {
+  const { t: _t } = useI18n();
   const toast = useToast();
   const [plans, setPlans] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -22,10 +24,10 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
       if (data.success) {
         setPlans(data.data);
       } else {
-        toast.error('Failed to fetch pricing plans');
+        toast.error(_t("Failed to fetch pricing plans"));
       }
     } catch (err) {
-      toast.error('Network error');
+      toast.error(_t("Network error"));
     } finally {
       setIsLoading(false);
     }
@@ -67,7 +69,7 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
         toast.error(data.error || 'Failed to save plan');
       }
     } catch (err) {
-      toast.error('Network error');
+      toast.error(_t("Network error"));
     }
   };
 
@@ -85,13 +87,13 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Plan removed');
+        toast.success(_t("Plan removed"));
         fetchPlans();
       } else {
         toast.error(data.error);
       }
     } catch (err) {
-      toast.error('Network error');
+      toast.error(_t("Network error"));
     }
   };
 
@@ -106,8 +108,8 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
               <CreditCard size={20} />
             </div>
             <div>
-              <h2>{app.name} - Pricing Configuration</h2>
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>Define subscription tiers and billing models</p>
+              <h2>{app.name} {_t("- Pricing Configuration")}</h2>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>{_t("Define subscription tiers and billing models")}</p>
             </div>
           </div>
           <button className="close-btn" onClick={onClose}><X size={20} /></button>
@@ -116,7 +118,7 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
         <div className="modal-body" style={{ background: 'var(--bg-dark)', padding: '24px' }}>
           
           {isLoading ? (
-            <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Loading plans...</div>
+            <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>{_t("Loading plans...")}</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {plans.map(plan => (
@@ -129,28 +131,28 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
                 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px' }}>
                     <div className="form-group">
-                      <label className="form-label">Plan Name</label>
+                      <label className="form-label">{_t("Plan Name")}</label>
                       <input 
                         type="text" 
                         value={plan.plan_name} 
                         onChange={(e) => handleChange(plan.id, 'plan_name', e.target.value)}
-                        placeholder="e.g. Basic, Premium"
+                        placeholder={_t("e.g. Basic, Premium")}
                         className="form-control"
                       />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Billing Cycle</label>
+                      <label className="form-label">{_t("Billing Cycle")}</label>
                       <select 
                         value={plan.billing_cycle} 
                         onChange={(e) => handleChange(plan.id, 'billing_cycle', e.target.value)}
                         className="form-control"
                       >
-                        <option value="Monthly">Monthly</option>
-                        <option value="Yearly">Yearly</option>
+                        <option value="Monthly">{_t("Monthly")}</option>
+                        <option value="Yearly">{_t("Yearly")}</option>
                       </select>
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Base Fee ($)</label>
+                      <label className="form-label">{_t("Base Fee ($)")}</label>
                       <input 
                         type="number" 
                         step="0.01"
@@ -160,7 +162,7 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
                       />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Included Users</label>
+                      <label className="form-label">{_t("Included Users")}</label>
                       <input 
                         type="number" 
                         value={plan.included_users} 
@@ -169,7 +171,7 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
                       />
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Extra User Fee ($)</label>
+                      <label className="form-label">{_t("Extra User Fee ($)")}</label>
                       <input 
                         type="number" 
                         step="0.01"
@@ -182,7 +184,7 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
 
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
                     <button onClick={() => handleDeletePlan(plan)} className="modal-btn secondary" style={{ color: 'var(--accent-red)' }}>
-                      <Trash2 size={14} /> Remove
+                      <Trash2 size={14} /> {_t("Remove")}
                     </button>
                     <button onClick={() => handleSavePlan(plan)} className="modal-btn primary">
                       <Save size={14} /> {plan.isNew ? 'Create Plan' : 'Update Plan'}
@@ -193,7 +195,7 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
 
               {plans.length === 0 && (
                 <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)', border: '1px dashed var(--border)', borderRadius: '12px' }}>
-                  No pricing plans configured for this module.
+                  {_t("No pricing plans configured for this module.")}
                 </div>
               )}
 
@@ -202,7 +204,7 @@ const AppPricingModal = ({ isOpen, onClose, app }) => {
                 className="modal-btn secondary" 
                 style={{ width: '100%', padding: '16px', borderStyle: 'dashed', justifyContent: 'center' }}
               >
-                <Plus size={16} /> Add New Pricing Plan
+                <Plus size={16} /> {_t("Add New Pricing Plan")}
               </button>
             </div>
           )}

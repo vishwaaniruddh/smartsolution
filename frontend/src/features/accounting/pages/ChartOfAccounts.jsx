@@ -4,8 +4,10 @@ import { useAccounting } from '../context/AccountingContext';
 import { useConfirm } from '../../../components/NotificationContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { Plus, Trash2, ShieldAlert, FolderPlus, ToggleLeft, ToggleRight, X } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const ChartOfAccounts = () => {
+  const { t: _t } = useI18n();
   const { tenantId, currencySymbol, accounts, loadingAccounts, refreshAccounts, toast } = useAccounting();
   const confirm = useConfirm();
 
@@ -130,7 +132,7 @@ const ChartOfAccounts = () => {
   if (loadingAccounts && accounts.length === 0) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-        Loading Chart of Accounts...
+        {_t("Loading Chart of Accounts...")}
       </div>
     );
   }
@@ -142,7 +144,7 @@ const ChartOfAccounts = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Configure and monitor your multi-tenant general ledger accounts ledger.
+            {_t("Configure and monitor your multi-tenant general ledger accounts ledger.")}
           </p>
         </div>
         
@@ -152,7 +154,7 @@ const ChartOfAccounts = () => {
           style={{ gap: '8px' }}
         >
           <FolderPlus size={16} />
-          Add Ledger Account
+          {_t("Add Ledger Account")}
         </button>
       </div>
 
@@ -180,12 +182,12 @@ const ChartOfAccounts = () => {
               padding: '16px',
               boxShadow: 'var(--shadow-sm)'
             }}>
-              <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>{type} Accounts</span>
+              <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>{type} {_t("Accounts")}</span>
               <div style={{ fontSize: '20px', fontWeight: 800, color: textAccent, marginTop: '6px' }}>
                 {currencySymbol}{typeSum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
               <span style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', display: 'block' }}>
-                {typeAccounts.length} accounts configured
+                {typeAccounts.length} {_t("accounts configured")}
               </span>
             </div>
           );
@@ -197,19 +199,19 @@ const ChartOfAccounts = () => {
         <table className="leads-table">
           <thead>
             <tr>
-              <th>Account Code</th>
-              <th>Account Name</th>
-              <th>Category</th>
-              <th style={{ textAlign: 'right' }}>Current Balance</th>
-              <th>Status</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
+              <th>{_t("Account Code")}</th>
+              <th>{_t("Account Name")}</th>
+              <th>{_t("Category")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Current Balance")}</th>
+              <th>{_t("Status")}</th>
+              <th style={{ textAlign: 'right' }}>{_t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {accounts.length === 0 ? (
               <tr>
                 <td colSpan="6" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
-                  No accounts mapped. Click 'Add Ledger Account' to seed details.
+                  {_t("No accounts mapped. Click 'Add Ledger Account' to seed details.")}
                 </td>
               </tr>
             ) : accounts.map((acc) => {
@@ -250,11 +252,11 @@ const ChartOfAccounts = () => {
                     >
                       {!isInactive ? (
                         <span style={{ color: 'var(--accent-green)', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}>
-                          <ToggleRight size={22} /> Active
+                          <ToggleRight size={22} /> {_t("Active")}
                         </span>
                       ) : (
                         <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}>
-                          <ToggleLeft size={22} /> Inactive
+                          <ToggleLeft size={22} /> {_t("Inactive")}
                         </span>
                       )}
                     </button>
@@ -272,7 +274,7 @@ const ChartOfAccounts = () => {
                       }}
                       onMouseEnter={e => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
                       onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                      title="Delete account"
+                      title={_t("Delete account")}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -289,7 +291,7 @@ const ChartOfAccounts = () => {
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="modal-container" style={{ maxWidth: '480px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Add Ledger Account</h3>
+              <h3>{_t("Add Ledger Account")}</h3>
               <button className="modal-close-btn" onClick={() => setShowAddModal(false)}>
                 <X size={18} />
               </button>
@@ -298,7 +300,7 @@ const ChartOfAccounts = () => {
             <form onSubmit={handleCreateAccount}>
               <div className="modal-body">
                 <div className="form-group">
-                  <label className="form-label">Account Code *</label>
+                  <label className="form-label">{_t("Account Code *")}</label>
                   <input 
                     type="text" 
                     className="form-control" 
@@ -307,15 +309,15 @@ const ChartOfAccounts = () => {
                     onChange={e => setNewAccount(prev => ({ ...prev, code: e.target.value }))}
                     required
                   />
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Unique ledger index (e.g., 1000 Assets, 2000 Liabilities, 4000 Income)</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{_t("Unique ledger index (e.g., 1000 Assets, 2000 Liabilities, 4000 Income)")}</span>
                 </div>
                 
                 <div className="form-group">
-                  <label className="form-label">Account Name *</label>
+                  <label className="form-label">{_t("Account Name *")}</label>
                   <input 
                     type="text" 
                     className="form-control" 
-                    placeholder="e.g. Petty Cash Account" 
+                    placeholder={_t("e.g. Petty Cash Account")} 
                     value={newAccount.name} 
                     onChange={e => setNewAccount(prev => ({ ...prev, name: e.target.value }))}
                     required
@@ -323,29 +325,29 @@ const ChartOfAccounts = () => {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Account Category *</label>
+                  <label className="form-label">{_t("Account Category *")}</label>
                   <select 
                     className="form-control" 
                     value={newAccount.type}
                     onChange={e => setNewAccount(prev => ({ ...prev, type: e.target.value }))}
                     required
                   >
-                    <option value="Asset">Asset</option>
-                    <option value="Liability">Liability</option>
-                    <option value="Equity">Equity</option>
-                    <option value="Revenue">Revenue</option>
-                    <option value="Expense">Expense</option>
+                    <option value="Asset">{_t("Asset")}</option>
+                    <option value="Liability">{_t("Liability")}</option>
+                    <option value="Equity">{_t("Equity")}</option>
+                    <option value="Revenue">{_t("Revenue")}</option>
+                    <option value="Expense">{_t("Expense")}</option>
                   </select>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Parent Account (Optional)</label>
+                  <label className="form-label">{_t("Parent Account (Optional)")}</label>
                   <select 
                     className="form-control" 
                     value={newAccount.parent_id}
                     onChange={e => setNewAccount(prev => ({ ...prev, parent_id: e.target.value }))}
                   >
-                    <option value="">None (Root Account)</option>
+                    <option value="">{_t("None (Root Account)")}</option>
                     {accounts.map(acc => (
                       <option key={acc.id} value={acc.id}>{acc.code} - {acc.name} ({acc.type})</option>
                     ))}
@@ -354,8 +356,8 @@ const ChartOfAccounts = () => {
               </div>
 
               <div className="modal-footer">
-                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
-                <button type="submit" className="modal-btn primary">Save Account</button>
+                <button type="button" className="modal-btn secondary" onClick={() => setShowAddModal(false)}>{_t("Cancel")}</button>
+                <button type="submit" className="modal-btn primary">{_t("Save Account")}</button>
               </div>
             </form>
           </div>

@@ -169,6 +169,7 @@ io.use((socket, next) => {
     
     socket.userId = decoded.user_id;
     socket.userRole = decoded.role;
+    socket.tenantId = decoded.tenant_id ? String(decoded.tenant_id) : '1';
     next();
   } catch (err) {
     console.error('Socket authentication failed:', err.message);
@@ -189,8 +190,12 @@ io.on('connection', (socket) => {
   }
   activeUsers.get(userId).add(socket.id);
   
-  // Join a room unique to this user ID
+  // Join a room unique to this user ID and tenant
   socket.join(`user_${userId}`);
+  socket.join(`tenant_${socket.tenantId}`);
+  if (socket.userRole === 'Superadmin') {
+    socket.join('superadmin_room');
+  }
   
   // Broadcast online presence
   socket.broadcast.emit('user_online', { userId, status: 'online' });
@@ -258,6 +263,27 @@ io.on('connection', (socket) => {
       from: userId,
       isTyping
     });
+  });
+
+  // Real-Time Location Tracking Relay
+  socket.on('location:request-ping', (data = {}) => {
+    if (!['Admin', 'Manager', 'Superadmin'].includes(socket.userRole)) return;
+    const targetUserId = data.targetUserId ? String(data.targetUserId) : null;
+    if (!targetUserId) return;
+    io.to(`user_${targetUserId}`).emit('location:ping-requested', {
+      requestId: data.requestId || null,
+      requestedBy: userId,
+    });
+  });
+
+  socket.on('location:report', (payload = {}) => {
+    const out = {
+      userId,
+      tenantId: socket.tenantId,
+      ...(payload || {}),
+    };
+    io.to(`tenant_${socket.tenantId}`).emit('location:user-updated', out);
+    io.to('superadmin_room').emit('location:user-updated', out);
   });
 
   // ==============================
@@ -571,7 +597,7 @@ io.on('connection', (socket) => {
 
   // Lobby notification
   socket.on('meeting:lobby-request', (data) => {
-    const { meetingCode, userName } = data;
+    const { meetingCode, userName, participantId } = data;
     // Notify the host
     const room = meetingRooms.get(meetingCode);
     if (room) {
@@ -580,7 +606,8 @@ io.on('connection', (socket) => {
         io.to(sid).emit('meeting:lobby-request', {
           userId,
           userName: userName || `User #${userId}`,
-          socketId: socket.id
+          socketId: socket.id,
+          participantId
         });
         break; // Only notify the first peer (host)
       }
@@ -589,7 +616,8 @@ io.on('connection', (socket) => {
     socket.to(`meeting_${meetingCode}`).emit('meeting:lobby-request', {
       userId,
       userName: userName || `User #${userId}`,
-      socketId: socket.id
+      socketId: socket.id,
+      participantId
     });
   });
 

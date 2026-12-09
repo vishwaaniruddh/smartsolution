@@ -6,8 +6,10 @@ import {
   DollarSign, ArrowUpRight, ArrowDownLeft, Receipt, 
   FileSpreadsheet, ClipboardList, Wallet, Plus, ArrowRight, Activity
 } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const AccountingDashboard = () => {
+  const { t: _t } = useI18n();
   const { tenantId, currencySymbol, activeRole, toast } = useAccounting();
   const navigate = useNavigate();
 
@@ -104,7 +106,7 @@ const AccountingDashboard = () => {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '300px', color: 'var(--text-muted)' }}>
-        Loading financial overview...
+        {_t("Loading financial overview...")}
       </div>
     );
   }
@@ -143,7 +145,7 @@ const AccountingDashboard = () => {
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
               {currencySymbol}{metrics.cash_balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Cash & Bank Balance</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>{_t("Cash & Bank Balance")}</div>
           </div>
         </div>
 
@@ -175,7 +177,7 @@ const AccountingDashboard = () => {
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
               {currencySymbol}{metrics.receivables.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Accounts Receivable (AR)</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>{_t("Accounts Receivable (AR)")}</div>
           </div>
         </div>
 
@@ -207,7 +209,7 @@ const AccountingDashboard = () => {
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
               {currencySymbol}{metrics.payables.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Accounts Payable (AP)</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>{_t("Accounts Payable (AP)")}</div>
           </div>
         </div>
 
@@ -239,7 +241,7 @@ const AccountingDashboard = () => {
             <div style={{ fontSize: '24px', fontWeight: 800, color: metrics.net_profit >= 0 ? 'var(--text-primary)' : 'var(--accent-red)', lineHeight: 1.1 }}>
               {currencySymbol}{metrics.net_profit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>Net Profit (This Period)</div>
+            <div style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, marginTop: '4px' }}>{_t("Net Profit (This Period)")}</div>
           </div>
         </div>
 
@@ -255,7 +257,7 @@ const AccountingDashboard = () => {
         flexDirection: 'column',
         gap: '16px'
       }}>
-        <h4 style={{ margin: 0, fontSize: '14px', color: 'var(--text-white)', fontWeight: 700 }}>Quick Entry Panel</h4>
+        <h4 style={{ margin: 0, fontSize: '14px', color: 'var(--text-white)', fontWeight: 700 }}>{_t("Quick Entry Panel")}</h4>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
           <button 
             className="add-lead-btn" 
@@ -263,7 +265,7 @@ const AccountingDashboard = () => {
             style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', color: 'var(--text-primary)', justifyContent: 'center' }}
           >
             <Plus size={16} style={{ color: 'var(--accent-cyan)' }} />
-            Post Journal Entry
+            {_t("Post Journal Entry")}
           </button>
           <button 
             className="add-lead-btn" 
@@ -271,7 +273,7 @@ const AccountingDashboard = () => {
             style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', color: 'var(--text-primary)', justifyContent: 'center' }}
           >
             <Receipt size={16} style={{ color: 'var(--accent-green)' }} />
-            Create Customer Invoice
+            {_t("Create Customer Invoice")}
           </button>
           <button 
             className="add-lead-btn" 
@@ -279,7 +281,7 @@ const AccountingDashboard = () => {
             style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', color: 'var(--text-primary)', justifyContent: 'center' }}
           >
             <ClipboardList size={16} style={{ color: 'var(--accent-orange)' }} />
-            Record Vendor Bill
+            {_t("Record Vendor Bill")}
           </button>
           <button 
             className="add-lead-btn" 
@@ -287,7 +289,7 @@ const AccountingDashboard = () => {
             style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', color: 'var(--text-primary)', justifyContent: 'center' }}
           >
             <Wallet size={16} style={{ color: 'var(--accent-blue)' }} />
-            Log Bank Transaction
+            {_t("Log Bank Transaction")}
           </button>
         </div>
       </div>
@@ -307,16 +309,16 @@ const AccountingDashboard = () => {
         }}>
           <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FileSpreadsheet size={18} style={{ color: 'var(--accent-cyan)' }} />
-            Operating Profit Margin
+            {_t("Operating Profit Margin")}
           </h3>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', marginTop: '10px' }}>
             {/* Revenue vs Expenses */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '8px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Revenue Breakdown</span>
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{_t("Revenue Breakdown")}</span>
                 <span style={{ color: 'var(--text-muted)' }}>
-                  <strong>{currencySymbol}{metrics.total_revenue.toLocaleString()}</strong> Inflow
+                  <strong>{currencySymbol}{metrics.total_revenue.toLocaleString()}</strong> {_t("Inflow")}
                 </span>
               </div>
               <div style={{ width: '100%', height: '10px', background: 'var(--border)', borderRadius: '5px', overflow: 'hidden' }}>
@@ -331,9 +333,9 @@ const AccountingDashboard = () => {
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '8px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Operating Expenses</span>
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{_t("Operating Expenses")}</span>
                 <span style={{ color: 'var(--text-muted)' }}>
-                  <strong>{currencySymbol}{metrics.total_expense.toLocaleString()}</strong> Outflow
+                  <strong>{currencySymbol}{metrics.total_expense.toLocaleString()}</strong> {_t("Outflow")}
                 </span>
               </div>
               <div style={{ width: '100%', height: '10px', background: 'var(--border)', borderRadius: '5px', overflow: 'hidden' }}>
@@ -358,13 +360,13 @@ const AccountingDashboard = () => {
               textAlign: 'center'
             }}>
               <div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>Expense/Revenue Ratio</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>{_t("Expense/Revenue Ratio")}</span>
                 <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '4px', display: 'block' }}>
                   {metrics.total_revenue > 0 ? ((metrics.total_expense / metrics.total_revenue) * 100).toFixed(1) : '0.0'}%
                 </span>
               </div>
               <div>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>Profit Margin</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>{_t("Profit Margin")}</span>
                 <span style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent-cyan)', marginTop: '4px', display: 'block' }}>
                   {metrics.total_revenue > 0 ? ((metrics.net_profit / metrics.total_revenue) * 100).toFixed(1) : '0.0'}%
                 </span>
@@ -386,21 +388,21 @@ const AccountingDashboard = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Activity size={18} style={{ color: 'var(--accent-cyan)' }} />
-              Cashbook Activity
+              {_t("Cashbook Activity")}
             </h3>
             <button 
               className="modal-btn secondary" 
               onClick={() => navigate('/feature/accounting/transactions')}
               style={{ fontSize: '12px', padding: '6px 12px' }}
             >
-              View Cashbook
+              {_t("View Cashbook")}
             </button>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {metrics.recent_transactions.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                No recent bank or cash transactions found.
+                {_t("No recent bank or cash transactions found.")}
               </div>
             ) : metrics.recent_transactions.map((tx) => {
               const isReceipt = tx.type === 'Receipt';
@@ -446,12 +448,12 @@ const AccountingDashboard = () => {
                     </span>
                     {tx.invoice_number && (
                       <span style={{ display: 'block', fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                        Inv: {tx.invoice_number}
+                        {_t("Inv:")} {tx.invoice_number}
                       </span>
                     )}
                     {tx.bill_number && (
                       <span style={{ display: 'block', fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                        Bill: {tx.bill_number}
+                        {_t("Bill:")} {tx.bill_number}
                       </span>
                     )}
                   </div>
@@ -476,14 +478,14 @@ const AccountingDashboard = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Receipt size={18} style={{ color: 'var(--accent-cyan)' }} />
-            Receivable Billings Status
+            {_t("Receivable Billings Status")}
           </h3>
           <button 
             className="modal-btn secondary" 
             onClick={() => navigate('/feature/accounting/invoices')}
             style={{ fontSize: '12px', padding: '6px 12px' }}
           >
-            Manage Invoices
+            {_t("Manage Invoices")}
           </button>
         </div>
 
@@ -491,20 +493,20 @@ const AccountingDashboard = () => {
           <table className="leads-table">
             <thead>
               <tr>
-                <th>Invoice #</th>
-                <th>Customer Name</th>
-                <th>Issue Date</th>
-                <th>Due Date</th>
-                <th>Total Amount</th>
-                <th>Amount Due</th>
-                <th>Status</th>
+                <th>{_t("Invoice #")}</th>
+                <th>{_t("Customer Name")}</th>
+                <th>{_t("Issue Date")}</th>
+                <th>{_t("Due Date")}</th>
+                <th>{_t("Total Amount")}</th>
+                <th>{_t("Amount Due")}</th>
+                <th>{_t("Status")}</th>
               </tr>
             </thead>
             <tbody>
               {metrics.recent_invoices.length === 0 ? (
                 <tr>
                   <td colSpan="7" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
-                    No recent invoices created.
+                    {_t("No recent invoices created.")}
                   </td>
                 </tr>
               ) : metrics.recent_invoices.map((inv) => {

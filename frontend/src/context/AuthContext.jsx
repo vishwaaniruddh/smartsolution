@@ -49,8 +49,11 @@ export const AuthProvider = ({ children }) => {
     fetchUser();
   }, []);
 
-  const login = (token) => {
+  const login = (token, sessionId = null) => {
     localStorage.setItem('crm_token', token);
+    if (sessionId) {
+      localStorage.setItem('crm_session_id', sessionId);
+    }
     return fetchUser(token);
   };
 
@@ -58,6 +61,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('crm_token');
     localStorage.removeItem('crm_superadmin_token');
     localStorage.removeItem('crm_tenant_id');
+    localStorage.removeItem('crm_session_id');
     localStorage.removeItem('crm_active_role');
     localStorage.removeItem('crm_active_agent');
     localStorage.removeItem('crm_active_app');

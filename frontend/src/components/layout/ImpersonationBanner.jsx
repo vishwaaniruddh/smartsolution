@@ -1,9 +1,11 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { basePath } from '../../utils/env';
 
 const ImpersonationBanner = () => {
   const { user } = useAuth();
+  const { t } = useI18n();
   
   if (!user) return null;
   
@@ -32,40 +34,18 @@ const ImpersonationBanner = () => {
   };
 
   return (
-    <div style={{
-      background: 'linear-gradient(90deg, #d97706, #b45309)',
-      color: 'white',
-      padding: '8px 28px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      fontSize: '13px',
-      fontWeight: 600,
-      boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-      zIndex: 1000,
-      borderBottom: '1px solid rgba(255,255,255,0.1)',
-      flexShrink: 0,
-      position: 'relative'
-    }}>
-      <span>⚠️ You are currently impersonating <strong>{isImpersonatingTenantAdmin ? `${user?.first_name} ${user?.last_name}` : (user?.tenant_name || 'Tenant Admin')}</strong> ({user?.role}).</span>
+    <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 flex items-center justify-between text-xs text-amber-900 z-50 flex-shrink-0 shadow-xs">
+      <div className="flex items-center gap-2">
+        <span className="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+        <span>
+          {t('Impersonating')} <strong className="font-semibold text-amber-950">{isImpersonatingTenantAdmin ? `${user?.first_name} ${user?.last_name}` : (user?.tenant_name || 'Tenant Admin')}</strong> ({t(user?.role)})
+        </span>
+      </div>
       <button 
         onClick={handleStopImpersonation}
-        style={{
-          background: 'white',
-          color: '#b45309',
-          border: 'none',
-          padding: '4px 12px',
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontSize: '12px',
-          fontWeight: 700,
-          boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-          transition: 'transform 0.1s'
-        }}
-        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.03)'}
-        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+        className="px-3 py-1 rounded-md bg-white hover:bg-amber-100/70 border border-amber-300 text-amber-900 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
       >
-        Return to {isImpersonatingTenantAdmin ? 'Admin' : 'Superadmin'}
+        {t(isImpersonatingTenantAdmin ? 'Return to Admin' : 'Return to Superadmin')}
       </button>
     </div>
   );

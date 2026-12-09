@@ -10,15 +10,16 @@ if ($method !== 'GET') {
     exit;
 }
 
-$today = date('Y-m-d');
-$current_month = date('n');
-$current_year = date('Y');
+$today = !empty($_GET['date']) ? $_GET['date'] : date('Y-m-d');
+$current_month = date('n', strtotime($today));
+$current_year = date('Y', strtotime($today));
 
 $user_context = getCurrentUserContext();
-$is_admin_or_manager = $user_context && in_array($user_context['role'], ['Admin', 'Manager', 'Superadmin']);
-$current_emp_id = getCurrentEmployeeId($pdo, $tenant_id);
+$role = strtolower($user_context['role'] ?? ($_SESSION['role'] ?? 'admin'));
+$is_ess = isset($_GET['ess']) || in_array($role, ['employee', 'staff']);
 
-if (!$is_admin_or_manager) {
+if ($is_ess) {
+    $current_emp_id = getCurrentEmployeeId($pdo, $tenant_id);
     if (!$current_emp_id) {
         echo json_encode(["success" => true, "data" => ["is_ess" => true, "error" => "No employee record linked to your user account."]]);
         exit;
@@ -79,6 +80,20 @@ foreach ($att_today->fetchAll() as $a) {
 }
 $attendance_today['Not Marked'] = max(0, $total_employees - $total_marked);
 
+// Structured attendance counts for dashboard metrics
+$half_day = ($attendance_today['Half-Day'] ?? 0) + ($attendance_today['Half Day'] ?? 0);
+$on_leave = ($attendance_today['On Leave'] ?? 0) + ($attendance_today['Leave'] ?? 0);
+
+$attendance_summary = [
+    'present_count' => (int)($attendance_today['Present'] ?? 0),
+    'late_count' => (int)($attendance_today['Late'] ?? 0),
+    'on_leave_count' => (int)$on_leave,
+    'half_day_count' => (int)$half_day,
+    'absent_count' => (int)($attendance_today['Absent'] ?? 0),
+    'not_marked_count' => (int)($attendance_today['Not Marked'] ?? 0),
+    'total_marked' => (int)$total_marked
+];
+
 // Pending leave requests
 $pending_leaves = $pdo->prepare("SELECT COUNT(*) as count FROM hrms_leave_requests WHERE status = 'Pending' AND tenant_id = ?");
 $pending_leaves->execute([$tenant_id]);
@@ -136,12 +151,112 @@ $recent_cands = $pdo->prepare("SELECT c.id, c.first_name, c.last_name, c.email, 
 $recent_cands->execute([$tenant_id]);
 $recent_candidates = $recent_cands->fetchAll();
 
+// Attendance velocity (past 14 days)
+$att_history = $pdo->prepare("SELECT date, status, COUNT(*) as count 
+    FROM hrms_attendance 
+    WHERE tenant_id = ? AND date >= DATE_SUB(?, INTERVAL 14 DAY) 
+    GROUP BY date, status 
+    ORDER BY date ASC");
+$att_history->execute([$tenant_id, $today]);
+$dailyMap = [];
+foreach ($att_history->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    $d = $row['date'];
+    if (!isset($dailyMap[$d])) {
+        $dailyMap[$d] = ['date' => $d, 'present' => 0, 'late' => 0, 'on_leave' => 0, 'absent' => 0, 'half_day' => 0, 'total' => 0];
+    }
+    $st = $row['status'];
+    $cnt = (int)$row['count'];
+    if ($st === 'Present') $dailyMap[$d]['present'] += $cnt;
+    elseif ($st === 'Late') $dailyMap[$d]['late'] += $cnt;
+    elseif (in_array($st, ['On Leave', 'Leave'])) $dailyMap[$d]['on_leave'] += $cnt;
+    elseif (in_array($st, ['Half-Day', 'Half Day'])) $dailyMap[$d]['half_day'] += $cnt;
+    elseif ($st === 'Absent') $dailyMap[$d]['absent'] += $cnt;
+    $dailyMap[$d]['total'] += $cnt;
+}
+$attendance_trend = array_values($dailyMap);
+
+// Overtime velocity (past 6 months)
+$ot_velocity = [];
+try {
+    $otStmt = $pdo->prepare("SELECT DATE_FORMAT(date, '%Y-%m') as ym, DATE_FORMAT(date, '%b') as month_name, 
+            SUM(overtime_hours) as total_hours, SUM(payout_amount) as total_payout, COUNT(*) as total_claims
+        FROM hrms_overtime_records
+        WHERE tenant_id = ? AND date >= DATE_SUB(?, INTERVAL 6 MONTH)
+        GROUP BY ym, month_name
+        ORDER BY ym ASC");
+    $otStmt->execute([$tenant_id, $today]);
+    $ot_velocity = $otStmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) {}
+
+// Diversity analytics (gender & employment type)
+$genStmt = $pdo->prepare("SELECT gender, COUNT(*) as count FROM hrms_employees WHERE tenant_id = ? AND status = 'Active' GROUP BY gender");
+$genStmt->execute([$tenant_id]);
+$gender_distribution = $genStmt->fetchAll(PDO::FETCH_ASSOC);
+
+$typeStmt = $pdo->prepare("SELECT employment_type, COUNT(*) as count FROM hrms_employees WHERE tenant_id = ? AND status = 'Active' GROUP BY employment_type");
+$typeStmt->execute([$tenant_id]);
+$employment_types = $typeStmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Tenure brackets
+$tenureStmt = $pdo->prepare("SELECT 
+    SUM(CASE WHEN DATEDIFF(CURDATE(), date_of_joining) < 180 THEN 1 ELSE 0 END) as under_6m,
+    SUM(CASE WHEN DATEDIFF(CURDATE(), date_of_joining) BETWEEN 180 AND 365 THEN 1 ELSE 0 END) as m6_to_1y,
+    SUM(CASE WHEN DATEDIFF(CURDATE(), date_of_joining) BETWEEN 366 AND 730 THEN 1 ELSE 0 END) as y1_to_2y,
+    SUM(CASE WHEN DATEDIFF(CURDATE(), date_of_joining) > 730 THEN 1 ELSE 0 END) as over_2y
+    FROM hrms_employees WHERE tenant_id = ? AND status = 'Active' AND date_of_joining IS NOT NULL");
+$tenureStmt->execute([$tenant_id]);
+$tenure_distribution = $tenureStmt->fetch(PDO::FETCH_ASSOC);
+
+// Department payroll & budget distribution
+$deptPay = $pdo->prepare("SELECT d.name as department_name, SUM(COALESCE(ss.net_salary, 0)) as total_payroll, COUNT(e.id) as headcount
+    FROM hrms_departments d
+    JOIN hrms_employees e ON d.id = e.department_id AND e.tenant_id = d.tenant_id AND e.status = 'Active'
+    LEFT JOIN hrms_salary_structures ss ON e.id = ss.employee_id AND ss.tenant_id = e.tenant_id
+    WHERE d.tenant_id = ?
+    GROUP BY d.id, d.name
+    ORDER BY total_payroll DESC");
+$deptPay->execute([$tenant_id]);
+$department_budget = $deptPay->fetchAll(PDO::FETCH_ASSOC);
+
+// Contractors & Vendor Workforce Summary
+$contractors_summary = [
+    'active_contractors' => 0,
+    'active_vendors' => 0,
+    'pending_invoices_count' => 0,
+    'pending_invoices_amount' => 0.0
+];
+try {
+    $conStmt = $pdo->prepare("SELECT COUNT(*) FROM hrms_contractor_deployments WHERE tenant_id = ? AND status = 'Active'");
+    $conStmt->execute([$tenant_id]);
+    $contractors_summary['active_contractors'] = (int)$conStmt->fetchColumn();
+
+    $venStmt = $pdo->prepare("SELECT COUNT(*) FROM hrms_staffing_vendors WHERE tenant_id = ? AND status = 'Active'");
+    $venStmt->execute([$tenant_id]);
+    $contractors_summary['active_vendors'] = (int)$venStmt->fetchColumn();
+
+    $invStmt = $pdo->prepare("SELECT COUNT(*) as pending_count, COALESCE(SUM(net_payable), 0) as pending_amount FROM hrms_contractor_invoices WHERE tenant_id = ? AND status IN ('Draft', 'Submitted')");
+    $invStmt->execute([$tenant_id]);
+    $invD = $invStmt->fetch(PDO::FETCH_ASSOC);
+    if ($invD) {
+        $contractors_summary['pending_invoices_count'] = (int)$invD['pending_count'];
+        $contractors_summary['pending_invoices_amount'] = floatval($invD['pending_amount']);
+    }
+} catch (Exception $e) {}
+
 echo json_encode([
     "success" => true,
     "data" => [
         "total_employees" => (int)$total_employees,
         "departments" => $departments,
         "attendance_today" => $attendance_today,
+        "attendance" => $attendance_summary,
+        "attendance_trend" => $attendance_trend,
+        "overtime_velocity" => $ot_velocity,
+        "gender_distribution" => $gender_distribution,
+        "employment_types" => $employment_types,
+        "tenure_distribution" => $tenure_distribution,
+        "department_budget" => $department_budget,
+        "contractors_summary" => $contractors_summary,
         "pending_leave_count" => (int)$pending_leave_count,
         "recent_leave_requests" => $recent_leave_requests,
         "upcoming_birthdays" => $upcoming_birthdays,

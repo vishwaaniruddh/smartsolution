@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+<defs>
+<clipPath id="clip_39"><rect width="1024" height="1024" rx="224"/></clipPath>
+<linearGradient id="rim39" x1="220" y1="220" x2="800" y2="800" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#34D399"/>
+  <stop offset="50%" stop-color="#22D3EE"/>
+  <stop offset="100%" stop-color="#09090B"/>
+</linearGradient>
+<radialGradient id="orb39" cx="420" cy="380" r="440" gradientUnits="userSpaceOnUse">
+  <stop offset="0%" stop-color="#27272A"/>
+  <stop offset="100%" stop-color="#050507"/>
+</radialGradient>
+</defs>
+<g clip-path="url(#clip_39)">
+
+        <rect width="1024" height="1024" rx="224" fill="#050507"/>
+        <circle cx="512" cy="512" r="336" fill="url(#orb39)" stroke="url(#rim39)" stroke-width="26"/>
+        <polygon points="512,312 676,632 588,632 512,482 436,632 348,632" fill="#FFFFFF"/>
+        <circle cx="512" cy="648" r="34" fill="#34D399"/>
+      
+</g>
+</svg>

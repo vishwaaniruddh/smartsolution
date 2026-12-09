@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { useAccounting } from '../context/AccountingContext';
 import { apiBaseUrl } from '../../../utils/env.js';
 import { FileText, Printer, BarChart3, TrendingUp, Landmark, ShieldCheck } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nContext';
 
 const FinancialStatements = () => {
+  const { t: _t } = useI18n();
   const { tenantId, currencySymbol, toast } = useAccounting();
 
   const [activeTab, setActiveTab] = useState('profit-loss'); // profit-loss, balance-sheet, trial
@@ -47,7 +49,7 @@ const FinancialStatements = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Generate and export real-time Trial Balances, Income Statements, and Balance Sheet statements.
+            {_t("Generate and export real-time Trial Balances, Income Statements, and Balance Sheet statements.")}
           </p>
         </div>
         
@@ -57,7 +59,7 @@ const FinancialStatements = () => {
           style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}
         >
           <Printer size={16} />
-          Print Statement
+          {_t("Print Statement")}
         </button>
       </div>
 
@@ -78,7 +80,7 @@ const FinancialStatements = () => {
             transition: 'all 0.2s'
           }}
         >
-          Profit & Loss
+          {_t("Profit & Loss")}
         </button>
         <button
           onClick={() => handleTabChange('balance-sheet')}
@@ -95,7 +97,7 @@ const FinancialStatements = () => {
             transition: 'all 0.2s'
           }}
         >
-          Balance Sheet
+          {_t("Balance Sheet")}
         </button>
         <button
           onClick={() => handleTabChange('trial')}
@@ -112,18 +114,18 @@ const FinancialStatements = () => {
             transition: 'all 0.2s'
           }}
         >
-          Trial Balance
+          {_t("Trial Balance")}
         </button>
       </div>
 
       {/* Report Panel */}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '200px', color: 'var(--text-muted)' }}>
-          Computing balances...
+          {_t("Computing balances...")}
         </div>
       ) : !reportData ? (
         <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-          No ledger data available to compile reports.
+          {_t("No ledger data available to compile reports.")}
         </div>
       ) : (
         <div style={{
@@ -142,7 +144,7 @@ const FinancialStatements = () => {
               {activeTab === 'profit-loss' ? 'PROFIT & LOSS STATEMENT' : (activeTab === 'balance-sheet' ? 'BALANCE SHEET' : 'TRIAL BALANCE')}
             </h2>
             <span style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px', display: 'block' }}>
-              Multi-Tenant Accounting Suite • Fiscal Period: Real-time
+              {_t("Multi-Tenant Accounting Suite • Fiscal Period: Real-time")}
             </span>
           </div>
 
@@ -152,10 +154,10 @@ const FinancialStatements = () => {
               {/* Revenues section */}
               <div>
                 <h4 style={{ color: 'var(--accent-green)', textTransform: 'uppercase', fontSize: '12.5px', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '12px', borderBottom: '1px solid var(--border)', paddingBottom: '6px' }}>
-                  Operating Revenues
+                  {_t("Operating Revenues")}
                 </h4>
                 {!reportData.revenues || reportData.revenues.length === 0 ? (
-                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>No revenue accounts recorded.</div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>{_t("No revenue accounts recorded.")}</div>
                 ) : reportData.revenues.map((rev, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', fontSize: '13.5px' }}>
                     <span style={{ color: 'var(--text-primary)' }}>{rev.code} - {rev.name}</span>
@@ -163,7 +165,7 @@ const FinancialStatements = () => {
                   </div>
                 ))}
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', fontWeight: 700, fontSize: '14px', borderTop: '1px solid var(--border)', marginTop: '8px' }}>
-                  <span style={{ color: 'var(--text-white)' }}>Total Gross Revenues</span>
+                  <span style={{ color: 'var(--text-white)' }}>{_t("Total Gross Revenues")}</span>
                   <span style={{ color: 'var(--text-white)' }}>{currencySymbol}{parseFloat(reportData.total_revenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
@@ -171,10 +173,10 @@ const FinancialStatements = () => {
               {/* Expenses section */}
               <div>
                 <h4 style={{ color: 'var(--accent-orange)', textTransform: 'uppercase', fontSize: '12.5px', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '12px', borderBottom: '1px solid var(--border)', paddingBottom: '6px' }}>
-                  Operating Expenses
+                  {_t("Operating Expenses")}
                 </h4>
                 {!reportData.expenses || reportData.expenses.length === 0 ? (
-                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>No expense accounts recorded.</div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>{_t("No expense accounts recorded.")}</div>
                 ) : reportData.expenses.map((exp, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', fontSize: '13.5px' }}>
                     <span style={{ color: 'var(--text-primary)' }}>{exp.code} - {exp.name}</span>
@@ -182,7 +184,7 @@ const FinancialStatements = () => {
                   </div>
                 ))}
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', fontWeight: 700, fontSize: '14px', borderTop: '1px solid var(--border)', marginTop: '8px' }}>
-                  <span style={{ color: 'var(--text-white)' }}>Total Operating Expenses</span>
+                  <span style={{ color: 'var(--text-white)' }}>{_t("Total Operating Expenses")}</span>
                   <span style={{ color: 'var(--text-white)' }}>({currencySymbol}{parseFloat(reportData.total_expense || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })})</span>
                 </div>
               </div>
@@ -202,7 +204,7 @@ const FinancialStatements = () => {
               }}>
                 <span style={{ color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <TrendingUp size={18} style={{ color: 'var(--accent-cyan)' }} />
-                  NET OPERATING INCOME / PROFIT
+                  {_t("NET OPERATING INCOME / PROFIT")}
                 </span>
                 <span style={{ color: (reportData.net_profit || 0) >= 0 ? 'var(--accent-cyan)' : 'var(--accent-red)' }}>
                   {currencySymbol}{parseFloat(reportData.net_profit || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -217,10 +219,10 @@ const FinancialStatements = () => {
               {/* Assets Section */}
               <div>
                 <h4 style={{ color: 'var(--accent-cyan)', textTransform: 'uppercase', fontSize: '12.5px', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '12px', borderBottom: '1px solid var(--border)', paddingBottom: '6px' }}>
-                  Assets (Debit Balances)
+                  {_t("Assets (Debit Balances)")}
                 </h4>
                 {!reportData.assets || reportData.assets.length === 0 ? (
-                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>No asset accounts mapped.</div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>{_t("No asset accounts mapped.")}</div>
                 ) : reportData.assets.map((asset, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', fontSize: '13.5px' }}>
                     <span style={{ color: 'var(--text-primary)' }}>{asset.code} - {asset.name}</span>
@@ -228,7 +230,7 @@ const FinancialStatements = () => {
                   </div>
                 ))}
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', fontWeight: 800, fontSize: '14px', borderTop: '1px solid var(--border)', marginTop: '8px' }}>
-                  <span style={{ color: 'var(--text-white)' }}>TOTAL ASSETS</span>
+                  <span style={{ color: 'var(--text-white)' }}>{_t("TOTAL ASSETS")}</span>
                   <span style={{ color: 'var(--accent-cyan)' }}>{currencySymbol}{parseFloat(reportData.total_assets || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
@@ -236,10 +238,10 @@ const FinancialStatements = () => {
               {/* Liabilities Section */}
               <div>
                 <h4 style={{ color: 'var(--accent-red)', textTransform: 'uppercase', fontSize: '12.5px', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '12px', borderBottom: '1px solid var(--border)', paddingBottom: '6px' }}>
-                  Liabilities (Credit Balances)
+                  {_t("Liabilities (Credit Balances)")}
                 </h4>
                 {!reportData.liabilities || reportData.liabilities.length === 0 ? (
-                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>No liability accounts mapped.</div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>{_t("No liability accounts mapped.")}</div>
                 ) : reportData.liabilities.map((liab, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', fontSize: '13.5px' }}>
                     <span style={{ color: 'var(--text-primary)' }}>{liab.code} - {liab.name}</span>
@@ -247,7 +249,7 @@ const FinancialStatements = () => {
                   </div>
                 ))}
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', fontWeight: 700, fontSize: '13.5px', borderTop: '1px solid var(--border)', marginTop: '8px' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Total Liabilities</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>{_t("Total Liabilities")}</span>
                   <span style={{ color: 'var(--text-white)' }}>{currencySymbol}{parseFloat(reportData.total_liabilities || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
@@ -255,10 +257,10 @@ const FinancialStatements = () => {
               {/* Equity Section */}
               <div>
                 <h4 style={{ color: 'var(--accent-blue)', textTransform: 'uppercase', fontSize: '12.5px', fontWeight: 700, letterSpacing: '0.05em', marginBottom: '12px', borderBottom: '1px solid var(--border)', paddingBottom: '6px' }}>
-                  Equity
+                  {_t("Equity")}
                 </h4>
                 {!reportData.equity || reportData.equity.length === 0 ? (
-                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>No equity accounts mapped.</div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', paddingLeft: '16px' }}>{_t("No equity accounts mapped.")}</div>
                 ) : reportData.equity.map((eq, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 16px', fontSize: '13.5px' }}>
                     <span style={{ color: 'var(--text-primary)' }}>{eq.code} - {eq.name}</span>
@@ -266,7 +268,7 @@ const FinancialStatements = () => {
                   </div>
                 ))}
                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', fontWeight: 700, fontSize: '13.5px', borderTop: '1px solid var(--border)', marginTop: '8px' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Total Equity</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>{_t("Total Equity")}</span>
                   <span style={{ color: 'var(--text-white)' }}>{currencySymbol}{parseFloat(reportData.total_equity || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                 </div>
               </div>
@@ -286,7 +288,7 @@ const FinancialStatements = () => {
               }}>
                 <span style={{ color: 'var(--text-white)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Landmark size={18} style={{ color: 'var(--accent-blue)' }} />
-                  TOTAL LIABILITIES & EQUITY
+                  {_t("TOTAL LIABILITIES & EQUITY")}
                 </span>
                 <span style={{ color: 'var(--accent-blue)' }}>
                   {currencySymbol}{parseFloat(reportData.total_liabilities_and_equity || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -320,18 +322,18 @@ const FinancialStatements = () => {
                 <table className="leads-table">
                   <thead>
                     <tr>
-                      <th>Account Code</th>
-                      <th>Account Name</th>
-                      <th>Type</th>
-                      <th style={{ textAlign: 'right', width: '150px' }}>Debit Amount</th>
-                      <th style={{ textAlign: 'right', width: '150px' }}>Credit Amount</th>
+                      <th>{_t("Account Code")}</th>
+                      <th>{_t("Account Name")}</th>
+                      <th>{_t("Type")}</th>
+                      <th style={{ textAlign: 'right', width: '150px' }}>{_t("Debit Amount")}</th>
+                      <th style={{ textAlign: 'right', width: '150px' }}>{_t("Credit Amount")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {!reportData.lines || reportData.lines.length === 0 ? (
                       <tr>
                         <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
-                          No accounts have ledger activity this period.
+                          {_t("No accounts have ledger activity this period.")}
                         </td>
                       </tr>
                     ) : reportData.lines.map((line, idx) => (
@@ -348,7 +350,7 @@ const FinancialStatements = () => {
                       </tr>
                     ))}
                     <tr style={{ background: 'rgba(255, 255, 255, 0.02)', fontWeight: 800 }}>
-                      <td colSpan="3" style={{ fontSize: '13.5px', color: 'var(--text-white)' }}>Grand Balanced Total</td>
+                      <td colSpan="3" style={{ fontSize: '13.5px', color: 'var(--text-white)' }}>{_t("Grand Balanced Total")}</td>
                       <td style={{ fontSize: '13.5px', textAlign: 'right', color: 'var(--accent-cyan)' }}>
                         {currencySymbol}{parseFloat(reportData.total_debit || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>

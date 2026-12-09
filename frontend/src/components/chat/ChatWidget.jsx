@@ -2,8 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MessageSquare, X, Send, UserCircle, Search, Minimize2, Maximize2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { apiBaseUrl } from '../../utils/env';
+import { useI18n } from '../../i18n/I18nContext';
 
 const ChatWidget = () => {
+  const { t: _t } = useI18n();
   const { user: currentUser } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
@@ -173,7 +175,7 @@ const ChatWidget = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <MessageSquare size={18} />
           <span style={{ fontWeight: 600, fontSize: '14px' }}>
-            {activeChatUser ? `Chat: ${activeChatUser.first_name}` : 'Internal Chat'}
+            {activeChatUser ? `Chat: ${activeChatUser.first_name}` : _t("Internal Chat")}
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -229,7 +231,7 @@ const ChatWidget = () => {
               <div style={{ flex: 1, padding: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', background: 'var(--bg-main)' }}>
                 {messages.length === 0 && (
                   <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px', marginTop: '20px' }}>
-                    No messages yet. Send a message to start the conversation!
+                    {_t("No messages yet. Send a message to start the conversation!")}
                   </div>
                 )}
                 {messages.map(msg => {
@@ -260,7 +262,7 @@ const ChatWidget = () => {
                 <form onSubmit={handleSendMessage} style={{ display: 'flex', gap: '8px' }}>
                   <input 
                     type="text" 
-                    placeholder="Type a message..." 
+                    placeholder={_t("Type a message...")} 
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     style={{ 
@@ -300,7 +302,7 @@ const ChatWidget = () => {
                   <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                   <input 
                     type="text" 
-                    placeholder="Search contacts..." 
+                    placeholder={_t("Search contacts...")} 
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     style={{ 
@@ -319,7 +321,7 @@ const ChatWidget = () => {
               <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', background: 'var(--bg-main)' }}>
                 {filteredContacts.length === 0 ? (
                   <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
-                    No contacts found.
+                    {_t("No contacts found.")}
                   </div>
                 ) : (
                   filteredContacts.map(contact => (
