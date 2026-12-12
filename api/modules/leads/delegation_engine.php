@@ -63,19 +63,25 @@ function getEligibleDelegationAgents($pdo, $tenant_id, $settings = null) {
     if (!empty($eligibleIds)) {
         $placeholders = implode(',', array_fill(0, count($eligibleIds), '?'));
         $stmt = $pdo->prepare("
-            SELECT id, first_name, last_name, email, role 
-            FROM users 
-            WHERE tenant_id = ? AND id IN ($placeholders)
-            ORDER BY id ASC
+            SELECT u.id, u.first_name, u.last_name, u.email, u.role 
+            FROM users u
+            WHERE u.tenant_id = ?
+              AND COALESCE(u.is_active, 1) = 1
+              AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+              AND u.id IN ($placeholders)
+            ORDER BY u.id ASC
         ");
         $params = array_merge([$tenant_id], $eligibleIds);
         $stmt->execute($params);
     } else {
         $stmt = $pdo->prepare("
-            SELECT id, first_name, last_name, email, role 
-            FROM users 
-            WHERE tenant_id = ? AND role IN ('Sales Associate', 'Manager', 'Admin')
-            ORDER BY id ASC
+            SELECT u.id, u.first_name, u.last_name, u.email, u.role 
+            FROM users u
+            WHERE u.tenant_id = ?
+              AND COALESCE(u.is_active, 1) = 1
+              AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+              AND (u.role IN ('Admin', 'Superadmin') OR EXISTS (SELECT 1 FROM user_apps ua WHERE ua.user_id = u.id AND ua.app_id = 'crm'))
+            ORDER BY u.id ASC
         ");
         $stmt->execute([$tenant_id]);
     }

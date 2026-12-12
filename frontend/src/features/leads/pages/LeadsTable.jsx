@@ -20,6 +20,7 @@ import LeadConvertModal from '../components/LeadConvertModal';
 import UnifiedLeadTimeline from '../components/UnifiedLeadTimeline';
 import AdvancedFilterBuilder, { DEFAULT_FILTER_STATE, matchesAdvancedFilters } from '../components/AdvancedFilterBuilder';
 import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
+import { filterCrmRepUsers } from '../../../utils/roles.js';
 import { cn } from '../../../utils/cn';
 import {
   Card,
@@ -215,13 +216,13 @@ const LeadsTable = () => {
       });
   };
 
-  // Fetch agents list dynamically from users table
+  // Fetch agents list dynamically from active CRM-enabled users
   const fetchAgents = () => {
     crmFetch(`${apiBaseUrl}/users`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data) {
-          const names = data.data.map(u => `${u.first_name} ${u.last_name}`);
+          const names = filterCrmRepUsers(data.data).map(u => `${u.first_name || ''} ${u.last_name || ''}`.trim()).filter(Boolean);
           setAgentsList(['Unassigned', ...new Set(names)]);
         }
       })

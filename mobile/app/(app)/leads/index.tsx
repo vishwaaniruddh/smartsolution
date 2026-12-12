@@ -5,11 +5,10 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
+  Linking,
 } from 'react-native';
 import Svg, { Path, Circle, Line, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
-  Users,
-  IndianRupee,
   TrendingUp,
   Target,
   Award,
@@ -17,21 +16,24 @@ import {
   Download,
   RefreshCw,
   ArrowRight,
-  Percent,
+  Phone,
+  SquarePen,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { apiFetch } from '../../../src/api/client';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useTheme } from '../../../src/context/ThemeContext';
-import { Card, KpiCard, Badge, Button, SegmentedControl } from '../../../src/components/ui/Primitives';
+import { Card, Badge, Button, SearchBar } from '../../../src/components/ui/Primitives';
 import { QuotaWidget } from '../../../src/components/leads/QuotaWidget';
 import {
   PIPELINE_STAGES,
   STAGE_WIN_PROBABILITY,
   normalizeStage,
+  getStageTone,
   getLeadValue,
   formatMoney,
   buildLeadsCsv,
+  subscribeLeadSaved,
 } from '../../../src/constants/leads';
 import { exportCsvContent } from '../../../src/utils/feedback';
 import { useI18n } from '../../../src/i18n/I18nContext';
@@ -50,8 +52,9 @@ export default function LeadsDashboardScreen() {
   const [leads, setLeads] = useState<any[]>([]);
   const [activities, setActivities] = useState<any[]>([]);
   const [timeRange, setTimeRange] = useState<TimeRange>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showQuota, setShowQuota] = useState(false);
-  const [chartMetric, setChartMetric] = useState<ChartMetric>('revenue');
+  const [chartMetric] = useState<ChartMetric>('revenue');
   const [repSort, setRepSort] = useState<RepSortKey>('revenue');
   const [loading, setLoading] = useState(true);
 
@@ -75,8 +78,10 @@ export default function LeadsDashboardScreen() {
     loadData();
   }, [loadData]);
 
+  useEffect(() => subscribeLeadSaved(loadData), [loadData]);
+
   const scopedLeads = useMemo(() => {
-    if (timeRange === 'all') return leads;
+    const q = searchQuery.trim().toLowerCase();
     const now = new Date();
     let cutoff = new Date(0);
     if (timeRange === '30d') cutoff = new Date(now.getTime() - 30 * 86400000);
@@ -85,11 +90,17 @@ export default function LeadsDashboardScreen() {
     else if (timeRange === 'ytd') cutoff = new Date(now.getFullYear(), 0, 1);
 
     return leads.filter((l) => {
-      if (!l.created_at) return false;
-      const d = new Date(String(l.created_at).replace(' ', 'T'));
-      return !isNaN(d.getTime()) && d >= cutoff;
+      if (timeRange !== 'all') {
+        if (!l.created_at) return false;
+        const d = new Date(String(l.created_at).replace(' ', 'T'));
+        if (isNaN(d.getTime()) || d < cutoff) return false;
+      }
+      if (!q) return true;
+      return `${l.name || ''} ${l.company || ''} ${l.agent || ''} ${l.status || ''} ${l.source || ''}`
+        .toLowerCase()
+        .includes(q);
     });
-  }, [leads, timeRange]);
+  }, [leads, timeRange, searchQuery]);
 
   const metrics = useMemo(() => {
     let totalPipeline = 0;
@@ -201,8 +212,17 @@ export default function LeadsDashboardScreen() {
     [scopedLeads]
   );
 
+  const highValueLeads = useMemo(
+    () =>
+      [...scopedLeads]
+        .filter((l) => normalizeStage(l.status) !== 'Lost')
+        .sort((a, b) => getLeadValue(b) - getLeadValue(a))
+        .slice(0, 3),
+    [scopedLeads]
+  );
+
   const chartW = 300;
-  const chartH = 108;
+  const chartH = 104;
 
   // SVG chart coordinates
   const chartPoints = useMemo(() => {
@@ -210,8 +230,8 @@ export default function LeadsDashboardScreen() {
     const max = Math.max(1, ...vals);
     return vals
       .map((v, i) => {
-        const x = 16 + (i * (chartW - 32)) / Math.max(1, vals.length - 1);
-        const y = chartH - 14 - (v / max) * (chartH - 28);
+        const x = 14 + (i * (chartW - 28)) / Math.max(1, vals.length - 1);
+        const y = chartH - 14 - (v / max) * (chartH - 26);
         return { x, y, val: v, label: monthlySeries[i].label };
       });
   }, [monthlySeries, chartMetric]);
@@ -219,202 +239,336 @@ export default function LeadsDashboardScreen() {
   const chartLinePath = chartPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   const chartAreaPath =
     chartPoints.length > 0
-      ? `${chartLinePath} L ${chartPoints[chartPoints.length - 1].x.toFixed(1)} ${chartH - 14} L ${chartPoints[0].x.toFixed(1)} ${chartH - 14} Z`
+      ? `${chartLinePath} L ${chartPoints[chartPoints.length - 1].x.toFixed(1)} ${chartH - 12} L ${chartPoints[0].x.toFixed(1)} ${chartH - 12} Z`
       : '';
-  const chartStrokeColor =
-    chartMetric === 'revenue' ? colors.success : chartMetric === 'pipeline' ? colors.accent : colors.purple;
+
   const stageColorMap: Record<string, string> = {
-    New: colors.info,
-    Contacted: colors.warning,
-    Qualified: colors.purple,
-    Proposal: colors.accent,
-    Closed: colors.success,
+    New: '#CBD5E1',
+    Contacted: '#52525B',
+    Qualified: '#1D4ED8',
+    Closed: '#18181B',
     Lost: colors.danger,
   };
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 28 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, gap: 14, paddingBottom: 88 }}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={loadData} />}
     >
-      {/* Executive Toolbar */}
-      <View style={{ gap: 10 }}>
-        <SegmentedControl
-          value={timeRange}
-          onChange={setTimeRange}
-          options={[
+      {/* Row 1: Floating Capsule Timeframe Pills (30D / 90D / 6M / YTD / All) */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {(
+          [
             { key: '30d', label: '30D' },
             { key: '90d', label: '90D' },
             { key: '6m', label: '6M' },
             { key: 'ytd', label: 'YTD' },
             { key: 'all', label: 'All' },
-          ]}
-        />
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <Button
-            title={_t("Quota Pacing")}
-            variant={showQuota ? 'primary' : 'outline'}
-            style={{ flex: 1, height: 36, paddingHorizontal: 10 }}
-            icon={<Target size={14} color={showQuota ? colors.primaryText : colors.accent} />}
-            onPress={() => setShowQuota((v) => !v)}
-          />
-          <Button
-            title={_t("Export CSV")}
-            variant="outline"
-            style={{ height: 36, paddingHorizontal: 12 }}
-            icon={<Download size={14} color={colors.text} />}
-            onPress={() => exportCsvContent(`crm-dashboard-${timeRange}.csv`, buildLeadsCsv(scopedLeads))}
-          />
-          <TouchableOpacity
-            onPress={loadData}
-            activeOpacity={0.75}
+          ] as { key: TimeRange; label: string }[]
+        ).map((opt) => {
+          const active = timeRange === opt.key;
+          return (
+            <TouchableOpacity
+              key={opt.key}
+              activeOpacity={0.8}
+              onPress={() => setTimeRange(opt.key)}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 7,
+                borderRadius: 999,
+                backgroundColor: active ? colors.primary : colors.card,
+                borderWidth: 1,
+                borderColor: active ? colors.primary : colors.border,
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? colors.primaryText : colors.textMuted }}>
+                {_t(opt.label)}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Row 2: Crisp Voice Search Bar (Left Search Icon + Input + Right Blue Mic) */}
+      <SearchBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder={_t("Search leads, deals, or accounts...")}
+        speechFieldId="crm-dashboard-search"
+      />
+
+      {/* Card 1: Stitch WON REVENUE Hero Bento Card + Smooth Cobalt Curve + 2x2 Matrix */}
+      <Card style={{ gap: 10, padding: 18, borderRadius: 16 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', color: colors.textSubtle }}>
+            {_t("WON REVENUE")}
+          </Text>
+          <View
             style={{
-              height: 36,
-              width: 36,
-              borderRadius: 10,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.card,
+              flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
+              gap: 4,
+              paddingHorizontal: 9,
+              paddingVertical: 3.5,
+              borderRadius: 999,
+              backgroundColor: colors.accentBg,
+              borderWidth: 1,
+              borderColor: colors.accentBorder,
             }}
           >
-            <RefreshCw size={15} color={colors.text} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* 6 Executive KPIs */}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <KpiCard
-          label={_t("Total Pipeline")}
-          value={formatMoney(metrics.totalPipeline, currency)}
-          subtitle={`${metrics.totalLeads} active leads →`}
-          tone="accent"
-          icon={<Users size={15} color={colors.accent} />}
-          onPress={() => router.push('/(app)/leads/leads')}
-        />
-        <KpiCard
-          label={_t("Closed Revenue")}
-          value={formatMoney(metrics.wonRevenue, currency)}
-          subtitle={`${metrics.wonCount} won deals →`}
-          tone="success"
-          icon={<IndianRupee size={15} color={colors.success} />}
-          onPress={() => router.push('/(app)/leads/sales')}
-        />
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <KpiCard
-          label={_t("Win Conversion")}
-          value={`${metrics.winRate}%`}
-          badge={metrics.winRate >= 40 ? _t("Healthy") : _t("Monitor")}
-          progress={metrics.winRate}
-          tone={metrics.winRate >= 40 ? 'success' : 'info'}
-          icon={<Percent size={15} color={metrics.winRate >= 40 ? colors.success : colors.info} />}
-        />
-        <KpiCard
-          label={_t("Weighted Forecast")}
-          value={formatMoney(metrics.weightedForecast, currency)}
-          subtitle={_t("Probability adjusted")}
-          tone="warning"
-          icon={<TrendingUp size={15} color={colors.warning} />}
-          onPress={() => router.push('/(app)/leads/pipeline')}
-        />
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <KpiCard
-          label={_t("Avg Deal (ACV)")}
-          value={formatMoney(metrics.acv, currency)}
-          subtitle={_t("Per closed contract")}
-          tone="purple"
-          icon={<Award size={15} color={colors.purple} />}
-        />
-        <KpiCard
-          label={_t("In-Flight Cash")}
-          value={formatMoney(metrics.openPipeline, currency)}
-          subtitle={_t("Open opportunities")}
-          tone="info"
-          icon={<Activity size={15} color={colors.info} />}
-        />
-      </View>
-
-      {/* Collapsible Quota Pacing Widget */}
-      {showQuota ? <QuotaWidget /> : null}
-
-      {/* Interactive Trend Chart */}
-      <Card style={{ gap: 12 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
-            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{_t("6-Month Trajectory")}</Text>
-            <Text style={{ fontSize: 11, color: colors.textSubtle }}>{_t("Monthly deal & revenue velocity")}</Text>
+            <TrendingUp size={11} color={colors.accent} />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.accent }}>
+              {metrics.winRate}% {_t("Win Rate")}
+            </Text>
           </View>
-          <Badge label={chartMetric === 'revenue' ? _t("Revenue") : chartMetric === 'pipeline' ? 'Pipeline' : 'Deals'} tone={chartMetric === 'revenue' ? 'success' : chartMetric === 'pipeline' ? 'accent' : 'purple'} />
         </View>
-        <SegmentedControl
-          value={chartMetric}
-          onChange={setChartMetric}
-          options={[
-            { key: 'revenue', label: 'Won' },
-            { key: 'pipeline', label: 'Volume' },
-            { key: 'deals', label: 'Deals' },
-          ]}
-        />
+
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ fontSize: 32, fontWeight: '800', color: colors.text, letterSpacing: -1, fontVariant: ['tabular-nums'] }}>
+            {formatMoney(metrics.wonRevenue, currency)}
+          </Text>
+          <Text style={{ fontSize: 12.5, color: colors.textMuted, fontWeight: '500' }}>
+            {metrics.wonCount} {_t("Closed Deals")}
+          </Text>
+        </View>
+
         <Svg width="100%" height={chartH} viewBox={`0 0 ${chartW} ${chartH}`}>
           <Defs>
             <LinearGradient id="crmChartGrad" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor={chartStrokeColor} stopOpacity="0.28" />
-              <Stop offset="100%" stopColor={chartStrokeColor} stopOpacity="0.0" />
+              <Stop offset="0%" stopColor={colors.accent} stopOpacity="0.22" />
+              <Stop offset="100%" stopColor={colors.accent} stopOpacity="0.0" />
             </LinearGradient>
           </Defs>
-          <Line x1={12} y1={chartH - 14} x2={chartW - 12} y2={chartH - 14} stroke={colors.border} strokeWidth={1} />
-          <Line x1={12} y1={chartH / 2} x2={chartW - 12} y2={chartH / 2} stroke={colors.border} strokeDasharray="3 3" strokeWidth={0.9} />
-          <Line x1={12} y1={14} x2={chartW - 12} y2={14} stroke={colors.border} strokeDasharray="3 3" strokeWidth={0.9} />
+          <Line x1={12} y1={chartH - 12} x2={chartW - 12} y2={chartH - 12} stroke={colors.borderSubtle} strokeDasharray="3 3" strokeWidth={1} />
           {chartAreaPath ? <Path d={chartAreaPath} fill="url(#crmChartGrad)" /> : null}
           {chartLinePath ? (
-            <Path d={chartLinePath} fill="none" stroke={chartStrokeColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={chartLinePath} fill="none" stroke={colors.accent} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
           ) : null}
-          {chartPoints.map((p, idx) => (
-            <Circle key={idx} cx={p.x} cy={p.y} r="4" fill={colors.card} stroke={chartStrokeColor} strokeWidth={2.2} />
-          ))}
+          {chartPoints.length > 0 ? (
+            <Circle
+              cx={chartPoints[chartPoints.length - 1].x}
+              cy={chartPoints[chartPoints.length - 1].y}
+              r="4.5"
+              fill={colors.accent}
+              stroke={colors.card}
+              strokeWidth={1.8}
+            />
+          ) : null}
         </Svg>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
-          {chartPoints.map((p, idx) => (
-            <View key={idx} style={{ alignItems: 'center', gap: 2 }}>
-              <Text style={{ fontSize: 10, fontWeight: '600', color: colors.textSubtle }}>{p.label}</Text>
-              <Text style={{ fontSize: 10.5, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] }}>
-                {chartMetric === 'deals' ? p.val : formatMoney(p.val, currency)}
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+          {chartPoints.map((p, idx) => {
+            const isLatest = idx === chartPoints.length - 1;
+            return (
+              <Text
+                key={idx}
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: isLatest ? '800' : '600',
+                  color: isLatest ? colors.accent : colors.textSubtle,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.4,
+                }}
+              >
+                {p.label}
+              </Text>
+            );
+          })}
+        </View>
+
+        {/* Clean 2x2 Hairline Metric Matrix (matches Stitch 03) */}
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: 12, marginTop: 2 }}>
+          <View style={{ flexDirection: 'row' }}>
+            <TouchableOpacity
+              onPress={() => router.push('/(app)/leads/leads')}
+              style={{ flex: 1, paddingRight: 10, paddingBottom: 10, borderRightWidth: 1, borderRightColor: colors.borderSubtle }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.65, textTransform: 'uppercase', color: colors.textSubtle }}>
+                {_t("Total Pipeline")}
+              </Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginTop: 3, fontVariant: ['tabular-nums'] }}>
+                {formatMoney(metrics.totalPipeline, currency)}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push('/(app)/leads/pipeline')}
+              style={{ flex: 1, paddingLeft: 14, paddingBottom: 10 }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.65, textTransform: 'uppercase', color: colors.textSubtle }}>
+                {_t("Weighted Forecast")}
+              </Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginTop: 3, fontVariant: ['tabular-nums'] }}>
+                {formatMoney(metrics.weightedForecast, currency)}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
+            <View style={{ flex: 1, paddingRight: 10, paddingTop: 10, borderRightWidth: 1, borderRightColor: colors.borderSubtle }}>
+              <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.65, textTransform: 'uppercase', color: colors.textSubtle }}>
+                {_t("Win Conversion")}
+              </Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.accent, marginTop: 3, fontVariant: ['tabular-nums'] }}>
+                {metrics.winRate}%
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => router.push('/(app)/leads/leads')}
+              style={{ flex: 1, paddingLeft: 14, paddingTop: 10 }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.65, textTransform: 'uppercase', color: colors.textSubtle }}>
+                {_t("Active Deals")}
+              </Text>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginTop: 3, fontVariant: ['tabular-nums'] }}>
+                {metrics.totalLeads}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Card>
+
+      {/* Card 2: Compact PIPELINE STAGES Bar + Dot Legend */}
+      <Card style={{ gap: 10, padding: 16, borderRadius: 16 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', color: colors.textSubtle }}>
+            {_t("Pipeline Stages")}
+          </Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] }}>
+            {metrics.totalLeads} {_t("Deals")}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', height: 10, borderRadius: 6, overflow: 'hidden', backgroundColor: colors.cardMuted, gap: 2 }}>
+          {stageFunnel.filter((s) => s.count > 0).map((s) => (
+            <View key={s.stage} style={{ flex: Math.max(1, s.count), backgroundColor: stageColorMap[s.stage] || colors.accent }} />
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 2 }}>
+          {stageFunnel.slice(0, 5).map((s) => (
+            <View key={s.stage} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: stageColorMap[s.stage] || colors.accent }} />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
+                {s.stage === 'Closed' ? _t('Won') : s.stage}
               </Text>
             </View>
           ))}
         </View>
       </Card>
 
-      {/* Pipeline Stage Funnel */}
-      <Card style={{ gap: 12 }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{_t("Pipeline Stage Funnel")}</Text>
-        {stageFunnel.map((s) => {
-          const barColor = stageColorMap[s.stage] || colors.accent;
-          return (
-            <View key={s.stage} style={{ gap: 5 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: barColor }} />
-                  <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.text }}>
-                    {s.stage} ({s.count})
+      {/* Section 3: HIGH-VALUE LEADS */}
+      <View style={{ gap: 10, paddingTop: 2 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase', color: colors.textMuted }}>
+            {_t("High-Value Leads")}
+          </Text>
+          <TouchableOpacity onPress={() => router.push('/(app)/leads/leads')}>
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.accent }}>
+              {_t("View all")}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {highValueLeads.length === 0 ? (
+          <Card style={{ padding: 16 }}>
+            <Text style={{ fontSize: 12.5, color: colors.textMuted }}>{_t("No matching leads.")}</Text>
+          </Card>
+        ) : (
+          highValueLeads.map((l, idx) => {
+            const ownerName = l.agent || 'Unassigned';
+            const ownerInitials = ownerName
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((w: string) => w[0] || '')
+              .join('')
+              .toUpperCase() || 'U';
+            const stage = normalizeStage(l.status);
+            return (
+              <Card key={l.id || idx} accentColor={idx === 0 ? colors.accent : undefined} style={{ gap: 10, padding: 15, borderRadius: 14 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                      <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text, letterSpacing: -0.2 }} numberOfLines={1}>
+                        {l.name || l.company || 'Lead'}
+                      </Text>
+                      <Badge label={stage} tone={getStageTone(stage)} />
+                    </View>
+                    <Text style={{ fontSize: 12, color: colors.textMuted }} numberOfLines={1}>
+                      {l.company || l.source || 'Direct'} • {l.status || stage}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] }}>
+                    {formatMoney(getLeadValue(l), currency)}
                   </Text>
                 </View>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted, fontVariant: ['tabular-nums'] }}>
-                  {formatMoney(s.value, currency)} • {s.pct}%
-                </Text>
-              </View>
-              <View style={{ height: 7, borderRadius: 999, backgroundColor: colors.cardMuted, overflow: 'hidden' }}>
-                <View style={{ width: `${Math.max(4, s.pct)}%`, height: '100%', borderRadius: 999, backgroundColor: barColor }} />
-              </View>
-            </View>
-          );
-        })}
-      </Card>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.cardMuted, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted }}>{ownerInitials}</Text>
+                    </View>
+                    <Text style={{ fontSize: 12, color: colors.textMuted, fontWeight: '500' }} numberOfLines={1}>
+                      {ownerName} • {String(l.created_at || '').slice(0, 10) || _t('Recent')}
+                    </Text>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {l.phone ? (
+                      <TouchableOpacity
+                        onPress={() => void Linking.openURL(`tel:${l.phone}`)}
+                        style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.cardMuted, alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <Phone size={14} color={colors.text} />
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      onPress={() => router.push('/(app)/leads/leads')}
+                      style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: colors.cardMuted, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <SquarePen size={14} color={colors.text} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </Card>
+            );
+          })
+        )}
+      </View>
+
+      {/* Compact Tools Strip & Quota Toggle (below Stitch core fold) */}
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingTop: 4 }}>
+        <Button
+          title={_t("Quota Pacing")}
+          variant={showQuota ? 'primary' : 'outline'}
+          style={{ flex: 1, height: 36, paddingHorizontal: 10 }}
+          icon={<Target size={14} color={showQuota ? colors.primaryText : colors.accent} />}
+          onPress={() => setShowQuota((v) => !v)}
+        />
+        <Button
+          title={_t("Export CSV")}
+          variant="outline"
+          style={{ height: 36, paddingHorizontal: 12 }}
+          icon={<Download size={14} color={colors.text} />}
+          onPress={() => exportCsvContent(`crm-dashboard-${timeRange}.csv`, buildLeadsCsv(scopedLeads))}
+        />
+        <TouchableOpacity
+          onPress={loadData}
+          activeOpacity={0.75}
+          style={{
+            height: 36,
+            width: 36,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.card,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <RefreshCw size={15} color={colors.text} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Collapsible Quota Pacing Widget */}
+      {showQuota ? <QuotaWidget /> : null}
 
       {/* Source ROI Breakdown */}
       <Card style={{ gap: 8 }}>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { basePath, apiBaseUrl } from '../../utils/env.js';
+import { isManagementRole, isStaffRole } from '../../utils/roles.js';
 import { initSocket, disconnectSocket } from '../../utils/socket.js';
 import CallWidget from '../chat/CallWidget.jsx';
 import { useAuth } from '../../context/AuthContext';
@@ -8,8 +9,8 @@ import {
   LayoutDashboard, Users, GitBranch, UserCircle, BarChart3,
   Settings, UserCheck, CheckSquare, IndianRupee, Building, LogOut, Menu, ChevronDown, ChevronRight, Shield, LayoutGrid,
   Clock, CalendarDays, Wallet, CalendarHeart, Warehouse, Truck, Package, ClipboardList, History, Upload, UserPlus, ShoppingBag, Laptop,
-  Receipt, Headphones, Ticket, MessageSquare, MessageCircle, Scale, Video, Mail, Phone, Send, Database, Zap, GitMerge,
-  Sliders, Tag, Globe, ShieldAlert, Code2, Trophy, Bot, Timer, Briefcase, MapPin
+  Receipt, Headphones, Ticket, MessageSquare, MessageCircle, Scale, Video, Mail, Phone, Send, Zap, GitMerge,
+  Sliders, Tag, Globe, ShieldAlert, Code2, Trophy, Bot, Timer, Briefcase, MapPin, Smartphone
 } from 'lucide-react';
 import { useSettings } from '../SettingsContext';
 import { useI18n } from '../../i18n/I18nContext';
@@ -74,17 +75,17 @@ const saNavItems = [
 const superadminNavItems = [
   { isHeader: true, label: 'Tenant Management' },
   { to: '/superadmin/tenants', icon: Building, label: 'Tenants' },
-  { to: '/superadmin/users', icon: UserCheck, label: 'Tenant Users' },
+  { to: '/superadmin/users', icon: UserCheck, label: 'Users' },
   { to: '/superadmin/apps', icon: LayoutGrid, label: 'Apps & Licenses' },
 
   { isHeader: true, label: 'Analytics & Tools' },
   { to: '/superadmin/analytics', icon: BarChart3, label: 'Tenant Analytics' },
   { to: '/superadmin/comparison', icon: Scale, label: 'CRM Benchmarks' },
-  { to: '/superadmin/db-sync', icon: Database, label: 'Database Sync' },
   { to: '/superadmin/contacts', icon: Users, label: 'Global Directory' },
 
   { isHeader: true, label: 'System' },
   { to: '/tracking', icon: MapPin, label: 'Live Location Map' },
+  { to: '/superadmin/app-releases', icon: Smartphone, label: 'Mobile App Updates' },
   { to: '/settings', icon: Settings, label: 'System Settings' }
 ];
 
@@ -328,7 +329,7 @@ const AppShell = () => {
             ? 'messaging'
             : (location.pathname.startsWith('/feature/leads') ? 'crm' : (localStorage.getItem('crm_active_app') || 'crm'))))));
 
-  const isHRMSAdmin = ['Admin', 'Manager', 'Superadmin'].includes(activeRole);
+  const isHRMSAdmin = isManagementRole(activeRole);
 
   const currentNavItems = activeRole === 'Superadmin'
     ? superadminNavItems
@@ -342,7 +343,7 @@ const AppShell = () => {
             ? servicedeskNavItems
             : (activeApp === 'messaging'
               ? messagingNavItems
-              : (activeRole === 'Sales Associate' ? saNavItems : adminNavItems))))));
+              : (isStaffRole(activeRole) ? saNavItems : adminNavItems))))));
 
   const getHeaderTitle = () => {
     const path = location.pathname;
@@ -396,12 +397,12 @@ const AppShell = () => {
     
     // Superadmin Routes
     if (path === '/superadmin/tenants') return 'Tenant Management';
-    if (path === '/superadmin/users') return 'Tenant Users';
+    if (path === '/superadmin/users') return 'Users';
     if (path === '/superadmin/analytics') return 'Tenant Analytics';
     if (path === '/superadmin/comparison') return 'Global CRM Market Comparison';
-    if (path === '/superadmin/db-sync') return 'Database Sync & Schema Comparison';
     if (path === '/superadmin/contacts') return 'Global Directory';
     if (path === '/superadmin/apps') return 'Enterprise App Directory';
+    if (path === '/superadmin/app-releases') return 'Mobile App Updates';
 
     // HRMS Routes
     if (path === '/feature/hrms') return 'HR Dashboard Overview';
@@ -457,6 +458,10 @@ const AppShell = () => {
               src={settings?.logo_url ? `${apiBaseUrl}/${settings.logo_url.replace(/^\/?api\//, '')}` : `${basePath}/bauhaus-logo.svg`} 
               alt="Logo" 
               className="w-full h-full object-contain" 
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = `${basePath}/bauhaus-logo.svg`;
+              }}
             />
           </div>
           <div className="flex flex-col overflow-hidden">

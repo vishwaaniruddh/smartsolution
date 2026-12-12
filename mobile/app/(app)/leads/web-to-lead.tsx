@@ -24,6 +24,7 @@ import { apiFetch, getDefaultApiBaseUrl } from '../../../src/api/client';
 import { useTheme } from '../../../src/context/ThemeContext';
 import { Card, Badge, Button, FieldInput, KpiCard, KeyboardModal } from '../../../src/components/ui/Primitives';
 import { confirmAction, notify, shareTextOrCopy } from '../../../src/utils/feedback';
+import { extractAgentNames, uniqueCleanNames } from '../../../src/constants/leads';
 import { useI18n } from '../../../src/i18n/I18nContext';
 
 const THEME_COLORS = ['#2563eb', '#059669', '#7c3aed', '#d97706', '#dc2626', '#0f172a', '#0891b2'];
@@ -88,14 +89,10 @@ export default function WebToLeadScreen() {
         if (fRes.stats) setStats(fRes.stats);
       }
       if (tRes?.success && Array.isArray(tRes.data)) {
-        setTerritories(tRes.data.map((t: any) => t.name));
+        setTerritories(uniqueCleanNames(tRes.data.map((t: any) => t?.name)));
       }
       if (uRes?.success && Array.isArray(uRes.data)) {
-        setAgents(
-          uRes.data
-            .filter((u: any) => ['Sales Associate', 'Manager', 'Admin'].includes(u.role))
-            .map((u: any) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email)
-        );
+        setAgents(extractAgentNames(uRes.data));
       }
     } catch {
       // ignore

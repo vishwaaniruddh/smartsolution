@@ -44,6 +44,7 @@ export default function SecurityPoliciesTab() {
     enforce_2fa: false,
     single_session_only: true,
     new_device_alert: true,
+    strict_device_lock: true,
     max_failed_attempts: 5,
     lockout_duration_mins: 15
   });
@@ -201,6 +202,35 @@ export default function SecurityPoliciesTab() {
                 type="checkbox"
                 checked={policies.new_device_alert}
                 onChange={(e) => setPolicies({ ...policies, new_device_alert: e.target.checked })}
+                className="h-5 w-5 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          {/* POLICY 3b: Strict Mobile Device Hardware Lock (1 Device per User until Admin Resets) */}
+          <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-indigo-200/90 bg-indigo-50/35 hover:bg-indigo-50/55 transition-colors">
+            <div className="space-y-1.5 pr-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="p-1.5 rounded-lg bg-indigo-100 border border-indigo-200 text-indigo-700">
+                  <Smartphone className="h-4 w-4" />
+                </div>
+                <label htmlFor="strict_device_lock" className="font-semibold text-sm text-neutral-900 cursor-pointer">
+                  {_t("Strict Mobile Device Lock (Block New Phones Until Admin Reset)")}
+                </label>
+                <Badge variant="outline" className="text-[10px] bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold">
+                  {_t("Anti-Credential Sharing")}
+                </Badge>
+              </div>
+              <p className="text-xs text-neutral-600 pl-8 leading-relaxed">
+                {_t("Binds each mobile user account to their first verified smartphone hardware ID. Any sign-in attempt from another phone is strictly blocked and flagged as a security alert until an Admin resets the device binding inside Tracking -> User Info.")}
+              </p>
+            </div>
+            <div className="pt-1">
+              <input
+                id="strict_device_lock"
+                type="checkbox"
+                checked={policies.strict_device_lock !== false}
+                onChange={(e) => setPolicies({ ...policies, strict_device_lock: e.target.checked })}
                 className="h-5 w-5 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
               />
             </div>

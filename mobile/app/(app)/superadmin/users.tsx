@@ -526,7 +526,7 @@ export default function SuperadminTenantUsersScreen() {
                     value={form.password}
                     onChangeText={(v) => setForm((p) => ({ ...p, password: v }))}
                     placeholder={_t("Minimum 6 characters")}
-                    secureTextEntry={!showCreatePass}
+                    enableSpeech={false} secureTextEntry={!showCreatePass}
                     rightSlot={
                       <TouchableOpacity onPress={() => setShowCreatePass((v) => !v)} style={{ paddingHorizontal: 8 }}>
                         {showCreatePass ? <EyeOff size={16} color={colors.textMuted} /> : <Eye size={16} color={colors.textMuted} />}
@@ -660,7 +660,7 @@ export default function SuperadminTenantUsersScreen() {
                   value={newPassword}
                   onChangeText={setNewPassword}
                   placeholder={_t("Enter at least 6 characters")}
-                  secureTextEntry={!showResetPass}
+                  enableSpeech={false} secureTextEntry={!showResetPass}
                   rightSlot={
                     <TouchableOpacity onPress={() => setShowResetPass((v) => !v)} style={{ paddingHorizontal: 8 }}>
                       {showResetPass ? <EyeOff size={16} color={colors.textMuted} /> : <Eye size={16} color={colors.textMuted} />}
@@ -674,7 +674,7 @@ export default function SuperadminTenantUsersScreen() {
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 placeholder={_t("Re-enter new password")}
-                secureTextEntry={!showResetPass}
+                enableSpeech={false} secureTextEntry={!showResetPass}
               />
 
               <Button title={_t("Set Password Now")} onPress={handleResetPw} loading={pwSaving} />

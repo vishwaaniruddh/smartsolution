@@ -761,6 +761,25 @@ app.post('/api/webhook/new-message', (req, res) => {
   return res.json({ success: true });
 });
 
+// Broadcast app update releases & backend header banner notices to connected clients
+app.post('/api/webhook/app-broadcast', (req, res) => {
+  const { event, tenant_id, payload, secret } = req.body || {};
+
+  if (!secret || secret !== WEBHOOK_SECRET) {
+    return res.status(401).json({ success: false, error: 'Unauthorized webhook secret' });
+  }
+
+  const evtName = String(event || 'app:notices-updated');
+  const tid = Number(tenant_id || 0);
+  if (tid > 0) {
+    io.to(`tenant_${tid}`).emit(evtName, payload || {});
+  } else {
+    io.emit(evtName, payload || {});
+  }
+
+  return res.json({ success: true, event: evtName, tenant_id: tid });
+});
+
 // Webhook for marking messages as read
 app.post('/api/webhook/mark-read', (req, res) => {
   const { sender_id, receiver_id, secret } = req.body;
@@ -780,6 +799,25 @@ app.post('/api/webhook/mark-read', (req, res) => {
   });
   
   return res.json({ success: true });
+});
+
+// Broadcast app update releases & backend header banner notices to connected clients
+app.post('/api/webhook/app-broadcast', (req, res) => {
+  const { event, tenant_id, payload, secret } = req.body || {};
+
+  if (!secret || secret !== WEBHOOK_SECRET) {
+    return res.status(401).json({ success: false, error: 'Unauthorized webhook secret' });
+  }
+
+  const evtName = String(event || 'app:notices-updated');
+  const tid = Number(tenant_id || 0);
+  if (tid > 0) {
+    io.to(`tenant_${tid}`).emit(evtName, payload || {});
+  } else {
+    io.emit(evtName, payload || {});
+  }
+
+  return res.json({ success: true, event: evtName, tenant_id: tid });
 });
 
 // Basic Health Check Endpoint

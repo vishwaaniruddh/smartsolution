@@ -12,12 +12,23 @@ import { Card, Badge, FieldInput, KeyboardModal } from './Primitives';
 
 export function LanguageSwitcher({
   variant = 'header',
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   variant?: 'header' | 'pill' | 'card';
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
   const { colors } = useTheme();
   const { language, languageInfo, languages, setLanguage, t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = (val: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(val);
+    onOpenChange?.(val);
+  };
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -39,7 +50,7 @@ export function LanguageSwitcher({
 
   return (
     <>
-      {variant === 'header' ? (
+      {hideTrigger ? null : variant === 'header' ? (
         <TouchableOpacity
           onPress={() => setOpen(true)}
           activeOpacity={0.7}

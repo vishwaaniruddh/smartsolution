@@ -129,6 +129,7 @@ const Tenants = () => {
     enforce_2fa: false,
     single_session_only: true,
     new_device_alert: true,
+    strict_device_lock: true,
     max_failed_attempts: 5,
     lockout_duration_mins: 15
   });
@@ -1730,6 +1731,23 @@ const Tenants = () => {
                         type="checkbox"
                         checked={!!tenantSecurity.single_session_only}
                         onChange={e => setTenantSecurity(prev => ({ ...prev, single_session_only: e.target.checked }))}
+                        className="mt-1 h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
+                      />
+                    </label>
+
+                    <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-indigo-200/80 bg-indigo-50/40 hover:bg-indigo-50/60 cursor-pointer transition-colors">
+                      <div>
+                        <div className="text-xs font-bold text-neutral-900">
+                          {_t("Strict Mobile Device Lock (Block New Phones Until Reset)")}
+                        </div>
+                        <p className="text-[11px] text-neutral-600 mt-0.5 leading-relaxed">
+                          {_t("Bind each user's mobile account to their first smartphone. Any login attempt from another phone is strictly blocked until an Admin resets the device binding.")}
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={tenantSecurity.strict_device_lock !== false}
+                        onChange={e => setTenantSecurity(prev => ({ ...prev, strict_device_lock: e.target.checked }))}
                         className="mt-1 h-4 w-4 rounded border-neutral-300 text-neutral-900 focus:ring-neutral-900 cursor-pointer"
                       />
                     </label>

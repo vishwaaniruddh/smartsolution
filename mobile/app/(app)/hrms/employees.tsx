@@ -228,9 +228,17 @@ export default function HRMSEmployeesScreen() {
             </TouchableOpacity>
 
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1 }}>
                 <Badge label={item.employment_type || 'Full-time'} tone="neutral" />
-                {item.date_of_joining ? <Badge label={`Joined ${item.date_of_joining}`} tone="neutral" /> : null}
+                {item.user_id ? (
+                  Number(item.user_is_active ?? 1) === 0 ? (
+                    <Badge label={_t("Login Disabled")} tone="danger" />
+                  ) : (
+                    <Badge label={`Login: ${item.user_role || 'Employee'}`} tone="info" />
+                  )
+                ) : (
+                  <Badge label={_t("HR Only")} tone="neutral" />
+                )}
               </View>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <Button

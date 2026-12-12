@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { apiBaseUrl } from '../../../utils/env.js';
+import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
 import { useHRMS } from '../context/HRMSContext';
+import { isManagementRole, isStaffRole, ERP_ROLE_OPTIONS, APP_OPTIONS } from '../../../utils/roles.js';
 import {
   Briefcase, Users, Calendar, Plus, Edit3, X, Check, FileText,
   Mail, Phone, Clock, Star, ExternalLink, ChevronRight, UserCheck, Trash2,
@@ -86,7 +87,8 @@ const Recruitment = () => {
     first_name: '', last_name: '', email: '', phone: '', gender: '', dob: '',
     blood_group: '', address: '', department_id: '', designation_id: '',
     date_of_joining: '', employment_type: 'Full-time', status: 'Active',
-    bank_name: '', account_number: '', ifsc_code: '', pan_number: ''
+    bank_name: '', account_number: '', ifsc_code: '', pan_number: '',
+    create_login: true, user_role: 'Employee', user_password: '', assigned_apps: ['hrms']
   });
 
   // Fetch functions
@@ -294,7 +296,11 @@ const Recruitment = () => {
       bank_name: '',
       account_number: '',
       ifsc_code: '',
-      pan_number: ''
+      pan_number: '',
+      create_login: true,
+      user_role: 'Employee',
+      user_password: '',
+      assigned_apps: ['hrms']
     });
     
     setSelectedCandidate(candidate);
@@ -307,16 +313,30 @@ const Recruitment = () => {
       toast.error(_t("First name, last name, and email are required for onboarding."));
       return;
     }
+    if (onboardForm.user_password && onboardForm.user_password.length < 6) {
+      toast.error(_t("Login password must be at least 6 characters long."));
+      return;
+    }
 
-    fetch(`${apiBaseUrl}/hrms/employees`, {
+    crmFetch(`${apiBaseUrl}/hrms/employees`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...onboardForm, tenant_id: tenantId })
+      body: JSON.stringify({
+        ...onboardForm,
+        assigned_apps: onboardForm.assigned_apps?.length ? onboardForm.assigned_apps : ['hrms'],
+        tenant_id: tenantId
+      })
     })
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          toast.success(`Employee created! Code: ${data.emp_code}`);
+          const ua = data.user_account;
+          const pwdHint = ua?.generated_password ? ` | Temp Password: ${ua.generated_password}` : '';
+          toast.success(
+            ua?.created
+              ? `Employee ${data.emp_code} onboarded & Login active (${ua.role})${pwdHint}`
+              : `Employee created! Code: ${data.emp_code}`
+          );
           setShowOnboardModal(false);
           // Update Candidate stage to Hired
           handleUpdateStage(selectedCandidate.id, 'Hired');
@@ -477,7 +497,7 @@ const Recruitment = () => {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> {_t("Refresh")}
           </Button>
 
-          {activeRole !== 'Sales Associate' && (
+          {isManagementRole(activeRole) && (
             <div>
               {activeTab === 'jobs' && (
                 <Button 
@@ -562,7 +582,7 @@ const Recruitment = () => {
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
                       {_t("Create job positions to begin accepting candidates and scheduling rounds.")}
                     </p>
-                    {activeRole !== 'Sales Associate' && (
+                    {isManagementRole(activeRole) && (
                       <Button
                         onClick={() => { setEditingJob(null); setJobForm({ title: '', department_id: '', designation_id: '', description: '', requirements: '', experience_required: '', vacancies: 1, status: 'Open' }); setShowJobModal(true); }}
                         className="mt-2 bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-neutral-100 dark:hover:bg-white dark:text-neutral-900 text-xs font-medium"
@@ -607,7 +627,7 @@ const Recruitment = () => {
                     </p>
                   </CardContent>
 
-                  {activeRole !== 'Sales Associate' && (
+                  {isManagementRole(activeRole) && (
                     <div className="p-3 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/40 flex items-center justify-end gap-2">
                       <Button
                         variant="ghost"
@@ -759,7 +779,7 @@ const Recruitment = () => {
                                 </span>
                               </div>
                             ) : (
-                              activeRole !== 'Sales Associate' && (
+                              isManagementRole(activeRole) && (
                                 <Button 
                                   size="sm"
                                   onClick={() => { setSelectedInterview(int); setFeedbackForm({ rating: 3, feedback: '', status: 'Completed' }); setShowFeedbackModal(true); }}
@@ -1175,7 +1195,7 @@ const Recruitment = () => {
                     value={selectedCandidate.stage} 
                     onChange={e => handleUpdateStage(selectedCandidate.id, e.target.value)}
                     className="w-auto h-8 text-xs font-medium"
-                    disabled={activeRole === 'Sales Associate'}
+                    disabled={isStaffRole(activeRole)}
                   >
                     {stages.map(st => <option key={st} value={st}>{st}</option>)}
                   </Select>
@@ -1266,7 +1286,7 @@ const Recruitment = () => {
             </div>
 
             {/* Actions Footer */}
-            {activeRole !== 'Sales Associate' && (
+            {isManagementRole(activeRole) && (
               <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 flex gap-2 bg-neutral-50/50 dark:bg-neutral-900">
                 <Button 
                   variant="outline"
@@ -1418,6 +1438,67 @@ const Recruitment = () => {
                   <Input value={onboardForm.pan_number} onChange={e => setOnboardForm({ ...onboardForm, pan_number: e.target.value })} />
                 </div>
               </div>
+            </div>
+
+            {/* System Login Access */}
+            <div className="border-t border-neutral-200 dark:border-neutral-800 pt-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 uppercase tracking-wider">{_t("System Login Access")}</h4>
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 dark:text-neutral-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(onboardForm.create_login)}
+                    onChange={e => setOnboardForm({ ...onboardForm, create_login: e.target.checked })}
+                    className="h-4 w-4 rounded border-neutral-300"
+                  />
+                  <span>{_t("Create User Account")}</span>
+                </label>
+              </div>
+              {onboardForm.create_login && (
+                <div className="space-y-2.5 p-3 rounded-lg bg-neutral-50 dark:bg-neutral-900/40 border border-neutral-200 dark:border-neutral-800">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">{_t("Login Role")}</label>
+                      <Select value={onboardForm.user_role} onChange={e => setOnboardForm({ ...onboardForm, user_role: e.target.value })}>
+                        {ERP_ROLE_OPTIONS.map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300">{_t("Initial Password")}</label>
+                      <Input
+                        type="password"
+                        value={onboardForm.user_password}
+                        onChange={e => setOnboardForm({ ...onboardForm, user_password: e.target.value })}
+                        placeholder={_t("Blank = auto-generate")}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {APP_OPTIONS.map(app => {
+                      const active = (onboardForm.assigned_apps || []).includes(app.id);
+                      return (
+                        <button
+                          key={app.id}
+                          type="button"
+                          onClick={() => setOnboardForm(prev => {
+                            const curr = prev.assigned_apps || ['hrms'];
+                            return { ...prev, assigned_apps: active ? curr.filter(a => a !== app.id) : [...curr, app.id] };
+                          })}
+                          className={`px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                            active
+                              ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-900 dark:border-white'
+                              : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700'
+                          }`}
+                        >
+                          {app.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <DialogFooter className="pt-3">

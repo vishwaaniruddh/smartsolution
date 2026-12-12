@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import AppShell from './components/layout/AppShell';
 import { basePath, apiBaseUrl } from './utils/env.js';
+import { isStaffRole } from './utils/roles.js';
 import { NotificationProvider } from './components/NotificationContext';
 import Dashboard from './features/leads/pages/Dashboard';
 import LeadsTable from './features/leads/pages/LeadsTable';
@@ -28,6 +29,7 @@ import Apps from './features/superadmin/pages/Apps';
 import Comparison from './features/superadmin/pages/Comparison';
 import DatabaseSync from './features/superadmin/pages/DatabaseSync';
 import TenantUsers from './features/superadmin/pages/TenantUsers';
+import AppReleases from './features/superadmin/pages/AppReleases';
 import GlobalChatPage from './pages/GlobalChatPage';
 import MeetingsPage from './pages/MeetingsPage';
 import MeetingRoom from './pages/MeetingRoom';
@@ -53,7 +55,7 @@ import HRMSPayslipPage from './features/hrms/pages/PayslipPage';
 import SelectApp from './pages/SelectApp';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
-import LiveTrackingMap from './features/tracking/LiveTrackingMap';
+import LiveTrackingMapV2 from './features/tracking/LiveTrackingMapV2';
 import { CRMProvider } from './features/leads/context/CRMContext';
 import { HRMSProvider } from './features/hrms/context/HRMSContext';
 import { Outlet } from 'react-router-dom';
@@ -165,7 +167,16 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   // Guard role
   if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
     if (user.role === 'Superadmin') return <Navigate to="/superadmin/tenants" replace />;
-    if (user.role === 'Sales Associate') return <Navigate to="/feature/leads/sa/dashboard" replace />;
+    if (isStaffRole(user.role)) {
+      const userApps = user.apps || [];
+      if (user.role === 'Employee' && userApps.includes('hrms')) {
+        return <Navigate to="/feature/hrms" replace />;
+      }
+      if (userApps.includes('crm')) {
+        return <Navigate to="/feature/leads/sa/dashboard" replace />;
+      }
+      return <Navigate to="/select-app" replace />;
+    }
     return <Navigate to="/feature/leads" replace />;
   }
 
@@ -225,7 +236,7 @@ const RootRedirect = () => {
     if (activeApp === 'accounting') return <Navigate to="/feature/accounting" replace />;
     if (activeApp === 'servicedesk') return <Navigate to="/feature/servicedesk" replace />;
     if (activeApp === 'messaging') return <Navigate to="/feature/messaging" replace />;
-    if (user.role === 'Sales Associate') return <Navigate to="/feature/leads/sa/dashboard" replace />;
+    if (isStaffRole(user.role)) return <Navigate to="/feature/leads/sa/dashboard" replace />;
     return <Navigate to="/feature/leads" replace />;
   }
 
@@ -236,7 +247,7 @@ const RootRedirect = () => {
     if (apps[0] === 'accounting') return <Navigate to="/feature/accounting" replace />;
     if (apps[0] === 'servicedesk') return <Navigate to="/feature/servicedesk" replace />;
     if (apps[0] === 'messaging') return <Navigate to="/feature/messaging" replace />;
-    if (user.role === 'Sales Associate') return <Navigate to="/feature/leads/sa/dashboard" replace />;
+    if (isStaffRole(user.role)) return <Navigate to="/feature/leads/sa/dashboard" replace />;
     return <Navigate to="/feature/leads" replace />;
   }
 
@@ -402,47 +413,47 @@ function App() {
             {/* HRMS Module Routes */}
             <Route path="feature/hrms" element={<HRMSLayout />}>
               <Route index element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSDashboard />
                 </ProtectedRoute>
               } />
               <Route path="employees" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSEmployees />
                 </ProtectedRoute>
               } />
               <Route path="departments" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSDepartments />
                 </ProtectedRoute>
               } />
               <Route path="attendance" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSAttendance />
                 </ProtectedRoute>
               } />
               <Route path="overtime" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSOvertime />
                 </ProtectedRoute>
               } />
               <Route path="contractors" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSContractors />
                 </ProtectedRoute>
               } />
               <Route path="leaves" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSLeaveManagement />
                 </ProtectedRoute>
               } />
               <Route path="payroll" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSPayroll />
                 </ProtectedRoute>
               } />
               <Route path="holidays" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSHolidays />
                 </ProtectedRoute>
               } />
@@ -452,12 +463,12 @@ function App() {
                 </ProtectedRoute>
               } />
               <Route path="recruitment" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSRecruitment />
                 </ProtectedRoute>
               } />
               <Route path="assets" element={
-                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate']}>
+                <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Sales Associate', 'Employee']}>
                   <HRMSAssets />
                 </ProtectedRoute>
               } />
@@ -618,15 +629,16 @@ function App() {
               </ProtectedRoute>
             } />
             <Route path="settings" element={
-              <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Superadmin', 'Sales Associate']}>
+              <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Superadmin', 'Sales Associate', 'Employee']}>
                 <SettingsPage />
               </ProtectedRoute>
             } />
             <Route path="tracking" element={
               <ProtectedRoute allowedRoles={['Admin', 'Manager', 'Superadmin', 'Sales Associate', 'Employee']}>
-                <LiveTrackingMap />
+                <LiveTrackingMapV2 />
               </ProtectedRoute>
             } />
+            <Route path="tracking2" element={<Navigate to="/tracking" replace />} />
             <Route path="help" element={<HelpCenter />} />
             
             {/* Superadmin Routes */}
@@ -658,6 +670,11 @@ function App() {
             <Route path="superadmin/db-sync" element={
               <ProtectedRoute allowedRoles={['Superadmin']}>
                 <DatabaseSync />
+              </ProtectedRoute>
+            } />
+            <Route path="superadmin/app-releases" element={
+              <ProtectedRoute allowedRoles={['Superadmin']}>
+                <AppReleases />
               </ProtectedRoute>
             } />
             <Route path="superadmin/contacts" element={

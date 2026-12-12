@@ -7,13 +7,25 @@ require_once __DIR__ . '/sync_helper.php';
 header('Content-Type: application/json');
 
 $method = $_SERVER['REQUEST_METHOD'];
+ensureUserEmployeeSyncSchema($pdo);
 
 switch ($method) {
     case 'GET':
         $id = isset($_GET['id']) ? intval($_GET['id']) : null;
         if ($id !== null) {
             try {
-                $stmt = $pdo->prepare("SELECT u.id, u.first_name, u.last_name, u.email, u.contact, u.gender, u.address, u.profile_photo, u.role, u.tenant_id, u.created_at, t.name as tenant_name, t.currency_name, t.currency_symbol FROM users u LEFT JOIN tenants t ON u.tenant_id = t.id WHERE u.id = ?");
+                $stmt = $pdo->prepare("
+                    SELECT u.id, u.first_name, u.last_name, u.email, u.contact, u.gender, u.address, u.profile_photo,
+                           u.role, COALESCE(u.is_active, 1) as is_active, u.tenant_id, u.created_at,
+                           t.name as tenant_name, t.currency_name, t.currency_symbol,
+                           e.id as employee_id, e.emp_code
+                    FROM users u
+                    LEFT JOIN tenants t ON u.tenant_id = t.id
+                    LEFT JOIN hrms_employees e ON e.id = (
+                        SELECT he.id FROM hrms_employees he WHERE he.user_id = u.id ORDER BY he.id ASC LIMIT 1
+                    )
+                    WHERE u.id = ?
+                ");
                 $stmt->execute([$id]);
                 $user = $stmt->fetch();
                 if ($user) {
@@ -38,13 +50,36 @@ switch ($method) {
             $token = getBearerToken();
             $decoded = $token ? jwt_decode($token) : null;
             $role = $decoded['role'] ?? null;
-            
+
             if ($role === 'Superadmin') {
-                $stmt = $pdo->query("SELECT u.id, u.first_name, u.last_name, u.email, u.contact, u.gender, u.address, u.profile_photo, u.role, u.tenant_id, u.created_at, t.name as tenant_name FROM users u LEFT JOIN tenants t ON u.tenant_id = t.id ORDER BY u.created_at DESC");
+                backfillEmployeeUserLinks($pdo, null);
+                $stmt = $pdo->query("
+                    SELECT u.id, u.first_name, u.last_name, u.email, u.contact, u.gender, u.address, u.profile_photo,
+                           u.role, COALESCE(u.is_active, 1) as is_active, u.tenant_id, u.created_at,
+                           t.name as tenant_name,
+                           e.id as employee_id, e.emp_code
+                    FROM users u
+                    LEFT JOIN tenants t ON u.tenant_id = t.id
+                    LEFT JOIN hrms_employees e ON e.id = (
+                        SELECT he.id FROM hrms_employees he WHERE he.user_id = u.id ORDER BY he.id ASC LIMIT 1
+                    )
+                    ORDER BY u.created_at DESC
+                ");
                 $users = $stmt->fetchAll();
             } else {
                 $tenant_id = getTenantId();
-                $stmt = $pdo->prepare("SELECT id, first_name, last_name, email, contact, gender, address, profile_photo, role, created_at FROM users WHERE tenant_id = ? ORDER BY created_at DESC");
+                backfillEmployeeUserLinks($pdo, $tenant_id);
+                $stmt = $pdo->prepare("
+                    SELECT u.id, u.first_name, u.last_name, u.email, u.contact, u.gender, u.address, u.profile_photo,
+                           u.role, COALESCE(u.is_active, 1) as is_active, u.created_at,
+                           e.id as employee_id, e.emp_code
+                    FROM users u
+                    LEFT JOIN hrms_employees e ON e.id = (
+                        SELECT he.id FROM hrms_employees he WHERE he.user_id = u.id ORDER BY he.id ASC LIMIT 1
+                    )
+                    WHERE u.tenant_id = ?
+                    ORDER BY u.created_at DESC
+                ");
                 $stmt->execute([$tenant_id]);
                 $users = $stmt->fetchAll();
             }
@@ -172,7 +207,10 @@ switch ($method) {
         $gender = trim((string) ($src['gender'] ?? 'Other')) ?: 'Other';
         $address = trim((string) ($src['address'] ?? ''));
         $password = (string) ($src['password'] ?? '');
-        $role = trim((string) ($src['role'] ?? ''));
+        $role = normalizeErpRole((string) ($src['role'] ?? ''), '');
+        $sync_to_hrms = !empty($src['sync_to_hrms']) && $src['sync_to_hrms'] !== 'false' && $src['sync_to_hrms'] !== '0';
+        $has_is_active_param = array_key_exists('is_active', $src);
+        $is_active_val = $has_is_active_param ? ((!empty($src['is_active']) && $src['is_active'] !== 'false' && $src['is_active'] !== '0') ? 1 : 0) : 1;
 
         $rawApps = $src['assigned_apps'] ?? [];
         if (is_string($rawApps)) {
@@ -215,6 +253,23 @@ switch ($method) {
             }
         }
 
+        // Role validation & privilege escalation guard
+        if (!in_array($role, getAllowedErpRoles(), true)) {
+            http_response_code(400);
+            echo json_encode(["success" => false, "error" => "Invalid role specified."]);
+            exit();
+        }
+        if ($role === 'Superadmin' && !$is_caller_superadmin) {
+            http_response_code(403);
+            echo json_encode(["success" => false, "error" => "Only Superadmin can assign the Superadmin role."]);
+            exit();
+        }
+        if ($callerRole === 'Manager' && in_array($role, ['Admin', 'Superadmin'], true)) {
+            http_response_code(403);
+            echo json_encode(["success" => false, "error" => "Managers cannot create or elevate Admin accounts."]);
+            exit();
+        }
+
         // Handle Profile Photo Upload if exists
         $profile_photo_path = null;
         if (isset($_FILES['profile_photo']) && $_FILES['profile_photo']['error'] === UPLOAD_ERR_OK) {
@@ -253,6 +308,11 @@ switch ($method) {
                         "`role` = ?"
                     ];
                     $params = [$first_name, $last_name, $email, $contact, $gender, $address, $role];
+
+                    if ($has_is_active_param && intval($id) !== $callerId) {
+                        $fields[] = "`is_active` = ?";
+                        $params[] = $is_active_val;
+                    }
                 } else {
                     // Self-service profile update cannot escalate role
                     $fields = [
@@ -320,9 +380,9 @@ switch ($method) {
                 }
 
                 if (isset($actual_tenant_id) && $actual_tenant_id) {
-                    syncUserToHRMS($pdo, $actual_tenant_id, $email, $first_name, $last_name, $contact, $gender, $assigned_apps);
+                    syncUserToHRMS($pdo, $actual_tenant_id, $email, $first_name, $last_name, $contact, $gender, $assigned_apps, $id, $sync_to_hrms);
                 } elseif (isset($tenant_id) && $tenant_id) {
-                    syncUserToHRMS($pdo, $tenant_id, $email, $first_name, $last_name, $contact, $gender, $assigned_apps);
+                    syncUserToHRMS($pdo, $tenant_id, $email, $first_name, $last_name, $contact, $gender, $assigned_apps, $id, $sync_to_hrms);
                 }
 
                 echo json_encode([
@@ -360,8 +420,8 @@ switch ($method) {
                     $tenant_id = getTenantId();
                 }
 
-                $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, contact, gender, address, profile_photo, password, role, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$first_name, $last_name, $email, $contact, $gender, $address, $profile_photo_path, $hashed_password, $role, $tenant_id]);
+                $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, contact, gender, address, profile_photo, password, role, is_active, tenant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$first_name, $last_name, $email, $contact, $gender, $address, $profile_photo_path, $hashed_password, $role, $is_active_val, $tenant_id]);
                 $newId = $pdo->lastInsertId();
                 
                 if (is_array($assigned_apps) && !empty($assigned_apps) && $tenant_id) {
@@ -371,85 +431,21 @@ switch ($method) {
                     }
                 }
                 
+                $linkedEmployeeId = null;
                 if ($tenant_id) {
-                    syncUserToHRMS($pdo, $tenant_id, $email, $first_name, $last_name, $contact, $gender, $assigned_apps);
+                    $linkedEmployeeId = syncUserToHRMS($pdo, $tenant_id, $email, $first_name, $last_name, $contact, $gender, $assigned_apps, $newId, $sync_to_hrms);
                 }
                 
                 // --- Send Welcome Email ---
-                $email_sent = false;
-                $email_error = '';
-
-                // Build the absolute dynamic link to the login screen
-                $protocol = 'http';
-                if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') {
-                    $protocol = 'https';
-                } elseif (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
-                    $protocol = 'https';
-                } elseif (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443) {
-                    $protocol = 'https';
-                }
-                
-                $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
-                $request_uri = isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/api/users.php';
-                
-                // Extract folder path by stripping query parameters and backend script name
-                $request_path = explode('?', $request_uri)[0];
-                $base_path = preg_replace('/(\/api)?\/users(\.php)?$/i', '', rtrim($request_path, '/'));
-                $base_path = rtrim($base_path, '/') . '/';
-                $login_link = $protocol . "://" . $host . $base_path . "login";
-
-                try {
-                    $mail = getMailer($pdo, $tenant_id ?: 1);
-                    $mail->addAddress($email, "$first_name $last_name");
-                    $mail->isHTML(true);
-                    $mail->Subject = 'Welcome to SAR Workforce - Your Account Details';
-                    $mail->Body    = "
-                        <html>
-                        <head>
-                            <style>
-                                body { font-family: Arial, sans-serif; line-height: 1.6; color: #333333; }
-                                .container { padding: 20px; border: 1px solid #dddddd; border-radius: 8px; max-width: 600px; margin: 0 auto; background-color: #f9f9f9; }
-                                .header { font-size: 18px; font-weight: bold; color: #0f1425; margin-bottom: 20px; }
-                                .credentials { background-color: #e2e8f0; padding: 15px; border-radius: 6px; font-family: monospace; margin: 15px 0; }
-                                .button { display: inline-block; padding: 10px 20px; background-color: #3b82f6; color: #ffffff !important; text-decoration: none; border-radius: 5px; font-weight: bold; margin-top: 15px; }
-                                .footer { font-size: 12px; color: #888888; margin-top: 25px; border-top: 1px solid #dddddd; padding-top: 10px; }
-                            </style>
-                        </head>
-                        <body>
-                            <div class='container'>
-                                <div class='header'>Welcome, $first_name!</div>
-                                <p>Your user account has been successfully created by your administrator.</p>
-                                <p>Use the credentials below to log in:</p>
-                                
-                                <div class='credentials'>
-                                    <strong>Login URL:</strong> <a href='$login_link'>$login_link</a><br/>
-                                    <strong>Email:</strong> $email<br/>
-                                    <strong>Password:</strong> $password
-                                </div>
-                                
-                                <a href='$login_link' class='button'>Log In Now</a>
-                                
-                                <div class='footer'>
-                                    This is an automated system email. Please do not reply directly.
-                                </div>
-                            </div>
-                        </body>
-                        </html>
-                    ";
-                    $mail->send();
-                    $email_sent = true;
-                    logEmailAttempt($pdo, $email, $mail->Subject, 'Success');
-                } catch (\Throwable $e) {
-                    $email_error = isset($mail) ? ($mail->ErrorInfo ?: $e->getMessage()) : $e->getMessage();
-                    if (function_exists('logEmailAttempt')) {
-                        logEmailAttempt($pdo, $email, 'Welcome to SAR Workforce - Your Account Details', 'Failed', $email_error);
-                    }
-                }
+                $mailResult = sendWelcomeEmail($pdo, $email, $first_name, $last_name, $password, $tenant_id ?: 1);
+                $email_sent = $mailResult['sent'];
+                $email_error = $mailResult['error'];
 
                 echo json_encode([
                     "success" => true, 
                     "message" => "User created successfully", 
                     "id" => $newId,
+                    "employee_id" => $linkedEmployeeId,
                     "profile_photo" => $profile_photo_path,
                     "email_sent" => $email_sent,
                     "email_error" => $email_error
@@ -491,10 +487,12 @@ switch ($method) {
 
         try {
             if (($decoded['role'] ?? '') === 'Superadmin') {
+                $pdo->prepare("UPDATE hrms_employees SET user_id = NULL WHERE user_id = ?")->execute([$id]);
                 $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
                 $stmt->execute([$id]);
             } else {
                 $tenant_id = getTenantId();
+                $pdo->prepare("UPDATE hrms_employees SET user_id = NULL WHERE user_id = ? AND tenant_id = ?")->execute([$id, $tenant_id]);
                 $stmt = $pdo->prepare("DELETE FROM users WHERE id = ? AND tenant_id = ?");
                 $stmt->execute([$id, $tenant_id]);
             }

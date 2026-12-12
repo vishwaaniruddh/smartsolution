@@ -1,5 +1,6 @@
 <?php
 // db.php
+date_default_timezone_set('Asia/Kolkata');
 require_once __DIR__ . '/jwt.php';
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Headers: Content-Type, X-Tenant-ID, Authorization, X-Session-ID, x-session-id");
@@ -40,6 +41,7 @@ try {
     $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $username, $password);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo->exec("SET time_zone = '+05:30'");
 } catch (PDOException $e) {
     // If database doesn't exist, try connecting without dbname to create it
     if ($e->getCode() == 1049) {
@@ -48,6 +50,7 @@ try {
             $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             $pdo->exec("CREATE DATABASE IF NOT EXISTS `$dbname`");
             $pdo->exec("USE `$dbname`");
+            $pdo->exec("SET time_zone = '+05:30'");
         } catch (PDOException $e2) {
             die(json_encode(["error" => "Database connection failed: " . $e2->getMessage()]));
         }
@@ -107,22 +110,81 @@ function getCurrentUserContext() {
     return null;
 }
 
-// Global helper to get the currently logged-in HRMS employee ID (based on their email)
+// Role classification helpers shared across CRM, HRMS, Inventory, and Core APIs
+function isManagementRole($role) {
+    return in_array((string)$role, ['Superadmin', 'Admin', 'Manager'], true);
+}
+
+function isRestrictedStaffRole($role) {
+    return in_array((string)$role, ['Sales Associate', 'Employee'], true);
+}
+
+/**
+ * Idempotently ensure schema columns & links exist for unified User <-> HRMS Employee sync.
+ */
+function ensureUserEmployeeSyncSchema($pdo) {
+    static $ensured = false;
+    if ($ensured) return;
+    $ensured = true;
+
+    try {
+        $colUserActive = $pdo->query("SHOW COLUMNS FROM users LIKE 'is_active'")->fetch();
+        if (!$colUserActive) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER role");
+        }
+
+        $colEmpUser = $pdo->query("SHOW COLUMNS FROM hrms_employees LIKE 'user_id'")->fetch();
+        if (!$colEmpUser) {
+            $pdo->exec("ALTER TABLE hrms_employees ADD COLUMN user_id INT(11) DEFAULT NULL AFTER id");
+        }
+
+        $idxEmpUser = $pdo->query("SHOW INDEX FROM hrms_employees WHERE Key_name = 'idx_hrms_employees_user_id'")->fetch();
+        if (!$idxEmpUser) {
+            $pdo->exec("ALTER TABLE hrms_employees ADD INDEX idx_hrms_employees_user_id (user_id)");
+        }
+    } catch (\Throwable $e) {
+        // Non-fatal on restricted DB permissions
+    }
+}
+
+// Global helper to get the currently logged-in HRMS employee ID (prefers user_id, falls back to email & self-heals)
 function getCurrentEmployeeId($pdo, $tenant_id) {
     $user = getCurrentUserContext();
     if (!$user || !isset($user['user_id'])) return null;
-    
-    // Fetch email from users table
-    $ustmt = $pdo->prepare("SELECT email FROM users WHERE id = ?");
-    $ustmt->execute([$user['user_id']]);
-    $u = $ustmt->fetch();
-    
-    if (!$u || empty($u['email'])) return null;
-    
-    $stmt = $pdo->prepare("SELECT id FROM hrms_employees WHERE email = ? AND tenant_id = ?");
-    $stmt->execute([$u['email'], $tenant_id]);
+
+    ensureUserEmployeeSyncSchema($pdo);
+    $uid = intval($user['user_id']);
+    $tid = intval($tenant_id ?: 1);
+
+    // 1. Primary lookup via foreign user_id link
+    $stmt = $pdo->prepare("SELECT id FROM hrms_employees WHERE user_id = ? AND tenant_id = ? ORDER BY FIELD(status, 'Active', 'On Probation', 'Resigned', 'Terminated'), id ASC LIMIT 1");
+    $stmt->execute([$uid, $tid]);
     $emp = $stmt->fetch();
-    return $emp ? $emp['id'] : null;
+    if ($emp) {
+        return intval($emp['id']);
+    }
+
+    // 2. Fallback via email match and self-heal user_id link
+    $ustmt = $pdo->prepare("SELECT email FROM users WHERE id = ? LIMIT 1");
+    $ustmt->execute([$uid]);
+    $u = $ustmt->fetch();
+    if (!$u || empty($u['email'])) return null;
+
+    $stmt = $pdo->prepare("SELECT id, user_id FROM hrms_employees WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND tenant_id = ? ORDER BY FIELD(status, 'Active', 'On Probation', 'Resigned', 'Terminated'), id ASC LIMIT 1");
+    $stmt->execute([$u['email'], $tid]);
+    $emp = $stmt->fetch();
+    if ($emp) {
+        if (empty($emp['user_id'])) {
+            try {
+                $pdo->prepare("UPDATE hrms_employees SET user_id = ? WHERE id = ? AND user_id IS NULL")->execute([$uid, $emp['id']]);
+            } catch (\Throwable $e) {
+                // Ignore race
+            }
+        }
+        return intval($emp['id']);
+    }
+
+    return null;
 }
 
 // Function to handle preflight CORS requests

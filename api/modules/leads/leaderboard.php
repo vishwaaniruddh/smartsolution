@@ -65,13 +65,15 @@ try {
             break;
     }
 
-    // 1. Fetch all sales associates / team members for this tenant
+    // 1. Fetch active CRM team members for this tenant (exclude HR-only Employees & disabled users)
     $usersStmt = $pdo->prepare("
-        SELECT id, first_name, last_name, email, role 
-        FROM users 
-        WHERE (tenant_id = ? OR tenant_id IS NULL)
-          AND role IN ('Sales Associate', 'Manager', 'Admin')
-        ORDER BY first_name ASC
+        SELECT u.id, u.first_name, u.last_name, u.email, u.role 
+        FROM users u
+        WHERE (u.tenant_id = ? OR u.tenant_id IS NULL)
+          AND COALESCE(u.is_active, 1) = 1
+          AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+          AND (u.role IN ('Admin', 'Superadmin') OR EXISTS (SELECT 1 FROM user_apps ua WHERE ua.user_id = u.id AND ua.app_id = 'crm'))
+        ORDER BY u.first_name ASC
     ");
     $usersStmt->execute([$tenant_id]);
     $teamUsers = $usersStmt->fetchAll(PDO::FETCH_ASSOC);

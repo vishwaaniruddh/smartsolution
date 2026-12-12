@@ -38,14 +38,18 @@ export function LocationRequiredGate() {
     fgCanAskAgain,
     bgPermission,
     bgCanAskAgain,
+    isWhileUsingOnly,
     isExpoGo,
     isGateBlocked,
     config,
+    offlineQueueCount,
+    syncing,
     refreshStatus,
     enableGps,
     requestForeground,
     requestBackground,
     openOsSettings,
+    syncNow,
   } = useLocationTracking();
 
   const [guideTab, setGuideTab] = useState<'android' | 'ios'>(
@@ -187,7 +191,9 @@ export function LocationRequiredGate() {
                       {fgPermission === 'granted'
                         ? t('Foreground location access granted')
                         : fgCanAskAgain
-                          ? t('Tap below and choose "While using the app" or "Always"')
+                          ? needBgStep
+                            ? t('Tap below and select "While using the app" first, then grant "Allow all the time" in Step 3')
+                            : t('Tap below and choose "While using the app" or "Always"')
                           : t('Permission was denied — open App Settings to enable Location')}
                     </Text>
                   </View>
@@ -233,22 +239,41 @@ export function LocationRequiredGate() {
                       <Text style={{ fontSize: 11.5, color: colors.textMuted }}>
                         {bgPermission === 'granted'
                           ? t('Always-on route capture active')
-                          : t('Select "Allow all the time" / "Always" so tracking continues when minimized')}
+                          : isWhileUsingOnly
+                            ? t('Currently set to "While using the app". Android requires "Allow all the time" so routes keep recording when minimized.')
+                            : t('Select "Allow all the time" / "Always" so tracking continues when minimized')}
                       </Text>
                     </View>
                   </View>
                   <Badge
-                    label={bgPermission === 'granted' ? 'Always' : 'Required'}
+                    label={bgPermission === 'granted' ? 'Always' : isWhileUsingOnly ? 'While Using Only' : 'Required'}
                     tone={bgPermission === 'granted' ? 'success' : 'warning'}
                   />
                 </View>
                 {bgPermission !== 'granted' ? (
-                  <Button
-                    title={bgCanAskAgain ? 'Enable Background Tracking' : 'Open Location Settings'}
-                    icon={<Settings size={14} color={colors.primaryText} />}
-                    style={{ height: 36 }}
-                    onPress={bgCanAskAgain ? requestBackground : openOsSettings}
-                  />
+                  <View style={{ gap: 6 }}>
+                    <Button
+                      title={
+                        bgCanAskAgain
+                          ? isWhileUsingOnly
+                            ? 'Upgrade to Allow All The Time'
+                            : 'Enable Background Tracking'
+                          : 'Open Location Settings'
+                      }
+                      icon={<Settings size={14} color={colors.primaryText} />}
+                      style={{ height: 36 }}
+                      onPress={bgCanAskAgain ? requestBackground : openOsSettings}
+                    />
+                    {isWhileUsingOnly && bgCanAskAgain ? (
+                      <Button
+                        title="Open App Settings (Permissions → Location)"
+                        variant="outline"
+                        icon={<Settings size={13} color={colors.text} />}
+                        style={{ height: 34 }}
+                        onPress={openOsSettings}
+                      />
+                    ) : null}
+                  </View>
                 ) : null}
               </View>
             ) : null}
@@ -337,6 +362,30 @@ export function LocationRequiredGate() {
 
           {/* Bottom Controls */}
           <View style={{ gap: 8 }}>
+            {offlineQueueCount > 0 ? (
+              <Card
+                style={{
+                  padding: 12,
+                  backgroundColor: colors.warningBg,
+                  borderColor: colors.warningBorder,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.warning, flex: 1 }}>
+                  {offlineQueueCount} {t('offline GPS points stored in App DB — auto-syncing when online')}
+                </Text>
+                <Button
+                  title={t('Sync Now')}
+                  variant="outline"
+                  loading={syncing}
+                  style={{ height: 32, paddingHorizontal: 10 }}
+                  onPress={syncNow}
+                />
+              </Card>
+            ) : null}
             <Button
               title="Verify Location & Unlock"
               loading={checking}

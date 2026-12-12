@@ -14,7 +14,7 @@ $tenant_id = ($user['role'] === 'Superadmin' && isset($_GET['tenant_id']))
     ? intval($_GET['tenant_id']) 
     : intval($user['tenant_id'] ?? 1);
 
-$isSA = ($user['role'] === 'Sales Associate');
+$isSA = isRestrictedStaffRole($user['role']);
 
 try {
     switch ($method) {

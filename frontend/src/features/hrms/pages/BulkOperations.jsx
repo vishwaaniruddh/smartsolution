@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useHRMS } from '../context/HRMSContext';
-import { apiBaseUrl } from '../../../utils/env.js';
+import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
+import { ERP_ROLE_OPTIONS, APP_OPTIONS } from '../../../utils/roles.js';
 import * as XLSX from 'xlsx';
 import { 
   Upload, FileSpreadsheet, Download, CheckCircle, AlertTriangle, 
@@ -26,6 +27,16 @@ const BulkOperations = () => {
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState(null);
+  const [createLoginForBatch, setCreateLoginForBatch] = useState(true);
+  const [batchUserRole, setBatchUserRole] = useState('Employee');
+  const [batchAssignedApps, setBatchAssignedApps] = useState(['hrms']);
+  const [sendBatchEmails, setSendBatchEmails] = useState(false);
+
+  const toggleBatchApp = (appId) => {
+    setBatchAssignedApps((prev) =>
+      prev.includes(appId) ? prev.filter((a) => a !== appId) : [...prev, appId]
+    );
+  };
 
   const downloadCSVTemplate = () => {
     const headers = [
@@ -186,12 +197,18 @@ const BulkOperations = () => {
 
     setImporting(true);
 
-    fetch(`${apiBaseUrl}/hrms/bulk?tenant_id=${tenantId}`, {
+    crmFetch(`${apiBaseUrl}/hrms/bulk?tenant_id=${tenantId}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ employees: validRecords })
+      body: JSON.stringify({
+        employees: validRecords,
+        create_login: createLoginForBatch,
+        user_role: batchUserRole,
+        assigned_apps: batchAssignedApps.length > 0 ? batchAssignedApps : ['hrms'],
+        send_welcome_emails: sendBatchEmails
+      })
     })
       .then(res => res.json())
       .then(data => {
@@ -200,6 +217,8 @@ const BulkOperations = () => {
           setImportSummary({
             success: true,
             imported: data.imported,
+            usersCreated: data.users_created || 0,
+            usersLinked: data.users_linked || 0,
             errorsCount: data.errors?.length || 0,
             errorDetails: data.errors || []
           });
@@ -465,7 +484,14 @@ const BulkOperations = () => {
               </div>
               {importSummary.success ? (
                 <div>
-                  <p>{_t("Successfully imported")} <strong>{importSummary.imported}</strong> {_t("employees.")}</p>
+                  <p>
+                    {_t("Successfully imported")} <strong>{importSummary.imported}</strong> {_t("employees.")}
+                    {(importSummary.usersCreated > 0 || importSummary.usersLinked > 0) && (
+                      <span className="ml-2">
+                        ({importSummary.usersCreated} {_t("login accounts created")}, {importSummary.usersLinked} {_t("linked")})
+                      </span>
+                    )}
+                  </p>
                   {importSummary.errorsCount > 0 && (
                     <div className="mt-2 pt-2 border-t border-emerald-200 dark:border-emerald-800 space-y-1">
                       <span className="font-semibold text-amber-700 dark:text-amber-400">
@@ -513,34 +539,100 @@ const BulkOperations = () => {
 
           {/* Action Confirmation Bar */}
           {parsedRecords.length > 0 && (
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button 
-                variant="outline"
-                size="sm"
-                onClick={handleClear}
-                disabled={importing}
-                className="text-xs"
-              >
-                {_t("Cancel")}
-              </Button>
-              <Button 
-                size="sm"
-                onClick={handleConfirmImport}
-                disabled={validCount === 0 || importing}
-                className="gap-1.5 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900 font-medium"
-              >
-                {importing ? (
-                  <>
-                    <RefreshCw size={13} className="animate-spin" />
-                    {_t("Importing Employees...")}
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle size={13} />
-                    {_t("Confirm Import (")}{validCount} {_t("Valid Rows)")}
-                  </>
+            <div className="space-y-3 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+              <div className="p-3.5 rounded-lg bg-neutral-50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 font-semibold text-neutral-800 dark:text-neutral-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={createLoginForBatch}
+                      onChange={(e) => setCreateLoginForBatch(e.target.checked)}
+                      className="h-4 w-4 rounded border-neutral-300"
+                    />
+                    <span>{_t("Provision System Login Accounts for imported employees")}</span>
+                  </label>
+                  {createLoginForBatch && (
+                    <label className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={sendBatchEmails}
+                        onChange={(e) => setSendBatchEmails(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-neutral-300"
+                      />
+                      <span>{_t("Send Welcome Emails")}</span>
+                    </label>
+                  )}
+                </div>
+
+                {createLoginForBatch && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-1">{_t("Default Login Role")}</span>
+                      <select
+                        value={batchUserRole}
+                        onChange={(e) => setBatchUserRole(e.target.value)}
+                        className="w-full h-8 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2.5 text-xs text-neutral-900 dark:text-neutral-100"
+                      >
+                        {ERP_ROLE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mb-1">{_t("Application Access")}</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {APP_OPTIONS.map((app) => {
+                          const active = batchAssignedApps.includes(app.id);
+                          return (
+                            <button
+                              key={app.id}
+                              type="button"
+                              onClick={() => toggleBatchApp(app.id)}
+                              className={`px-2 py-1 rounded text-[11px] font-semibold border transition-colors ${
+                                active
+                                  ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-900 dark:border-white'
+                                  : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700'
+                              }`}
+                            >
+                              {app.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
                 )}
-              </Button>
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <Button 
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClear}
+                  disabled={importing}
+                  className="text-xs"
+                >
+                  {_t("Cancel")}
+                </Button>
+                <Button 
+                  size="sm"
+                  onClick={handleConfirmImport}
+                  disabled={validCount === 0 || importing}
+                  className="gap-1.5 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900 font-medium"
+                >
+                  {importing ? (
+                    <>
+                      <RefreshCw size={13} className="animate-spin" />
+                      {_t("Importing Employees...")}
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle size={13} />
+                      {_t("Confirm Import (")}{validCount} {_t("Valid Rows)")}
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>

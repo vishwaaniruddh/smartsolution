@@ -96,6 +96,73 @@ export function parseTagsList(raw: any): string[] {
   return [];
 }
 
+const leadSavedListeners = new Set<() => void>();
+
+/**
+ * Notify mounted CRM screens whenever a lead is created or updated globally.
+ */
+export function emitLeadSaved(): void {
+  leadSavedListeners.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      // ignore listener error
+    }
+  });
+}
+
+/**
+ * Subscribe a CRM screen reload callback to global lead create/update events.
+ */
+export function subscribeLeadSaved(cb: () => void): () => void {
+  leadSavedListeners.add(cb);
+  return () => {
+    leadSavedListeners.delete(cb);
+  };
+}
+
+/**
+ * Deduplicate and trim string option arrays while preserving order and excluding reserved keys.
+ */
+export function uniqueCleanNames(items: unknown, exclude: string[] = []): string[] {
+  if (!Array.isArray(items)) return [];
+  const skip = new Set(exclude.map((x) => x.trim().toLowerCase()).filter(Boolean));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items) {
+    const val = String(item ?? '').trim();
+    if (!val) continue;
+    const key = val.toLowerCase();
+    if (skip.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(val);
+  }
+  return out;
+}
+
+const CRM_REP_ROLES = new Set(['Sales Associate', 'Manager', 'Admin']);
+
+/**
+ * Extract unique CRM sales rep display names from a /users API payload.
+ * Excludes HR-only Employees, disabled accounts, and non-Admin users without CRM access.
+ */
+export function extractAgentNames(users: unknown): string[] {
+  if (!Array.isArray(users)) return [];
+  const names = users
+    .filter((u: any) => {
+      if (!u) return false;
+      if (u.is_active !== undefined && u.is_active !== null && Number(u.is_active) === 0) return false;
+      if (!CRM_REP_ROLES.has(u.role)) return false;
+      if (u.role === 'Admin') return true;
+      if (Array.isArray(u.assigned_apps) && u.assigned_apps.length > 0) {
+        return u.assigned_apps.includes('crm');
+      }
+      return true;
+    })
+    .map((u: any) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || String(u.email || '').trim());
+  return uniqueCleanNames(names, ['All', 'Unassigned']);
+}
+
 export function formatMoney(amount: any, symbol = '₹'): string {
   const n = parseFloat(String(amount ?? 0)) || 0;
   return `${symbol}${Math.round(n).toLocaleString()}`;
@@ -128,6 +195,31 @@ export const DEFAULT_LEAD_FILTERS: LeadFilterState = {
   staleOnly: false,
   tags: [],
 };
+
+/**
+ * Normalize partial or preset-loaded filter payloads so array/string fields never crash UI filters.
+ */
+export function normalizeLeadFilterState(raw?: Partial<LeadFilterState> | null): LeadFilterState {
+  const src: any = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...DEFAULT_LEAD_FILTERS,
+    ...src,
+    status: String(src.status || DEFAULT_LEAD_FILTERS.status),
+    conversion:
+      src.conversion === 'only_converted' || src.conversion === 'only_unconverted'
+        ? src.conversion
+        : 'all',
+    agent: String(src.agent || DEFAULT_LEAD_FILTERS.agent),
+    source: String(src.source || DEFAULT_LEAD_FILTERS.source),
+    territory: String(src.territory || DEFAULT_LEAD_FILTERS.territory),
+    datePreset: ['all', 'today', '7d', '30d', 'month'].includes(src.datePreset) ? src.datePreset : 'all',
+    minVal: src.minVal !== undefined && src.minVal !== null ? String(src.minVal) : '',
+    maxVal: src.maxVal !== undefined && src.maxVal !== null ? String(src.maxVal) : '',
+    scoreTier: ['all', 'Hot', 'Warm', 'Cold'].includes(src.scoreTier) ? src.scoreTier : 'all',
+    staleOnly: Boolean(src.staleOnly),
+    tags: uniqueCleanNames(parseTagsList(src.tags), ['All']),
+  };
+}
 
 export function applyLeadFilters(leads: any[], filters: LeadFilterState, searchQuery = ''): any[] {
   const q = searchQuery.toLowerCase().trim();

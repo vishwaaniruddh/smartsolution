@@ -272,6 +272,42 @@ export default function HRMSPayrollScreen() {
               />
             </Card>
 
+            {!isAdmin ? (
+              <>
+                <View style={{ gap: 3 }}>
+                  <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>{_t("Your payslips")}</Text>
+                  <Text style={{ fontSize: 12, color: colors.textMuted }}>{_t("Review your monthly pay statements securely.")}</Text>
+                </View>
+                {runs[0] ? (
+                  <Card accentColor={colors.success} style={{ gap: 12, padding: 16 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>{_t("Take-home pay")}</Text>
+                        <Text style={{ fontSize: 26, fontWeight: '800', color: colors.success, marginTop: 3 }}>
+                          {formatMoney(runs[0].net_salary, currency)}
+                        </Text>
+                        <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
+                          {MONTH_NAMES[month - 1]} {year}
+                        </Text>
+                      </View>
+                      <Badge label={runs[0].status || 'Processed'} tone={getStatusTone(runs[0].status)} />
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: colors.cardMuted }}>
+                        <Text style={{ fontSize: 10, color: colors.textMuted }}>{_t("Gross pay")}</Text>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text, marginTop: 3 }}>{formatMoney(runs[0].gross_salary, currency)}</Text>
+                      </View>
+                      <View style={{ flex: 1, padding: 10, borderRadius: 10, backgroundColor: colors.cardMuted }}>
+                        <Text style={{ fontSize: 10, color: colors.textMuted }}>{_t("Deductions")}</Text>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text, marginTop: 3 }}>{formatMoney(runs[0].total_deductions, currency)}</Text>
+                      </View>
+                    </View>
+                    <Button title={_t("View pay breakdown")} variant="outline" onPress={() => setSelectedSlip(runs[0])} />
+                  </Card>
+                ) : null}
+              </>
+            ) : null}
+
             {isAdmin ? (
               <>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -298,8 +334,9 @@ export default function HRMSPayrollScreen() {
             {runs.length === 0 ? (
               <Card>
                 <Text style={{ textAlign: 'center', fontSize: 13, color: colors.textMuted, paddingVertical: 22 }}>
-                  {_t("No payroll runs processed for")} {MONTH_NAMES[month - 1]} {year}.
+                  {isAdmin ? _t("No payroll runs processed for") : _t("No payslip is available for")} {MONTH_NAMES[month - 1]} {year}.
                 </Text>
+                {!isAdmin ? <Text style={{ textAlign: 'center', fontSize: 11, color: colors.textSubtle, paddingBottom: 14 }}>{_t("When payroll is processed, your statement will show here.")}</Text> : null}
               </Card>
             ) : (
               runs.map((r) => (

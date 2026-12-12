@@ -2,6 +2,7 @@
 // location_tracking.php - Precision GPS tracking, per-user schedule overrides, on-demand pings, and travel stop analysis
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/jwt.php';
+require_once __DIR__ . '/device_security.php';
 
 function ensureLocationTrackingTables(PDO $pdo): void {
     static $ready = false;
@@ -10,11 +11,14 @@ function ensureLocationTrackingTables(PDO $pdo): void {
     }
     $ready = true;
     try {
+        ensureDeviceSecurityTables($pdo);
+
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS `user_location_logs` (
                 `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
                 `tenant_id` INT NOT NULL,
                 `user_id` INT NOT NULL,
+                `device_id` VARCHAR(128) NOT NULL DEFAULT '',
                 `latitude` DECIMAL(10, 7) NOT NULL,
                 `longitude` DECIMAL(11, 7) NOT NULL,
                 `accuracy` DECIMAL(8, 2) NULL,
@@ -26,17 +30,108 @@ function ensureLocationTrackingTables(PDO $pdo): void {
                 `request_id` VARCHAR(64) NULL,
                 `app_state` VARCHAR(32) NULL,
                 `device_os` VARCHAR(32) NULL,
+                `device_name` VARCHAR(160) NULL,
+                `permission_mode` VARCHAR(24) NULL,
                 `captured_at` DATETIME NOT NULL,
+                `dwell_until` DATETIME NULL,
+                `heartbeat_count` INT NOT NULL DEFAULT 1,
                 `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX `idx_loc_tenant_user_time` (`tenant_id`, `user_id`, `captured_at`),
+                INDEX `idx_loc_user_device_time` (`user_id`, `device_id`, `captured_at`),
                 INDEX `idx_loc_tenant_time` (`tenant_id`, `captured_at`),
                 INDEX `idx_loc_user_id_desc` (`user_id`, `id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ");
 
-        $colStmt = $pdo->query("SHOW COLUMNS FROM `user_location_logs` LIKE 'request_id'");
-        if (!$colStmt || !$colStmt->fetch()) {
-            $pdo->exec("ALTER TABLE `user_location_logs` ADD COLUMN `request_id` VARCHAR(64) NULL AFTER `source`");
+        $alterCols = [
+            'device_id' => "ALTER TABLE `user_location_logs` ADD COLUMN `device_id` VARCHAR(128) NOT NULL DEFAULT '' AFTER `user_id`",
+            'device_name' => "ALTER TABLE `user_location_logs` ADD COLUMN `device_name` VARCHAR(160) NULL AFTER `device_os`",
+            'request_id' => "ALTER TABLE `user_location_logs` ADD COLUMN `request_id` VARCHAR(64) NULL AFTER `source`",
+            'permission_mode' => "ALTER TABLE `user_location_logs` ADD COLUMN `permission_mode` VARCHAR(24) NULL AFTER `device_os`",
+            'dwell_until' => "ALTER TABLE `user_location_logs` ADD COLUMN `dwell_until` DATETIME NULL AFTER `captured_at`",
+            'heartbeat_count' => "ALTER TABLE `user_location_logs` ADD COLUMN `heartbeat_count` INT NOT NULL DEFAULT 1 AFTER `dwell_until`",
+        ];
+        foreach ($alterCols as $col => $ddl) {
+            $colStmt = $pdo->query("SHOW COLUMNS FROM `user_location_logs` LIKE '$col'");
+            if (!$colStmt || !$colStmt->fetch()) {
+                $pdo->exec($ddl);
+            }
+        }
+        $idxStmt = $pdo->query("SHOW INDEX FROM `user_location_logs` WHERE Key_name = 'idx_loc_user_device_time'");
+        if (!$idxStmt || !$idxStmt->fetch()) {
+            $pdo->exec("ALTER TABLE `user_location_logs` ADD INDEX `idx_loc_user_device_time` (`user_id`, `device_id`, `captured_at`)");
+        }
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `user_location_current` (
+                `user_id` INT NOT NULL,
+                `device_id` VARCHAR(128) NOT NULL DEFAULT '',
+                `tenant_id` INT NOT NULL,
+                `last_log_id` BIGINT NULL,
+                `latitude` DECIMAL(10, 7) NOT NULL,
+                `longitude` DECIMAL(11, 7) NOT NULL,
+                `accuracy` DECIMAL(8, 2) NULL,
+                `altitude` DECIMAL(8, 2) NULL,
+                `speed` DECIMAL(8, 2) NULL,
+                `heading` DECIMAL(6, 2) NULL,
+                `address` VARCHAR(255) NULL,
+                `source` VARCHAR(32) NOT NULL DEFAULT 'foreground',
+                `app_state` VARCHAR(32) NULL,
+                `device_os` VARCHAR(32) NULL,
+                `device_name` VARCHAR(160) NULL,
+                `permission_mode` VARCHAR(24) NOT NULL DEFAULT 'unknown',
+                `services_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                `is_moving` TINYINT(1) NOT NULL DEFAULT 0,
+                `heartbeat_count` INT NOT NULL DEFAULT 1,
+                `first_seen_at_spot` DATETIME NOT NULL,
+                `last_captured_at` DATETIME NOT NULL,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`user_id`, `device_id`),
+                INDEX `idx_ulc_tenant` (`tenant_id`, `last_captured_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+
+        $ulcCols = [
+            'device_id' => "ALTER TABLE `user_location_current` ADD COLUMN `device_id` VARCHAR(128) NOT NULL DEFAULT '' AFTER `user_id`",
+            'device_name' => "ALTER TABLE `user_location_current` ADD COLUMN `device_name` VARCHAR(160) NULL AFTER `device_os`",
+            'services_enabled' => "ALTER TABLE `user_location_current` ADD COLUMN `services_enabled` TINYINT(1) NOT NULL DEFAULT 1 AFTER `permission_mode`",
+        ];
+        foreach ($ulcCols as $col => $ddl) {
+            $cStmt = $pdo->query("SHOW COLUMNS FROM `user_location_current` LIKE '$col'");
+            if (!$cStmt || !$cStmt->fetch()) {
+                $pdo->exec($ddl);
+            }
+        }
+        $pkUlc = $pdo->query("SHOW INDEX FROM `user_location_current` WHERE Key_name = 'PRIMARY'")->fetchAll(PDO::FETCH_ASSOC);
+        if (count($pkUlc) < 2) {
+            $pdo->exec("ALTER TABLE `user_location_current` DROP PRIMARY KEY, ADD PRIMARY KEY (`user_id`, `device_id`)");
+        }
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `user_daily_location_summary` (
+                `user_id` INT NOT NULL,
+                `device_id` VARCHAR(128) NOT NULL DEFAULT '',
+                `log_date` DATE NOT NULL,
+                `tenant_id` INT NOT NULL,
+                `pings_count` INT NOT NULL DEFAULT 0,
+                `heartbeats_collapsed` INT NOT NULL DEFAULT 0,
+                `distance_km` DECIMAL(10, 3) NOT NULL DEFAULT 0.000,
+                `last_lat` DECIMAL(10, 7) NULL,
+                `last_lng` DECIMAL(11, 7) NULL,
+                `last_ts` DATETIME NULL,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`user_id`, `device_id`, `log_date`),
+                INDEX `idx_udls_tenant_date` (`tenant_id`, `log_date`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+
+        $udlsDevCol = $pdo->query("SHOW COLUMNS FROM `user_daily_location_summary` LIKE 'device_id'");
+        if (!$udlsDevCol || !$udlsDevCol->fetch()) {
+            $pdo->exec("ALTER TABLE `user_daily_location_summary` ADD COLUMN `device_id` VARCHAR(128) NOT NULL DEFAULT '' AFTER `user_id`");
+        }
+        $pkUdls = $pdo->query("SHOW INDEX FROM `user_daily_location_summary` WHERE Key_name = 'PRIMARY'")->fetchAll(PDO::FETCH_ASSOC);
+        if (count($pkUdls) < 3) {
+            $pdo->exec("ALTER TABLE `user_daily_location_summary` DROP PRIMARY KEY, ADD PRIMARY KEY (`user_id`, `device_id`, `log_date`)");
         }
 
         $pdo->exec("
@@ -49,6 +144,35 @@ function ensureLocationTrackingTables(PDO $pdo): void {
                 `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         ");
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `user_location_events` (
+                `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+                `tenant_id` INT NOT NULL,
+                `user_id` INT NOT NULL,
+                `device_id` VARCHAR(128) NULL,
+                `device_name` VARCHAR(160) NULL,
+                `event_type` VARCHAR(40) NOT NULL,
+                `permission_mode` VARCHAR(24) NOT NULL DEFAULT 'unknown',
+                `services_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                `details` VARCHAR(255) NULL,
+                `occurred_at` DATETIME NOT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_ule_user_time` (`user_id`, `occurred_at`),
+                INDEX `idx_ule_tenant_time` (`tenant_id`, `occurred_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ");
+
+        $uleCols = [
+            'device_id' => "ALTER TABLE `user_location_events` ADD COLUMN `device_id` VARCHAR(128) NULL AFTER `user_id`",
+            'device_name' => "ALTER TABLE `user_location_events` ADD COLUMN `device_name` VARCHAR(160) NULL AFTER `device_id`",
+        ];
+        foreach ($uleCols as $col => $ddl) {
+            $cStmt = $pdo->query("SHOW COLUMNS FROM `user_location_events` LIKE '$col'");
+            if (!$cStmt || !$cStmt->fetch()) {
+                $pdo->exec($ddl);
+            }
+        }
 
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS `user_location_settings` (
@@ -67,6 +191,167 @@ function ensureLocationTrackingTables(PDO $pdo): void {
         ");
     } catch (Throwable $e) {
         // Non-fatal if already up to date
+    }
+}
+
+function syncLocationHotStateBackfill(PDO $pdo, array $missingUserIds, string $dateStr): void {
+    if (empty($missingUserIds)) {
+        return;
+    }
+    $uids = array_values(array_unique(array_map('intval', $missingUserIds)));
+    $placeholders = implode(',', array_fill(0, count($uids), '?'));
+
+    // Seed missing user_location_current rows from latest log row per (user_id, device_id)
+    $stmt = $pdo->prepare("
+        SELECT l.*
+        FROM user_location_logs l
+        INNER JOIN (
+            SELECT user_id, COALESCE(device_id, '') AS dev_id, MAX(id) AS max_id
+            FROM user_location_logs
+            WHERE user_id IN ($placeholders)
+            GROUP BY user_id, COALESCE(device_id, '')
+        ) m ON m.max_id = l.id
+    ");
+    $stmt->execute($uids);
+    $latestRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    if (!empty($latestRows)) {
+        $addrStmt = $pdo->prepare("
+            SELECT latitude, longitude, address
+            FROM user_location_logs
+            WHERE user_id = ? AND address IS NOT NULL AND address != ''
+            ORDER BY id DESC LIMIT 1
+        ");
+        $insCur = $pdo->prepare("
+            INSERT INTO user_location_current
+                (user_id, device_id, tenant_id, last_log_id, latitude, longitude, accuracy, altitude, speed, heading, address, source, app_state, device_os, device_name, permission_mode, is_moving, heartbeat_count, first_seen_at_spot, last_captured_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                last_log_id = VALUES(last_log_id),
+                device_name = COALESCE(NULLIF(VALUES(device_name), ''), device_name)
+        ");
+
+        foreach ($latestRows as $r) {
+            $addr = $r['address'];
+            if (empty($addr)) {
+                $addrStmt->execute([intval($r['user_id'])]);
+                $aRow = $addrStmt->fetch(PDO::FETCH_ASSOC);
+                if ($aRow && haversineKm(floatval($r['latitude']), floatval($r['longitude']), floatval($aRow['latitude']), floatval($aRow['longitude'])) <= 0.1) {
+                    $addr = $aRow['address'];
+                }
+            }
+            $cap = $r['dwell_until'] ?: $r['captured_at'];
+            $insCur->execute([
+                intval($r['user_id']),
+                trim((string)($r['device_id'] ?? '')),
+                intval($r['tenant_id']),
+                intval($r['id']),
+                floatval($r['latitude']),
+                floatval($r['longitude']),
+                $r['accuracy'] !== null ? floatval($r['accuracy']) : null,
+                $r['altitude'] !== null ? floatval($r['altitude']) : null,
+                $r['speed'] !== null ? floatval($r['speed']) : null,
+                $r['heading'] !== null ? floatval($r['heading']) : null,
+                $addr ?: null,
+                $r['source'] ?: 'foreground',
+                $r['app_state'] ?: null,
+                $r['device_os'] ?: null,
+                $r['device_name'] ?: null,
+                $r['permission_mode'] ?: 'unknown',
+                max(1, intval($r['heartbeat_count'] ?? 1)),
+                $r['captured_at'],
+                $cap,
+            ]);
+        }
+    }
+
+    rebuildDailySummaryFromLogs($pdo, $uids, $dateStr);
+}
+
+function rebuildDailySummaryFromLogs(PDO $pdo, array $userIds, string $dateStr): void {
+    $uids = array_values(array_unique(array_filter(array_map('intval', $userIds), fn($v) => $v > 0)));
+    if (empty($uids)) {
+        return;
+    }
+    $placeholders = implode(',', array_fill(0, count($uids), '?'));
+    $dStmt = $pdo->prepare("
+        SELECT user_id, COALESCE(device_id, '') AS device_id, tenant_id, latitude, longitude, accuracy, captured_at, dwell_until, heartbeat_count
+        FROM user_location_logs
+        WHERE user_id IN ($placeholders) AND captured_at >= ? AND captured_at <= ?
+        ORDER BY user_id ASC, COALESCE(device_id, '') ASC, captured_at ASC, id ASC
+    ");
+    $dStmt->execute([...$uids, $dateStr . ' 00:00:00', $dateStr . ' 23:59:59']);
+    $dayStats = [];
+    $prevPts = [];
+    while ($pt = $dStmt->fetch(PDO::FETCH_ASSOC)) {
+        $uid = intval($pt['user_id']);
+        $devId = trim((string)($pt['device_id'] ?? ''));
+        $sKey = $uid . '|' . $devId;
+        $lat = floatval($pt['latitude']);
+        $lng = floatval($pt['longitude']);
+        $acc = $pt['accuracy'] !== null ? floatval($pt['accuracy']) : null;
+        $ts = strtotime($pt['captured_at']) ?: 0;
+        $hb = max(1, intval($pt['heartbeat_count'] ?? 1));
+        if (!isset($dayStats[$sKey])) {
+            $dayStats[$sKey] = [
+                'user_id' => $uid,
+                'device_id' => $devId,
+                'tenant_id' => intval($pt['tenant_id']),
+                'pings' => 0,
+                'collapsed' => 0,
+                'km' => 0.0,
+                'last_lat' => $lat,
+                'last_lng' => $lng,
+                'last_ts' => $pt['dwell_until'] ?: $pt['captured_at'],
+            ];
+        }
+        $dayStats[$sKey]['pings']++;
+        $dayStats[$sKey]['collapsed'] += max(0, $hb - 1);
+        $dayStats[$sKey]['last_lat'] = $lat;
+        $dayStats[$sKey]['last_lng'] = $lng;
+        $dayStats[$sKey]['last_ts'] = $pt['dwell_until'] ?: $pt['captured_at'];
+        if (isset($prevPts[$sKey])) {
+            $seg = haversineKm($prevPts[$sKey][0], $prevPts[$sKey][1], $lat, $lng);
+            $dtHrs = max(1, $ts - $prevPts[$sKey][2]) / 3600.0;
+            $impKmh = $seg / $dtHrs;
+            if (!($seg > 0.5 && $impKmh > 220 && ($acc === null || $acc > 120)) && !($seg > 1.0 && $impKmh > 350)) {
+                if ($seg >= 0.015) {
+                    $dayStats[$sKey]['km'] += $seg;
+                }
+                $prevPts[$sKey] = [$lat, $lng, $ts];
+            }
+        } else {
+            $prevPts[$sKey] = [$lat, $lng, $ts];
+        }
+    }
+
+    if (!empty($dayStats)) {
+        $insDay = $pdo->prepare("
+            INSERT INTO user_daily_location_summary
+                (user_id, device_id, log_date, tenant_id, pings_count, heartbeats_collapsed, distance_km, last_lat, last_lng, last_ts)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                pings_count = VALUES(pings_count),
+                heartbeats_collapsed = VALUES(heartbeats_collapsed),
+                distance_km = VALUES(distance_km),
+                last_lat = VALUES(last_lat),
+                last_lng = VALUES(last_lng),
+                last_ts = VALUES(last_ts)
+        ");
+        foreach ($dayStats as $st) {
+            $insDay->execute([
+                $st['user_id'],
+                $st['device_id'],
+                $dateStr,
+                $st['tenant_id'],
+                $st['pings'],
+                $st['collapsed'],
+                round($st['km'], 3),
+                $st['last_lat'],
+                $st['last_lng'],
+                $st['last_ts'],
+            ]);
+        }
     }
 }
 
@@ -169,14 +454,44 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
 
     $callerId = intval($decoded['user_id']);
     $callerRole = (string) ($decoded['role'] ?? 'Employee');
-    $callerTenantId = intval($decoded['tenant_id'] ?? 1);
-    if ($callerTenantId <= 0) {
-        $callerTenantId = 1;
-    }
+    $rawTenantId = intval($decoded['tenant_id'] ?? 0);
+    $policyTenantId = ($callerRole === 'Superadmin' || $rawTenantId <= 0) ? 0 : $rawTenantId;
+    $callerTenantId = $rawTenantId > 0 ? $rawTenantId : 1;
     $isManager = in_array($callerRole, ['Admin', 'Manager', 'Superadmin'], true);
     $isSuperadmin = $callerRole === 'Superadmin';
 
     ensureLocationTrackingTables($pdo);
+
+    $reqSessionId = trim((string)($_SERVER['HTTP_X_SESSION_ID'] ?? ''));
+    if ($reqSessionId !== '') {
+        try {
+            $sChk = $pdo->prepare("SELECT status FROM login_activities WHERE user_id = ? AND session_id = ? ORDER BY id DESC LIMIT 1");
+            $sChk->execute([$callerId, $reqSessionId]);
+            $sStatus = $sChk->fetchColumn();
+            if ($sStatus === 'revoked') {
+                http_response_code(401);
+                echo json_encode(['success' => false, 'error' => 'Your session has been revoked. Please log in again.', 'code' => 'SESSION_REVOKED', 'error_code' => 'SESSION_REVOKED']);
+                exit();
+            }
+        } catch (Throwable $e) {
+            // Non-fatal if login_activities missing
+        }
+    }
+
+    $reqDeviceMeta = extractIncomingDeviceMeta([]);
+    if ($reqDeviceMeta['device_id'] !== '') {
+        $devBlock = verifyActiveMobileDeviceAccess($pdo, $callerId, $policyTenantId, $reqDeviceMeta['device_id']);
+        if ($devBlock !== null) {
+            http_response_code(intval($devBlock['http'] ?? 401));
+            echo json_encode([
+                'success' => false,
+                'error' => $devBlock['error'],
+                'code' => $devBlock['code'],
+                'error_code' => $devBlock['code'],
+            ]);
+            exit();
+        }
+    }
 
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     $action = strtolower(trim((string) ($_GET['action'] ?? '')));
@@ -425,27 +740,120 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
             exit();
         }
 
-        // Ingest GPS fix(es) from Mobile device
+        // Ingest GPS fix(es) and/or offline telemetry events from Mobile App DB with deduplication, heartbeat collapse, and chronological backfill
         if ($method === 'POST') {
             $body = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
-            $rawPoints = isset($body['points']) && is_array($body['points']) ? $body['points'] : [$body];
+            $bodyDeviceMeta = extractIncomingDeviceMeta($body);
+            $batchDevId = $bodyDeviceMeta['device_id'];
+            $batchDevName = $bodyDeviceMeta['device_name'];
 
-            if (empty($rawPoints)) {
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => 'No location coordinates supplied.']);
+            if ($batchDevId !== '' && $reqDeviceMeta['device_id'] === '') {
+                $devBlock = verifyActiveMobileDeviceAccess($pdo, $callerId, $policyTenantId, $batchDevId);
+                if ($devBlock !== null) {
+                    http_response_code(intval($devBlock['http'] ?? 401));
+                    echo json_encode([
+                        'success' => false,
+                        'error' => $devBlock['error'],
+                        'error_code' => $devBlock['code'],
+                    ]);
+                    exit();
+                }
+            }
+
+            if ($batchDevId !== '') {
+                // Bind first active device transparently for users who upgraded APK while logged in (respects strict lock if another approved device exists)
+                verifyOrBindMobileDevice(
+                    $pdo,
+                    ['user_id' => $callerId, 'tenant_id' => $rawTenantId, 'role' => $callerRole],
+                    $bodyDeviceMeta,
+                    $_SERVER['REMOTE_ADDR'] ?? 'unknown',
+                    $reqSessionId ?: null,
+                    false
+                );
+            }
+
+            if ($action === 'permission-status') {
+                $permMode = substr(trim((string) ($body['permission_mode'] ?? 'unknown')), 0, 24);
+                $svcEnabled = isset($body['services_enabled']) ? (intval($body['services_enabled']) ? 1 : 0) : 1;
+                if ($batchDevId !== '') {
+                    $updPerm = $pdo->prepare("UPDATE user_location_current SET permission_mode = ?, services_enabled = ?, device_name = COALESCE(NULLIF(?, ''), device_name) WHERE user_id = ? AND device_id = ?");
+                    $updPerm->execute([$permMode, $svcEnabled, $batchDevName, $callerId, $batchDevId]);
+                } else {
+                    $updPerm = $pdo->prepare("UPDATE user_location_current SET permission_mode = ?, services_enabled = ? WHERE user_id = ?");
+                    $updPerm->execute([$permMode, $svcEnabled, $callerId]);
+                }
+                echo json_encode(['success' => true, 'permission_mode' => $permMode, 'services_enabled' => $svcEnabled, 'device_id' => $batchDevId]);
                 exit();
             }
 
-            $ins = $pdo->prepare("
-                INSERT INTO user_location_logs
-                    (tenant_id, user_id, latitude, longitude, accuracy, altitude, speed, heading, address, source, request_id, app_state, device_os, captured_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ");
+            $rawPoints = isset($body['points']) && is_array($body['points'])
+                ? $body['points']
+                : (isset($body['latitude']) && isset($body['longitude']) ? [$body] : []);
+            $rawEvents = isset($body['events']) && is_array($body['events']) ? $body['events'] : [];
 
-            $inserted = 0;
-            $reqIdsSeen = [];
-            $pdo->beginTransaction();
-            foreach (array_slice($rawPoints, 0, 200) as $pt) {
+            if (empty($rawPoints) && empty($rawEvents)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'No location coordinates or telemetry events supplied.']);
+                exit();
+            }
+
+            $eventsInserted = 0;
+            if (!empty($rawEvents)) {
+                usort($rawEvents, fn($a, $b) => strcmp((string) ($a['occurred_at'] ?? ''), (string) ($b['occurred_at'] ?? '')));
+                $chkEv = $pdo->prepare("SELECT id FROM user_location_events WHERE user_id = ? AND event_type = ? AND occurred_at = ? LIMIT 1");
+                $insEv = $pdo->prepare("
+                    INSERT INTO user_location_events (tenant_id, user_id, device_id, device_name, event_type, permission_mode, services_enabled, details, occurred_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ");
+                $nowUnixEv = time();
+                foreach (array_slice($rawEvents, 0, 100) as $ev) {
+                    if (!is_array($ev) || empty($ev['event_type'])) continue;
+                    $evType = substr(trim((string) $ev['event_type']), 0, 40);
+                    $evPerm = substr(trim((string) ($ev['permission_mode'] ?? 'unknown')), 0, 24) ?: 'unknown';
+                    $evSvc = isset($ev['services_enabled']) ? (intval($ev['services_enabled']) ? 1 : 0) : 1;
+                    $evDetails = isset($ev['details']) ? substr(trim((string) $ev['details']), 0, 255) : null;
+                    $evDevId = substr(trim((string) ($ev['device_id'] ?? $batchDevId)), 0, 128) ?: null;
+                    $evDevName = substr(trim((string) ($ev['device_name'] ?? $batchDevName)), 0, 160) ?: null;
+                    $evTs = $nowUnixEv;
+                    if (!empty($ev['occurred_at'])) {
+                        $parsedEvTs = strtotime((string) $ev['occurred_at']);
+                        if ($parsedEvTs !== false && $parsedEvTs > 1577836800) {
+                            $evTs = ($parsedEvTs > $nowUnixEv + 120) ? $nowUnixEv : $parsedEvTs;
+                        }
+                    }
+                    $evAtStr = date('Y-m-d H:i:s', $evTs);
+                    $chkEv->execute([$callerId, $evType, $evAtStr]);
+                    if (!$chkEv->fetchColumn()) {
+                        $insEv->execute([$callerTenantId, $callerId, $evDevId, $evDevName, $evType, $evPerm, $evSvc, $evDetails ?: null, $evAtStr]);
+                        $eventsInserted++;
+                    }
+                    if ($evDevId) {
+                        $pdo->prepare("UPDATE user_location_current SET permission_mode = ?, services_enabled = ? WHERE user_id = ? AND device_id = ?")
+                            ->execute([$evPerm, $evSvc, $callerId, $evDevId]);
+                    } else {
+                        $pdo->prepare("UPDATE user_location_current SET permission_mode = ?, services_enabled = ? WHERE user_id = ?")
+                            ->execute([$evPerm, $evSvc, $callerId]);
+                    }
+                }
+            }
+
+            if (empty($rawPoints)) {
+                echo json_encode([
+                    'success' => true,
+                    'inserted' => 0,
+                    'events_inserted' => $eventsInserted,
+                    'config' => getEffectiveUserLocationConfig($pdo, $callerId, $callerTenantId),
+                ]);
+                exit();
+            }
+
+            $effCfg = getEffectiveUserLocationConfig($pdo, $callerId, $callerTenantId);
+            $collapseRadiusM = max(15.0, min(35.0, floatval($effCfg['min_distance_meters'] ?: 20)));
+
+            // Pre-normalize and sort chronologically so heartbeat collapse works smoothly on batched offline uploads
+            $normalized = [];
+            $nowUnix = time();
+            foreach (array_slice($rawPoints, 0, 200) as $idx => $pt) {
                 if (!is_array($pt) || !isset($pt['latitude']) || !isset($pt['longitude'])) {
                     continue;
                 }
@@ -455,74 +863,358 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                     !is_finite($lat) || !is_finite($lng)
                     || $lat < -90 || $lat > 90
                     || $lng < -180 || $lng > 180
-                    || (abs($lat) < 0.0001 && abs($lng) < 0.0001) // reject 0,0 null-island fix
+                    || (abs($lat) < 0.0001 && abs($lng) < 0.0001)
                 ) {
                     continue;
                 }
-
-                $acc = isset($pt['accuracy']) && is_numeric($pt['accuracy']) ? round(floatval($pt['accuracy']), 2) : null;
-                $alt = isset($pt['altitude']) && is_numeric($pt['altitude']) ? round(floatval($pt['altitude']), 2) : null;
-                $spd = isset($pt['speed']) && is_numeric($pt['speed']) ? round(max(0, floatval($pt['speed'])), 2) : null;
-                $hdg = isset($pt['heading']) && is_numeric($pt['heading']) ? round(floatval($pt['heading']), 2) : null;
-                $addr = isset($pt['address']) ? substr(trim((string) $pt['address']), 0, 255) : null;
-                $src = isset($pt['source']) ? substr(trim((string) $pt['source']), 0, 32) : 'foreground';
-                $reqId = !empty($pt['request_id']) ? substr(trim((string) $pt['request_id']), 0, 64) : null;
-                if ($reqId) {
-                    $reqIdsSeen[] = $reqId;
-                }
-                $appState = isset($pt['app_state']) ? substr(trim((string) $pt['app_state']), 0, 32) : null;
-                $devOs = isset($pt['device_os']) ? substr(trim((string) $pt['device_os']), 0, 32) : null;
-
-                $capTime = date('Y-m-d H:i:s');
+                $ts = $nowUnix;
                 if (!empty($pt['captured_at'])) {
-                    $ts = strtotime((string) $pt['captured_at']);
-                    if ($ts !== false && $ts > 1577836800) {
-                        $capTime = date('Y-m-d H:i:s', $ts);
+                    $parsedTs = strtotime((string) $pt['captured_at']);
+                    if ($parsedTs !== false && $parsedTs > 1577836800) {
+                        $ts = ($parsedTs > $nowUnix + 120) ? $nowUnix : $parsedTs;
                     }
                 }
-
-                $ins->execute([
-                    $callerTenantId,
-                    $callerId,
-                    round($lat, 7),
-                    round($lng, 7),
-                    $acc,
-                    $alt,
-                    $spd,
-                    $hdg,
-                    $addr ?: null,
-                    $src ?: 'foreground',
-                    $reqId,
-                    $appState,
-                    $devOs,
-                    $capTime,
-                ]);
-                $inserted++;
+                $ptDevId = substr(trim((string) ($pt['device_id'] ?? $batchDevId)), 0, 128);
+                $ptDevName = substr(trim((string) ($pt['device_name'] ?? $batchDevName)), 0, 160);
+                $normalized[] = [
+                    'idx' => $idx,
+                    'devId' => $ptDevId,
+                    'devName' => $ptDevName ?: null,
+                    'lat' => round($lat, 7),
+                    'lng' => round($lng, 7),
+                    'acc' => isset($pt['accuracy']) && is_numeric($pt['accuracy']) ? round(floatval($pt['accuracy']), 2) : null,
+                    'alt' => isset($pt['altitude']) && is_numeric($pt['altitude']) ? round(floatval($pt['altitude']), 2) : null,
+                    'spd' => isset($pt['speed']) && is_numeric($pt['speed']) ? round(max(0, floatval($pt['speed'])), 2) : null,
+                    'hdg' => isset($pt['heading']) && is_numeric($pt['heading']) ? round(floatval($pt['heading']), 2) : null,
+                    'addr' => isset($pt['address']) ? (substr(trim((string) $pt['address']), 0, 255) ?: null) : null,
+                    'src' => (isset($pt['source']) ? substr(trim((string) $pt['source']), 0, 32) : 'foreground') ?: 'foreground',
+                    'reqId' => !empty($pt['request_id']) ? substr(trim((string) $pt['request_id']), 0, 64) : null,
+                    'appState' => isset($pt['app_state']) ? substr(trim((string) $pt['app_state']), 0, 32) : null,
+                    'devOs' => isset($pt['device_os']) ? substr(trim((string) $pt['device_os']), 0, 32) : ($bodyDeviceMeta['os_name'] ?: null),
+                    'permMode' => isset($pt['permission_mode']) ? substr(trim((string) $pt['permission_mode']), 0, 24) : null,
+                    'ts' => $ts,
+                    'capTime' => date('Y-m-d H:i:s', $ts),
+                    'logDate' => date('Y-m-d', $ts),
+                ];
             }
 
-            if ($inserted > 0) {
-                $nowFulfill = date('Y-m-d H:i:s');
-                if (!empty($reqIdsSeen)) {
-                    $upd = $pdo->prepare("UPDATE user_location_settings SET ping_fulfilled_at = ? WHERE user_id = ? AND ping_request_id = ?");
-                    $upd->execute([$nowFulfill, $callerId, end($reqIdsSeen)]);
-                } else {
-                    // Any foreground/manual ping also fulfills an open request
-                    $upd = $pdo->prepare("UPDATE user_location_settings SET ping_fulfilled_at = ? WHERE user_id = ? AND ping_fulfilled_at IS NULL AND ping_requested_at IS NOT NULL");
-                    $upd->execute([$nowFulfill, $callerId]);
-                }
-            }
-
-            $pdo->commit();
-
-            if ($inserted === 0) {
+            if (empty($normalized)) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'error' => 'Invalid latitude or longitude coordinates.']);
                 exit();
             }
 
+            usort($normalized, fn($a, $b) => ($a['ts'] <=> $b['ts']) ?: ($a['idx'] <=> $b['idx']));
+
+            $pdo->beginTransaction();
+
+            $curStmt = $pdo->prepare("SELECT * FROM user_location_current WHERE user_id = ? AND device_id = ? LIMIT 1 FOR UPDATE");
+            $curByDev = [];
+            $cleanedLegacyCurrent = false;
+
+            $insLog = $pdo->prepare("
+                INSERT INTO user_location_logs
+                    (tenant_id, user_id, device_id, latitude, longitude, accuracy, altitude, speed, heading, address, source, request_id, app_state, device_os, device_name, permission_mode, captured_at, dwell_until, heartbeat_count)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            ");
+            $updLogDwell = $pdo->prepare("
+                UPDATE user_location_logs
+                SET dwell_until = GREATEST(COALESCE(dwell_until, captured_at), ?),
+                    heartbeat_count = heartbeat_count + 1,
+                    address = COALESCE(NULLIF(address, ''), ?),
+                    accuracy = CASE
+                        WHEN ? IS NOT NULL AND (accuracy IS NULL OR ? < accuracy) THEN ?
+                        ELSE accuracy
+                    END
+                WHERE id = ?
+            ");
+            $updLogAddrAcc = $pdo->prepare("
+                UPDATE user_location_logs
+                SET address = COALESCE(NULLIF(address, ''), ?),
+                    accuracy = CASE
+                        WHEN ? IS NOT NULL AND (accuracy IS NULL OR ? < accuracy) THEN ?
+                        ELSE accuracy
+                    END,
+                    permission_mode = COALESCE(?, permission_mode)
+                WHERE id = ?
+            ");
+            $upsertCur = $pdo->prepare("
+                INSERT INTO user_location_current
+                    (user_id, device_id, tenant_id, last_log_id, latitude, longitude, accuracy, altitude, speed, heading, address, source, app_state, device_os, device_name, permission_mode, is_moving, heartbeat_count, first_seen_at_spot, last_captured_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    tenant_id = VALUES(tenant_id),
+                    last_log_id = VALUES(last_log_id),
+                    latitude = VALUES(latitude),
+                    longitude = VALUES(longitude),
+                    accuracy = VALUES(accuracy),
+                    altitude = VALUES(altitude),
+                    speed = VALUES(speed),
+                    heading = VALUES(heading),
+                    address = VALUES(address),
+                    source = VALUES(source),
+                    app_state = VALUES(app_state),
+                    device_os = VALUES(device_os),
+                    device_name = COALESCE(NULLIF(VALUES(device_name), ''), device_name),
+                    permission_mode = VALUES(permission_mode),
+                    is_moving = VALUES(is_moving),
+                    heartbeat_count = VALUES(heartbeat_count),
+                    first_seen_at_spot = VALUES(first_seen_at_spot),
+                    last_captured_at = VALUES(last_captured_at)
+            ");
+            $upsertDay = $pdo->prepare("
+                INSERT INTO user_daily_location_summary
+                    (user_id, device_id, log_date, tenant_id, pings_count, heartbeats_collapsed, distance_km, last_lat, last_lng, last_ts)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    pings_count = pings_count + VALUES(pings_count),
+                    heartbeats_collapsed = heartbeats_collapsed + VALUES(heartbeats_collapsed),
+                    distance_km = distance_km + VALUES(distance_km),
+                    last_lat = COALESCE(VALUES(last_lat), last_lat),
+                    last_lng = COALESCE(VALUES(last_lng), last_lng),
+                    last_ts = CASE
+                        WHEN last_ts IS NULL OR VALUES(last_ts) >= last_ts THEN VALUES(last_ts)
+                        ELSE last_ts
+                    END
+            ");
+
+            $inserted = 0;
+            $collapsed = 0;
+            $duplicatesDropped = 0;
+            $outliersSkipped = 0;
+            $reqIdsSeen = [];
+            $dirtyDates = [];
+
+            $retryDupStmt = $pdo->prepare("
+                SELECT id FROM user_location_logs
+                WHERE user_id = ?
+                  AND device_id = ?
+                  AND captured_at BETWEEN DATE_SUB(?, INTERVAL 3 SECOND) AND DATE_ADD(?, INTERVAL 3 SECOND)
+                  AND ABS(latitude - ?) < 0.0001
+                  AND ABS(longitude - ?) < 0.0001
+                LIMIT 1
+            ");
+
+            foreach ($normalized as $item) {
+                if ($item['reqId']) {
+                    $reqIdsSeen[] = $item['reqId'];
+                }
+
+                $devId = $item['devId'];
+                $devName = $item['devName'];
+                if ($devId !== '' && !$cleanedLegacyCurrent) {
+                    $pdo->prepare("DELETE FROM user_location_current WHERE user_id = ? AND device_id = ''")->execute([$callerId]);
+                    $cleanedLegacyCurrent = true;
+                }
+                if (!array_key_exists($devId, $curByDev)) {
+                    $curStmt->execute([$callerId, $devId]);
+                    $curByDev[$devId] = $curStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+                }
+                $cur = $curByDev[$devId];
+
+                $lat = $item['lat'];
+                $lng = $item['lng'];
+                $acc = $item['acc'];
+                $ts = $item['ts'];
+                $capTime = $item['capTime'];
+                $logDate = $item['logDate'];
+
+                // Retry-safe dedupe for offline batch uploads
+                if ($item['src'] === 'offline_sync') {
+                    $retryDupStmt->execute([$callerId, $devId, $capTime, $capTime, $lat, $lng]);
+                    if ($retryDupStmt->fetchColumn()) {
+                        $duplicatesDropped++;
+                        continue;
+                    }
+                }
+
+                $prevLat = $cur ? floatval($cur['latitude']) : null;
+                $prevLng = $cur ? floatval($cur['longitude']) : null;
+                $prevTs = $cur && !empty($cur['last_captured_at']) ? (strtotime($cur['last_captured_at']) ?: 0) : 0;
+                $prevDate = $cur && !empty($cur['last_captured_at']) ? substr($cur['last_captured_at'], 0, 10) : null;
+                $prevLogId = $cur && !empty($cur['last_log_id']) ? intval($cur['last_log_id']) : null;
+                $prevAddr = $cur && !empty($cur['address']) ? $cur['address'] : null;
+                $prevAcc = $cur && $cur['accuracy'] !== null ? floatval($cur['accuracy']) : null;
+                $permMode = $item['permMode'] ?: ($cur['permission_mode'] ?? 'unknown');
+
+                $distM = ($prevLat !== null && $prevLng !== null) ? haversineKm($prevLat, $prevLng, $lat, $lng) * 1000.0 : 0.0;
+                $dtSec = $prevTs > 0 ? abs($ts - $prevTs) : 999999;
+
+                // Reject wild low-accuracy cell-tower jumps when a good recent GPS fix already exists
+                if ($cur && $acc !== null && $acc > 300 && ($prevAcc === null || $prevAcc <= 100) && $ts >= $prevTs && ($ts - $prevTs) <= 600) {
+                    $outliersSkipped++;
+                    continue;
+                }
+
+                // Rule 1: Drop near-simultaneous fg + bg duplicate fixes (<= 12s & < 25m) unless explicit on_demand ping
+                if ($cur && !$item['reqId'] && $dtSec <= 12 && $distM < 25.0) {
+                    $mergedAddr = $prevAddr ?: $item['addr'];
+                    if ($prevLogId && ($item['addr'] || $acc !== null || $item['permMode'])) {
+                        $updLogAddrAcc->execute([$item['addr'], $acc, $acc, $acc, $item['permMode'], $prevLogId]);
+                    }
+                    if ($mergedAddr !== $prevAddr || $permMode !== ($cur['permission_mode'] ?? 'unknown')) {
+                        $pdo->prepare("UPDATE user_location_current SET address = COALESCE(?, address), permission_mode = ? WHERE user_id = ? AND device_id = ?")
+                            ->execute([$mergedAddr, $permMode, $callerId, $devId]);
+                        $curByDev[$devId]['address'] = $mergedAddr;
+                        $curByDev[$devId]['permission_mode'] = $permMode;
+                    }
+                    $duplicatesDropped++;
+                    continue;
+                }
+
+                // Rule 2: Heartbeat collapse when user stays stationary (< collapseRadiusM) on the same date & non-forced ping
+                $isChronological = !$cur || $ts >= $prevTs;
+                if ($cur && $prevLogId && $isChronological && $logDate === $prevDate && !$item['reqId'] && $distM < $collapseRadiusM) {
+                    $effAddr = $item['addr'] ?: $prevAddr;
+                    $updLogDwell->execute([$capTime, $effAddr, $acc, $acc, $acc, $prevLogId]);
+
+                    $hbNext = intval($cur['heartbeat_count'] ?? 1) + 1;
+                    $firstAtSpot = $cur['first_seen_at_spot'] ?: $cur['last_captured_at'];
+                    $bestAcc = ($acc !== null && ($prevAcc === null || $acc < $prevAcc)) ? $acc : $prevAcc;
+                    $bestLat = ($acc !== null && $prevAcc !== null && $acc + 5 < $prevAcc) ? $lat : $prevLat;
+                    $bestLng = ($acc !== null && $prevAcc !== null && $acc + 5 < $prevAcc) ? $lng : $prevLng;
+
+                    $upsertCur->execute([
+                        $callerId,
+                        $devId,
+                        $callerTenantId,
+                        $prevLogId,
+                        $bestLat,
+                        $bestLng,
+                        $bestAcc,
+                        $item['alt'],
+                        0.0,
+                        $item['hdg'],
+                        $effAddr,
+                        $item['src'],
+                        $item['appState'],
+                        $item['devOs'],
+                        $devName,
+                        $permMode,
+                        0,
+                        $hbNext,
+                        $firstAtSpot,
+                        $capTime,
+                    ]);
+                    $upsertDay->execute([$callerId, $devId, $logDate, $callerTenantId, 0, 1, 0.0, null, null, $capTime]);
+
+                    $curByDev[$devId]['latitude'] = $bestLat;
+                    $curByDev[$devId]['longitude'] = $bestLng;
+                    $curByDev[$devId]['accuracy'] = $bestAcc;
+                    $curByDev[$devId]['address'] = $effAddr;
+                    $curByDev[$devId]['permission_mode'] = $permMode;
+                    $curByDev[$devId]['heartbeat_count'] = $hbNext;
+                    $curByDev[$devId]['last_captured_at'] = $capTime;
+                    $collapsed++;
+                    continue;
+                }
+
+                // Rule 3: Genuine movement / first point / day boundary / on-demand ping -> append breadcrumb
+                $effAddr = $item['addr'] ?: (($prevAddr && $distM <= 80.0) ? $prevAddr : null);
+                $insLog->execute([
+                    $callerTenantId,
+                    $callerId,
+                    $devId,
+                    $lat,
+                    $lng,
+                    $acc,
+                    $item['alt'],
+                    $item['spd'],
+                    $item['hdg'],
+                    $effAddr,
+                    $item['src'],
+                    $item['reqId'],
+                    $item['appState'],
+                    $item['devOs'],
+                    $devName,
+                    $permMode,
+                    $capTime,
+                    $capTime,
+                ]);
+                $newLogId = intval($pdo->lastInsertId());
+
+                $segKm = 0.0;
+                if ($cur && $isChronological && $logDate === $prevDate && $distM >= 15.0) {
+                    $dtHrs = max(1, $ts - $prevTs) / 3600.0;
+                    $km = $distM / 1000.0;
+                    $impKmh = $km / $dtHrs;
+                    if (!(($km > 0.5 && $impKmh > 220 && ($acc === null || $acc > 120)) || ($km > 1.0 && $impKmh > 350))) {
+                        $segKm = round($km, 3);
+                    }
+                }
+
+                $upsertDay->execute([$callerId, $devId, $logDate, $callerTenantId, 1, 0, $segKm, $lat, $lng, $capTime]);
+                if ($cur && !$isChronological) {
+                    $dirtyDates[$logDate] = true;
+                }
+
+                if (!$cur || $ts >= $prevTs) {
+                    $isMovingNow = ($cur && $distM >= $collapseRadiusM) ? 1 : 0;
+                    $upsertCur->execute([
+                        $callerId,
+                        $devId,
+                        $callerTenantId,
+                        $newLogId,
+                        $lat,
+                        $lng,
+                        $acc,
+                        $item['alt'],
+                        $item['spd'],
+                        $item['hdg'],
+                        $effAddr,
+                        $item['src'],
+                        $item['appState'],
+                        $item['devOs'],
+                        $devName,
+                        $permMode,
+                        $isMovingNow,
+                        1,
+                        $capTime,
+                        $capTime,
+                    ]);
+                    $curByDev[$devId] = [
+                        'user_id' => $callerId,
+                        'device_id' => $devId,
+                        'tenant_id' => $callerTenantId,
+                        'last_log_id' => $newLogId,
+                        'latitude' => $lat,
+                        'longitude' => $lng,
+                        'accuracy' => $acc,
+                        'address' => $effAddr,
+                        'device_name' => $devName,
+                        'permission_mode' => $permMode,
+                        'heartbeat_count' => 1,
+                        'first_seen_at_spot' => $capTime,
+                        'last_captured_at' => $capTime,
+                    ];
+                }
+                $inserted++;
+            }
+
+            if ($inserted > 0 || $collapsed > 0 || $duplicatesDropped > 0) {
+                $nowFulfill = date('Y-m-d H:i:s');
+                if (!empty($reqIdsSeen)) {
+                    $upd = $pdo->prepare("UPDATE user_location_settings SET ping_fulfilled_at = ? WHERE user_id = ? AND ping_request_id = ?");
+                    $upd->execute([$nowFulfill, $callerId, end($reqIdsSeen)]);
+                } else {
+                    $upd = $pdo->prepare("UPDATE user_location_settings SET ping_fulfilled_at = ? WHERE user_id = ? AND ping_fulfilled_at IS NULL AND ping_requested_at IS NOT NULL");
+                    $upd->execute([$nowFulfill, $callerId]);
+                }
+            }
+
+            foreach (array_keys($dirtyDates) as $dirtyDate) {
+                rebuildDailySummaryFromLogs($pdo, [$callerId], $dirtyDate);
+            }
+
+            $pdo->commit();
+
             echo json_encode([
                 'success' => true,
                 'inserted' => $inserted,
+                'collapsed' => $collapsed,
+                'duplicates_dropped' => $duplicatesDropped,
+                'outliers_skipped' => $outliersSkipped,
+                'events_inserted' => $eventsInserted,
                 'config' => getEffectiveUserLocationConfig($pdo, $callerId, $callerTenantId),
             ]);
             exit();
@@ -531,6 +1223,8 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
         // Precision Travel Trail + Stationary Stops + Speed Analytics
         if ($method === 'GET' && $action === 'trail') {
             $targetUserId = isset($_GET['user_id']) ? intval($_GET['user_id']) : $callerId;
+            $targetDeviceId = trim((string)($_GET['device_id'] ?? ''));
+            $hasExplicitDeviceFilter = ($targetDeviceId !== '');
             if (!$isManager && $targetUserId !== $callerId) {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'error' => 'Access denied to another user location trail.']);
@@ -540,7 +1234,36 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
             $dateStr = isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date'])
                 ? $_GET['date']
                 : date('Y-m-d');
-            $limit = isset($_GET['limit']) ? max(1, min(3000, intval($_GET['limit']))) : 1500;
+            $fromDate = isset($_GET['from_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['from_date'])
+                ? $_GET['from_date']
+                : $dateStr;
+            $toDate = isset($_GET['to_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['to_date'])
+                ? $_GET['to_date']
+                : $fromDate;
+            if ($toDate < $fromDate) {
+                $toDate = $fromDate;
+            }
+            $spanDays = intval(((strtotime($toDate) ?: 0) - (strtotime($fromDate) ?: 0)) / 86400);
+            if ($spanDays > 31) {
+                $fromDate = date('Y-m-d', strtotime($toDate . ' -30 days'));
+            }
+
+            $rawFromTime = trim((string)($_GET['from_time'] ?? '00:00:00'));
+            $rawToTime = trim((string)($_GET['to_time'] ?? '23:59:59'));
+            $fromTime = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $rawFromTime)
+                ? (strlen($rawFromTime) === 5 ? $rawFromTime . ':00' : $rawFromTime)
+                : '00:00:00';
+            $toTime = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $rawToTime)
+                ? (strlen($rawToTime) === 5 ? $rawToTime . ':59' : $rawToTime)
+                : '23:59:59';
+            if ($fromDate === $toDate && $toTime < $fromTime) {
+                $toTime = $fromTime;
+            }
+            $startDt = $fromDate . ' ' . $fromTime;
+            $endDt = $toDate . ' ' . $toTime;
+
+            $defaultLimit = ($fromDate !== $toDate) ? 2500 : 1500;
+            $limit = isset($_GET['limit']) ? max(1, min(5000, intval($_GET['limit']))) : $defaultLimit;
 
             $uStmt = $pdo->prepare("SELECT id, first_name, last_name, email, role, contact, tenant_id FROM users WHERE id = ? LIMIT 1");
             $uStmt->execute([$targetUserId]);
@@ -556,15 +1279,26 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                 exit();
             }
 
-            $qStmt = $pdo->prepare("
-                SELECT id, latitude, longitude, accuracy, altitude, speed, heading, address, source, request_id, app_state, device_os, captured_at
+            $trailSql = "
+                SELECT id, device_id, device_name, latitude, longitude, accuracy, altitude, speed, heading, address, source, request_id, app_state, device_os, permission_mode, captured_at, dwell_until, heartbeat_count
                 FROM user_location_logs
-                WHERE user_id = ? AND captured_at >= ? AND captured_at <= ?
+                WHERE user_id = ? " . ($hasExplicitDeviceFilter ? "AND device_id = ? " : "") . "AND captured_at >= ? AND captured_at <= ?
                 ORDER BY captured_at ASC, id ASC
                 LIMIT $limit
-            ");
-            $qStmt->execute([$targetUserId, $dateStr . ' 00:00:00', $dateStr . ' 23:59:59']);
+            ";
+            $trailParams = $hasExplicitDeviceFilter
+                ? [$targetUserId, $targetDeviceId, $startDt, $endDt]
+                : [$targetUserId, $startDt, $endDt];
+            $qStmt = $pdo->prepare($trailSql);
+            $qStmt->execute($trailParams);
             $rows = $qStmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $resolvedDevName = null;
+            if ($targetDeviceId !== '') {
+                $dnStmt = $pdo->prepare("SELECT device_name FROM user_devices WHERE user_id = ? AND device_id = ? LIMIT 1");
+                $dnStmt->execute([$targetUserId, $targetDeviceId]);
+                $resolvedDevName = $dnStmt->fetchColumn() ?: null;
+            }
 
             $distanceKm = 0.0;
             $maxSpeedKmh = 0.0;
@@ -572,7 +1306,7 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
             $prevClean = null;
             $points = [];
 
-            // Stationary dwell stop detection state
+            // Stationary dwell stop detection state (respecting collapsed dwell_until spans)
             $stops = [];
             $cluster = null;
 
@@ -581,8 +1315,36 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                 $lng = floatval($r['longitude']);
                 $acc = $r['accuracy'] !== null ? floatval($r['accuracy']) : null;
                 $ts = strtotime($r['captured_at']) ?: 0;
+                $dwellStr = $r['dwell_until'] ?: $r['captured_at'];
+                $dwellTs = max($ts, strtotime($dwellStr) ?: $ts);
+                $hbCount = max(1, intval($r['heartbeat_count'] ?? 1));
                 $spdMs = $r['speed'] !== null ? floatval($r['speed']) : null;
                 $spdKmh = $spdMs !== null ? round($spdMs * 3.6, 1) : null;
+
+                // Collapse legacy pre-dedupe burst duplicates (<= 12s & < 25m from previous point) on read
+                if (!empty($points)) {
+                    $lastIdx = count($points) - 1;
+                    $prevRaw = $points[$lastIdx];
+                    $prevTsRaw = strtotime($prevRaw['captured_at']) ?: 0;
+                    $rawDistM = haversineKm($prevRaw['latitude'], $prevRaw['longitude'], $lat, $lng) * 1000.0;
+                    if (abs($ts - $prevTsRaw) <= 12 && $rawDistM < 25.0 && empty($r['request_id'])) {
+                        if (empty($points[$lastIdx]['address']) && !empty($r['address'])) {
+                            $points[$lastIdx]['address'] = $r['address'];
+                        }
+                        if ($dwellTs > (strtotime($points[$lastIdx]['dwell_until']) ?: 0)) {
+                            $points[$lastIdx]['dwell_until'] = $dwellStr;
+                        }
+                        $points[$lastIdx]['heartbeat_count'] += $hbCount;
+                        if ($cluster !== null) {
+                            if ($dwellTs > $cluster['end_ts']) {
+                                $cluster['end_ts'] = $dwellTs;
+                                $cluster['end_str'] = $dwellStr;
+                            }
+                            $cluster['count'] += $hbCount;
+                        }
+                        continue;
+                    }
+                }
 
                 $isOutlier = false;
                 $bearing = null;
@@ -614,7 +1376,7 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                 }
 
                 if (!$isOutlier) {
-                    $prevClean = ['lat' => $lat, 'lng' => $lng, 'ts' => $ts];
+                    $prevClean = ['lat' => $lat, 'lng' => $lng, 'ts' => $dwellTs];
 
                     // Cluster points within 60m radius to detect stationary stops (>= 120s dwell)
                     if ($cluster === null) {
@@ -623,17 +1385,19 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                             'lng' => $lng,
                             'address' => $r['address'],
                             'start_ts' => $ts,
-                            'end_ts' => $ts,
+                            'end_ts' => $dwellTs,
                             'start_str' => $r['captured_at'],
-                            'end_str' => $r['captured_at'],
-                            'count' => 1,
+                            'end_str' => $dwellStr,
+                            'count' => $hbCount,
                         ];
                     } else {
                         $distFromAnchorM = haversineKm($cluster['lat'], $cluster['lng'], $lat, $lng) * 1000.0;
                         if ($distFromAnchorM <= 60.0) {
-                            $cluster['end_ts'] = $ts;
-                            $cluster['end_str'] = $r['captured_at'];
-                            $cluster['count']++;
+                            if ($dwellTs >= $cluster['end_ts']) {
+                                $cluster['end_ts'] = $dwellTs;
+                                $cluster['end_str'] = $dwellStr;
+                            }
+                            $cluster['count'] += $hbCount;
                             if (empty($cluster['address']) && !empty($r['address'])) {
                                 $cluster['address'] = $r['address'];
                             }
@@ -656,17 +1420,22 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                                 'lng' => $lng,
                                 'address' => $r['address'],
                                 'start_ts' => $ts,
-                                'end_ts' => $ts,
+                                'end_ts' => $dwellTs,
                                 'start_str' => $r['captured_at'],
-                                'end_str' => $r['captured_at'],
-                                'count' => 1,
+                                'end_str' => $dwellStr,
+                                'count' => $hbCount,
                             ];
                         }
                     }
                 }
 
+                if (!$resolvedDevName && !empty($r['device_name'])) {
+                    $resolvedDevName = $r['device_name'];
+                }
                 $points[] = [
                     'id' => intval($r['id']),
+                    'device_id' => $r['device_id'] ?? '',
+                    'device_name' => $r['device_name'] ?? $resolvedDevName,
                     'latitude' => $lat,
                     'longitude' => $lng,
                     'accuracy' => $acc,
@@ -681,7 +1450,10 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                     'is_outlier' => $isOutlier,
                     'is_low_accuracy' => $acc !== null && $acc > 100,
                     'device_os' => $r['device_os'],
+                    'permission_mode' => $r['permission_mode'],
                     'captured_at' => $r['captured_at'],
+                    'dwell_until' => $dwellStr,
+                    'heartbeat_count' => $hbCount,
                 ];
             }
 
@@ -703,19 +1475,43 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
 
             $cleanPoints = array_values(array_filter($points, fn($p) => !$p['is_outlier']));
             $stopMinutes = array_reduce($stops, fn($s, $st) => $s + $st['duration_minutes'], 0.0);
-            $totalSpanMinutes = (count($cleanPoints) >= 2)
-                ? max(0, round(((strtotime($cleanPoints[count($cleanPoints) - 1]['captured_at']) ?: 0) - (strtotime($cleanPoints[0]['captured_at']) ?: 0)) / 60.0, 1))
+            $lastCleanEndStr = !empty($cleanPoints) ? ($cleanPoints[count($cleanPoints) - 1]['dwell_until'] ?? $cleanPoints[count($cleanPoints) - 1]['captured_at']) : null;
+            $totalSpanMinutes = (count($cleanPoints) >= 1 && $lastCleanEndStr)
+                ? max(0, round(((strtotime($lastCleanEndStr) ?: 0) - (strtotime($cleanPoints[0]['captured_at']) ?: 0)) / 60.0, 1))
                 : 0.0;
             $travelMinutes = max(0, round($totalSpanMinutes - $stopMinutes, 1));
             $avgSpeedKmh = !empty($speedSamples) ? round(array_sum($speedSamples) / count($speedSamples), 1) : 0.0;
+
+            $evSql = "
+                SELECT id, device_id, device_name, event_type, permission_mode, services_enabled, details, occurred_at
+                FROM user_location_events
+                WHERE user_id = ? " . ($hasExplicitDeviceFilter ? "AND (device_id = ? OR device_id IS NULL) " : "") . "AND occurred_at >= ? AND occurred_at <= ?
+                ORDER BY occurred_at DESC, id DESC
+                LIMIT 200
+            ";
+            $evParams = $hasExplicitDeviceFilter
+                ? [$targetUserId, $targetDeviceId, $startDt, $endDt]
+                : [$targetUserId, $startDt, $endDt];
+            $evStmt = $pdo->prepare($evSql);
+            $evStmt->execute($evParams);
+            $eventsList = $evStmt->fetchAll(PDO::FETCH_ASSOC);
 
             $tId = intval($targetUser['tenant_id'] ?: $callerTenantId);
             echo json_encode([
                 'success' => true,
                 'user' => $targetUser,
+                'device_id' => $targetDeviceId,
+                'short_device_id' => getShortDeviceId($targetDeviceId),
+                'device_name' => $resolvedDevName,
+                'device_label' => formatDeviceLabel($resolvedDevName, $targetDeviceId),
                 'date' => $dateStr,
+                'from_date' => $fromDate,
+                'to_date' => $toDate,
+                'from_time' => substr($fromTime, 0, 5),
+                'to_time' => substr($toTime, 0, 5),
                 'points' => $cleanPoints,
                 'stops' => $stops,
+                'events' => $eventsList,
                 'ping_count' => count($cleanPoints),
                 'distance_km' => round($distanceKm, 2),
                 'travel_minutes' => $travelMinutes,
@@ -723,37 +1519,64 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                 'max_speed_kmh' => round($maxSpeedKmh, 1),
                 'avg_speed_kmh' => $avgSpeedKmh,
                 'first_ping' => $points[0]['captured_at'] ?? null,
-                'last_ping' => count($points) > 0 ? $points[count($points) - 1]['captured_at'] : null,
+                'last_ping' => $lastCleanEndStr ?: ($points[count($points) - 1]['captured_at'] ?? null),
                 'config' => getEffectiveUserLocationConfig($pdo, $targetUserId, $tId),
             ]);
             exit();
         }
 
-        // Default / action=latest: fetch latest coordinates, per-user schedule config, and today's stats
+        // Default / action=latest: O(1) read from user_location_current + user_daily_location_summary (with date/time range support)
         if ($method === 'GET') {
             $dateStr = isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date'])
                 ? $_GET['date']
                 : date('Y-m-d');
+            $fromDate = isset($_GET['from_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['from_date'])
+                ? $_GET['from_date']
+                : $dateStr;
+            $toDate = isset($_GET['to_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['to_date'])
+                ? $_GET['to_date']
+                : $fromDate;
+            if ($toDate < $fromDate) {
+                $toDate = $fromDate;
+            }
+            $spanDays = intval(((strtotime($toDate) ?: 0) - (strtotime($fromDate) ?: 0)) / 86400);
+            if ($spanDays > 31) {
+                $fromDate = date('Y-m-d', strtotime($toDate . ' -30 days'));
+            }
+
+            $rawFromTime = trim((string)($_GET['from_time'] ?? '00:00:00'));
+            $rawToTime = trim((string)($_GET['to_time'] ?? '23:59:59'));
+            $fromTime = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $rawFromTime)
+                ? (strlen($rawFromTime) === 5 ? $rawFromTime . ':00' : $rawFromTime)
+                : '00:00:00';
+            $toTime = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $rawToTime)
+                ? (strlen($rawToTime) === 5 ? $rawToTime . ':59' : $rawToTime)
+                : '23:59:59';
+            if ($fromDate === $toDate && $toTime < $fromTime) {
+                $toTime = $fromTime;
+            }
+            $isFullDayTime = (substr($fromTime, 0, 5) === '00:00' && substr($toTime, 0, 5) === '23:59');
+            $isSingleFullDay = ($fromDate === $toDate && $isFullDayTime);
 
             $tenantFilter = ($isSuperadmin && !isset($_GET['tenant_id']))
                 ? 'all'
                 : (($isSuperadmin && isset($_GET['tenant_id'])) ? $_GET['tenant_id'] : $callerTenantId);
-            $params = [];
+
             $whereSql = "1=1";
+            $baseParams = [];
             if (!$isManager) {
                 $whereSql = "u.id = ?";
-                $params[] = $callerId;
+                $baseParams[] = $callerId;
             } elseif (!($isSuperadmin && $tenantFilter === 'all')) {
                 $tid = intval($tenantFilter) ?: $callerTenantId;
                 $whereSql = "u.tenant_id = ?";
-                $params[] = $tid;
+                $baseParams[] = $tid;
             }
 
-            $sql = "
+            $baseSql = "
                 SELECT
                     u.id, u.first_name, u.last_name, u.email, u.role, u.contact, u.tenant_id,
                     t.name AS tenant_name,
-                    l.id AS log_id, l.latitude, l.longitude, l.accuracy, l.speed, l.address, l.source, l.device_os, l.captured_at,
                     uls.tracking_interval_seconds AS user_interval_override,
                     uls.min_distance_meters AS user_dist_override,
                     uls.tracking_enabled AS user_tracking_enabled,
@@ -761,107 +1584,343 @@ if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '') || define
                 FROM users u
                 LEFT JOIN tenants t ON u.tenant_id = t.id
                 LEFT JOIN user_location_settings uls ON uls.user_id = u.id
-                LEFT JOIN user_location_logs l ON l.id = (
-                    SELECT MAX(id) FROM user_location_logs l2 WHERE l2.user_id = u.id
-                )
                 WHERE $whereSql
-                ORDER BY (l.captured_at IS NULL) ASC, l.captured_at DESC, u.first_name ASC
+                ORDER BY u.first_name ASC, u.id ASC
             ";
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute($params);
-            $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $stmt = $pdo->prepare($baseSql);
+            $stmt->execute($baseParams);
+            $baseUsers = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $userIds = array_map(fn($r) => intval($r['id']), $users);
-            $todayStats = [];
-            if (!empty($userIds)) {
-                $placeholders = implode(',', array_fill(0, count($userIds), '?'));
-                $tStmt = $pdo->prepare("
-                    SELECT user_id, latitude, longitude, accuracy, captured_at
-                    FROM user_location_logs
-                    WHERE user_id IN ($placeholders) AND captured_at >= ? AND captured_at <= ?
-                    ORDER BY user_id ASC, captured_at ASC, id ASC
+            $tenantConfig = getTenantLocationConfig($pdo, is_numeric($tenantFilter) && intval($tenantFilter) > 0 ? intval($tenantFilter) : $callerTenantId);
+
+            if (empty($baseUsers)) {
+                echo json_encode([
+                    'success' => true,
+                    'date' => $dateStr,
+                    'from_date' => $fromDate,
+                    'to_date' => $toDate,
+                    'from_time' => substr($fromTime, 0, 5),
+                    'to_time' => substr($toTime, 0, 5),
+                    'users' => [],
+                    'config' => $tenantConfig,
+                ]);
+                exit();
+            }
+
+            $userIdsAll = array_map(fn($uRow) => intval($uRow['id']), $baseUsers);
+            $uPh = implode(',', array_fill(0, count($userIdsAll), '?'));
+
+            // Load current GPS state per (user_id, device_id)
+            $loadCurByUser = function () use ($pdo, $uPh, $userIdsAll): array {
+                $cStmt = $pdo->prepare("SELECT * FROM user_location_current WHERE user_id IN ($uPh)");
+                $cStmt->execute($userIdsAll);
+                $map = [];
+                foreach ($cStmt->fetchAll(PDO::FETCH_ASSOC) as $cRow) {
+                    $cUid = intval($cRow['user_id']);
+                    $cDev = trim((string)($cRow['device_id'] ?? ''));
+                    $map[$cUid][$cDev] = $cRow;
+                }
+                return $map;
+            };
+
+            $curByUser = $loadCurByUser();
+
+            // Auto-backfill hot tables lazily for users who have historical logs without user_location_current
+            $needBackfillIds = [];
+            foreach ($userIdsAll as $uidChk) {
+                if (empty($curByUser[$uidChk])) {
+                    $needBackfillIds[] = $uidChk;
+                }
+            }
+            if (!empty($needBackfillIds)) {
+                $bPh = implode(',', array_fill(0, count($needBackfillIds), '?'));
+                $hasLogsStmt = $pdo->prepare("SELECT DISTINCT user_id FROM user_location_logs WHERE user_id IN ($bPh)");
+                $hasLogsStmt->execute($needBackfillIds);
+                $toSeed = array_map('intval', $hasLogsStmt->fetchAll(PDO::FETCH_COLUMN));
+                if (!empty($toSeed)) {
+                    syncLocationHotStateBackfill($pdo, $toSeed, $dateStr);
+                    $curByUser = $loadCurByUser();
+                }
+            }
+
+            // Load summary telemetry per (user_id, device_id) for requested date/time window
+            $sumByUser = [];
+            if ($isSingleFullDay) {
+                $sStmt = $pdo->prepare("
+                    SELECT user_id, COALESCE(device_id, '') AS device_id, pings_count, heartbeats_collapsed, distance_km
+                    FROM user_daily_location_summary
+                    WHERE user_id IN ($uPh) AND log_date = ?
                 ");
-                $tStmt->execute([...$userIds, $dateStr . ' 00:00:00', $dateStr . ' 23:59:59']);
-                $prevPts = [];
-                while ($pt = $tStmt->fetch(PDO::FETCH_ASSOC)) {
-                    $uid = intval($pt['user_id']);
-                    $lat = floatval($pt['latitude']);
-                    $lng = floatval($pt['longitude']);
-                    $acc = $pt['accuracy'] !== null ? floatval($pt['accuracy']) : null;
-                    $ts = strtotime($pt['captured_at']) ?: 0;
-                    if (!isset($todayStats[$uid])) {
-                        $todayStats[$uid] = ['pings' => 0, 'km' => 0.0];
-                    }
-                    $todayStats[$uid]['pings']++;
-                    if (isset($prevPts[$uid])) {
-                        $seg = haversineKm($prevPts[$uid][0], $prevPts[$uid][1], $lat, $lng);
-                        $dtHrs = max(1, $ts - $prevPts[$uid][2]) / 3600.0;
-                        $impKmh = $seg / $dtHrs;
-                        if (!($seg > 0.5 && $impKmh > 220 && ($acc === null || $acc > 120))) {
-                            if ($seg >= 0.015) {
-                                $todayStats[$uid]['km'] += $seg;
-                            }
-                            $prevPts[$uid] = [$lat, $lng, $ts];
-                        }
-                    } else {
-                        $prevPts[$uid] = [$lat, $lng, $ts];
-                    }
+                $sStmt->execute([...$userIdsAll, $fromDate]);
+            } elseif ($isFullDayTime) {
+                $sStmt = $pdo->prepare("
+                    SELECT user_id, COALESCE(device_id, '') AS device_id,
+                           SUM(pings_count) AS pings_count,
+                           SUM(heartbeats_collapsed) AS heartbeats_collapsed,
+                           SUM(distance_km) AS distance_km
+                    FROM user_daily_location_summary
+                    WHERE user_id IN ($uPh) AND log_date >= ? AND log_date <= ?
+                    GROUP BY user_id, COALESCE(device_id, '')
+                ");
+                $sStmt->execute([...$userIdsAll, $fromDate, $toDate]);
+            } else {
+                $sStmt = $pdo->prepare("
+                    SELECT user_id, COALESCE(device_id, '') AS device_id,
+                           COUNT(*) AS pings_count,
+                           SUM(GREATEST(1, COALESCE(heartbeat_count, 1)) - 1) AS heartbeats_collapsed,
+                           0 AS distance_km
+                    FROM user_location_logs
+                    WHERE user_id IN ($uPh) AND captured_at >= ? AND captured_at <= ?
+                    GROUP BY user_id, COALESCE(device_id, '')
+                ");
+                $sStmt->execute([...$userIdsAll, $fromDate . ' ' . $fromTime, $toDate . ' ' . $toTime]);
+            }
+            foreach ($sStmt->fetchAll(PDO::FETCH_ASSOC) as $sRow) {
+                $sUid = intval($sRow['user_id']);
+                $sDev = trim((string)($sRow['device_id'] ?? ''));
+                $sumByUser[$sUid][$sDev] = $sRow;
+            }
+
+            // Load registered/blocked mobile devices per user
+            $devByUser = [];
+            $blockedByUser = [];
+            $dStmt = $pdo->prepare("
+                SELECT id, user_id, device_id, device_name, device_brand, device_model, os_name, os_version, app_version, status, is_primary, blocked_attempts, blocked_reason, last_seen_at
+                FROM user_devices
+                WHERE user_id IN ($uPh)
+                ORDER BY (status = 'approved') DESC, is_primary DESC, last_seen_at DESC
+            ");
+            $dStmt->execute($userIdsAll);
+            foreach ($dStmt->fetchAll(PDO::FETCH_ASSOC) as $dRow) {
+                $dUid = intval($dRow['user_id']);
+                $dId = trim((string)($dRow['device_id'] ?? ''));
+                if ($dId === '') continue;
+                $devByUser[$dUid][$dId] = $dRow;
+                if ($dRow['status'] === 'blocked') {
+                    $blockedByUser[$dUid][] = [
+                        'device_id' => $dId,
+                        'short_device_id' => getShortDeviceId($dId),
+                        'device_name' => $dRow['device_name'],
+                        'device_label' => formatDeviceLabel($dRow['device_name'], $dId),
+                        'blocked_attempts' => intval($dRow['blocked_attempts'] ?? 1),
+                        'blocked_reason' => $dRow['blocked_reason'],
+                        'last_seen_at' => $dRow['last_seen_at'],
+                    ];
                 }
             }
 
             $nowTs = time();
-            $tenantConfig = getTenantLocationConfig($pdo, is_numeric($tenantFilter) && intval($tenantFilter) > 0 ? intval($tenantFilter) : $callerTenantId);
             $tenantDefaultSecs = intval($tenantConfig['tracking_interval_seconds']);
 
+            // Compute exact time-window distances per (user_id, device_id) when custom from_time/to_time filter is active
+            $windowDistByKey = [];
+            if (!$isFullDayTime) {
+                $wStmt = $pdo->prepare("
+                    SELECT user_id, COALESCE(device_id, '') AS device_id, latitude, longitude, accuracy, captured_at
+                    FROM user_location_logs
+                    WHERE user_id IN ($uPh) AND captured_at >= ? AND captured_at <= ?
+                    ORDER BY user_id ASC, COALESCE(device_id, '') ASC, captured_at ASC, id ASC
+                ");
+                $wStmt->execute(array_merge($userIdsAll, [$fromDate . ' ' . $fromTime, $toDate . ' ' . $toTime]));
+                $prevByK = [];
+                foreach ($wStmt->fetchAll(PDO::FETCH_ASSOC) as $wRow) {
+                    $wKey = intval($wRow['user_id']) . '|' . trim((string)($wRow['device_id'] ?? ''));
+                    $wLat = floatval($wRow['latitude']);
+                    $wLng = floatval($wRow['longitude']);
+                    $wAcc = $wRow['accuracy'] !== null ? floatval($wRow['accuracy']) : null;
+                    $wTs = strtotime($wRow['captured_at']) ?: 0;
+                    $prev = $prevByK[$wKey] ?? null;
+                    if ($prev !== null) {
+                        $segKm = haversineKm($prev['lat'], $prev['lng'], $wLat, $wLng);
+                        $dtHrs = max(1, $wTs - $prev['ts']) / 3600.0;
+                        $impKmh = $segKm / $dtHrs;
+                        if (($segKm > 0.5 && $impKmh > 220 && ($wAcc === null || $wAcc > 120)) || ($segKm > 1.0 && $impKmh > 350)) {
+                            continue;
+                        }
+                        if ($segKm >= 0.015) {
+                            $windowDistByKey[$wKey] = ($windowDistByKey[$wKey] ?? 0.0) + $segKm;
+                        }
+                    }
+                    $prevByK[$wKey] = ['lat' => $wLat, 'lng' => $wLng, 'ts' => $wTs];
+                }
+            }
+
+            // Fetch latest telemetry event per (user_id, COALESCE(device_id, ''))
+            $latestEventsByKey = [];
+            $leStmt = $pdo->prepare("
+                SELECT e.user_id, COALESCE(e.device_id, '') AS device_id, e.event_type, e.permission_mode, e.services_enabled, e.details, e.occurred_at
+                FROM user_location_events e
+                INNER JOIN (
+                    SELECT user_id, COALESCE(device_id, '') AS dev_id, MAX(id) AS max_id
+                    FROM user_location_events
+                    WHERE user_id IN ($uPh)
+                    GROUP BY user_id, COALESCE(device_id, '')
+                ) m ON m.max_id = e.id
+            ");
+            $leStmt->execute($userIdsAll);
+            foreach ($leStmt->fetchAll(PDO::FETCH_ASSOC) as $evRow) {
+                $eKey = intval($evRow['user_id']) . '|' . trim((string)($evRow['device_id'] ?? ''));
+                $latestEventsByKey[$eKey] = $evRow;
+            }
+
             $out = [];
-            foreach ($users as $u) {
+            foreach ($baseUsers as $u) {
                 $uid = intval($u['id']);
                 $userOverride = $u['user_interval_override'] !== null ? max(15, intval($u['user_interval_override'])) : null;
                 $effectiveSecs = $userOverride ?? $tenantDefaultSecs;
                 $onlineThreshold = max(180, $effectiveSecs * 2 + 60);
 
-                $capTs = !empty($u['captured_at']) ? strtotime($u['captured_at']) : false;
-                $secsAgo = $capTs ? max(0, $nowTs - $capTs) : null;
-                $spdMs = $u['speed'] !== null ? floatval($u['speed']) : null;
-
                 $pendingPingId = (!empty($u['ping_request_id']) && empty($u['ping_fulfilled_at']) && !empty($u['ping_requested_at']) && strtotime($u['ping_requested_at']) >= ($nowTs - 300))
                     ? $u['ping_request_id']
                     : null;
 
-                $out[] = [
-                    'id' => $uid,
-                    'first_name' => $u['first_name'],
-                    'last_name' => $u['last_name'],
-                    'email' => $u['email'],
-                    'role' => $u['role'],
-                    'contact' => $u['contact'],
-                    'tenant_id' => intval($u['tenant_id']),
-                    'tenant_name' => $u['tenant_name'],
-                    'latitude' => $u['latitude'] !== null ? floatval($u['latitude']) : null,
-                    'longitude' => $u['longitude'] !== null ? floatval($u['longitude']) : null,
-                    'accuracy' => $u['accuracy'] !== null ? floatval($u['accuracy']) : null,
-                    'speed' => $spdMs,
-                    'speed_kmh' => $spdMs !== null ? round($spdMs * 3.6, 1) : null,
-                    'address' => $u['address'],
-                    'source' => $u['source'],
-                    'device_os' => $u['device_os'],
-                    'captured_at' => $u['captured_at'],
-                    'seconds_ago' => $secsAgo,
-                    'is_live' => $secsAgo !== null && $secsAgo <= $onlineThreshold,
-                    'pings_today' => $todayStats[$uid]['pings'] ?? 0,
-                    'distance_today_km' => round($todayStats[$uid]['km'] ?? 0.0, 2),
-                    'tracking_interval_seconds' => $effectiveSecs,
-                    'user_override_interval_seconds' => $userOverride,
-                    'min_distance_meters' => $u['user_dist_override'] !== null ? intval($u['user_dist_override']) : intval($tenantConfig['min_distance_meters']),
-                    'tracking_enabled' => $u['user_tracking_enabled'] !== null ? (intval($u['user_tracking_enabled']) ? 1 : 0) : 1,
-                    'pending_ping_request_id' => $pendingPingId,
-                    'pending_ping_requested_at' => $pendingPingId ? $u['ping_requested_at'] : null,
-                ];
+                $userCurMap = $curByUser[$uid] ?? [];
+                $userDevMap = $devByUser[$uid] ?? [];
+                $userSumMap = $sumByUser[$uid] ?? [];
+                $userBlockedList = $blockedByUser[$uid] ?? [];
+                $blockedAttemptsTotal = 0;
+                foreach ($userBlockedList as $blkItem) {
+                    $blockedAttemptsTotal += intval($blkItem['blocked_attempts'] ?? 0);
+                }
+
+                // Determine all device slots to show on the roster for this user
+                $candidateKeys = [];
+                foreach (array_keys($userCurMap) as $dk) {
+                    $candidateKeys[$dk] = true;
+                }
+                foreach ($userDevMap as $dk => $dMetaRow) {
+                    if ($dMetaRow['status'] === 'approved') {
+                        $candidateKeys[$dk] = true;
+                    }
+                }
+                foreach ($userSumMap as $dk => $sMetaRow) {
+                    if (intval($sMetaRow['pings_count'] ?? 0) > 0) {
+                        $candidateKeys[$dk] = true;
+                    }
+                }
+
+                $nonEmptyKeys = array_filter(array_keys($candidateKeys), fn($k) => $k !== '');
+                if (!empty($nonEmptyKeys)) {
+                    $hasNonEmptyWindowPings = false;
+                    foreach ($nonEmptyKeys as $nek) {
+                        if (intval($userSumMap[$nek]['pings_count'] ?? 0) > 0) {
+                            $hasNonEmptyWindowPings = true;
+                            break;
+                        }
+                    }
+                    $legacyPings = intval($userSumMap['']['pings_count'] ?? 0);
+                    $hasLegacyCur = isset($userCurMap['']);
+                    if (!$hasLegacyCur && !($legacyPings > 0 && !$hasNonEmptyWindowPings)) {
+                        unset($candidateKeys['']);
+                    }
+                }
+
+                if (empty($candidateKeys)) {
+                    $candidateKeys[''] = true;
+                }
+
+                foreach (array_keys($candidateKeys) as $devId) {
+                    $cur = $userCurMap[$devId] ?? null;
+                    $devMeta = $userDevMap[$devId] ?? null;
+                    $dsRow = $userSumMap[$devId] ?? null;
+                    $latEv = $latestEventsByKey[$uid . '|' . $devId] ?? ($latestEventsByKey[$uid . '|'] ?? null);
+
+                    $capTime = $cur['last_captured_at'] ?? null;
+                    $capTs = !empty($capTime) ? strtotime($capTime) : false;
+                    $secsAgo = $capTs ? max(0, $nowTs - $capTs) : null;
+                    $spdMs = ($cur && $cur['speed'] !== null) ? floatval($cur['speed']) : null;
+
+                    $storedPings = intval($dsRow['pings_count'] ?? 0);
+                    $collapsedHb = intval($dsRow['heartbeats_collapsed'] ?? 0);
+
+                    $curPerm = $cur['permission_mode'] ?? null;
+                    $effPermMode = ($curPerm && $curPerm !== 'unknown')
+                        ? $curPerm
+                        : ($latEv['permission_mode'] ?? 'unknown');
+                    $effServicesEnabled = ($cur && $cur['services_enabled'] !== null)
+                        ? intval($cur['services_enabled'])
+                        : ($latEv ? intval($latEv['services_enabled']) : 1);
+
+                    $devName = ($devMeta['device_name'] ?? null) ?: ($cur['device_name'] ?? null);
+                    $devOs = ($devMeta['os_name'] ?? null) ?: ($cur['device_os'] ?? null);
+                    $shortDevId = getShortDeviceId($devId);
+                    $devLabel = formatDeviceLabel($devName, $devId);
+                    $distVal = !$isFullDayTime
+                        ? floatval($windowDistByKey[$uid . '|' . $devId] ?? 0.0)
+                        : floatval($dsRow['distance_km'] ?? 0.0);
+
+                    $out[] = [
+                        'id' => $uid,
+                        'row_key' => $uid . ':' . $devId,
+                        'device_id' => $devId,
+                        'short_device_id' => $shortDevId,
+                        'device_name' => $devName,
+                        'device_label' => $devLabel,
+                        'device_status' => $devMeta['status'] ?? ($devId !== '' ? 'approved' : null),
+                        'device_brand' => $devMeta['device_brand'] ?? null,
+                        'device_model' => $devMeta['device_model'] ?? null,
+                        'app_version' => $devMeta['app_version'] ?? null,
+                        'bound_devices_count' => count($userDevMap),
+                        'blocked_attempts_count' => $blockedAttemptsTotal,
+                        'blocked_devices' => $userBlockedList,
+                        'first_name' => $u['first_name'],
+                        'last_name' => $u['last_name'],
+                        'email' => $u['email'],
+                        'role' => $u['role'],
+                        'contact' => $u['contact'],
+                        'tenant_id' => intval($u['tenant_id']),
+                        'tenant_name' => $u['tenant_name'],
+                        'log_id' => $cur && !empty($cur['last_log_id']) ? intval($cur['last_log_id']) : null,
+                        'latitude' => ($cur && $cur['latitude'] !== null) ? floatval($cur['latitude']) : null,
+                        'longitude' => ($cur && $cur['longitude'] !== null) ? floatval($cur['longitude']) : null,
+                        'accuracy' => ($cur && $cur['accuracy'] !== null) ? floatval($cur['accuracy']) : null,
+                        'speed' => $spdMs,
+                        'speed_kmh' => $spdMs !== null ? round($spdMs * 3.6, 1) : null,
+                        'address' => $cur['address'] ?? null,
+                        'source' => $cur['source'] ?? null,
+                        'device_os' => $devOs,
+                        'permission_mode' => $effPermMode,
+                        'services_enabled' => $effServicesEnabled,
+                        'last_event_type' => $latEv['event_type'] ?? null,
+                        'last_event_details' => $latEv['details'] ?? null,
+                        'last_event_at' => $latEv['occurred_at'] ?? null,
+                        'is_moving' => intval($cur['is_moving'] ?? 0),
+                        'spot_heartbeats' => intval($cur['heartbeat_count'] ?? 1),
+                        'captured_at' => $capTime,
+                        'seconds_ago' => $secsAgo,
+                        'is_live' => $secsAgo !== null && $secsAgo <= $onlineThreshold,
+                        'pings_today' => $storedPings,
+                        'heartbeats_today' => $storedPings + $collapsedHb,
+                        'distance_today_km' => round($distVal, 2),
+                        'tracking_interval_seconds' => $effectiveSecs,
+                        'user_override_interval_seconds' => $userOverride,
+                        'min_distance_meters' => $u['user_dist_override'] !== null ? intval($u['user_dist_override']) : intval($tenantConfig['min_distance_meters']),
+                        'tracking_enabled' => $u['user_tracking_enabled'] !== null ? (intval($u['user_tracking_enabled']) ? 1 : 0) : 1,
+                        'pending_ping_request_id' => $pendingPingId,
+                        'pending_ping_requested_at' => $pendingPingId ? $u['ping_requested_at'] : null,
+                    ];
+                }
             }
+
+            usort($out, function ($a, $b) {
+                $aNull = $a['captured_at'] === null ? 1 : 0;
+                $bNull = $b['captured_at'] === null ? 1 : 0;
+                if ($aNull !== $bNull) return $aNull <=> $bNull;
+                if ($a['captured_at'] !== $b['captured_at']) {
+                    return strcmp((string)$b['captured_at'], (string)$a['captured_at']);
+                }
+                $cmpName = strcasecmp((string)$a['first_name'], (string)$b['first_name']);
+                if ($cmpName !== 0) return $cmpName;
+                return strcmp((string)$a['row_key'], (string)$b['row_key']);
+            });
 
             echo json_encode([
                 'success' => true,
                 'date' => $dateStr,
+                'from_date' => $fromDate,
+                'to_date' => $toDate,
+                'from_time' => substr($fromTime, 0, 5),
+                'to_time' => substr($toTime, 0, 5),
                 'users' => $out,
                 'config' => $tenantConfig,
             ]);

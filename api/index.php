@@ -31,7 +31,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS
 }
 
 // Global check: Block all non-exempt requests if the tenant is soft-deleted (suspended)
-$route_exempt = ['auth', 'change-password', 'reset-password', 'tenants', 'superadmin/analytics', 'superadmin/apps', 'superadmin/db-sync', 'apps', 'settings', 'subscriptions/plans', 'web-to-lead', 'webtolead', 'w2l'];
+$route_exempt = ['auth', 'change-password', 'reset-password', 'tenants', 'superadmin/analytics', 'superadmin/apps', 'superadmin/db-sync', 'superadmin/app-releases', 'app-version', 'app-notices', 'app-notice', 'apps', 'settings', 'subscriptions/plans', 'web-to-lead', 'webtolead', 'w2l'];
 if (!in_array($route, $route_exempt)) {
     $tid = getTenantId();
     $chk = $pdo->prepare("SELECT is_deleted FROM tenants WHERE id = ?");
@@ -55,7 +55,8 @@ if (!in_array($route, $route_exempt)) {
             echo json_encode([
                 "success" => false,
                 "code" => "SESSION_REVOKED",
-                "error" => "Your session was terminated because your account was logged in from another device."
+                "error_code" => "SESSION_REVOKED",
+                "error" => "Your session was terminated because your account was signed in elsewhere or reset by an administrator."
             ]);
             exit();
         }
@@ -167,6 +168,10 @@ switch ($route) {
     case 'login-security':
         require_once __DIR__ . '/core/security_policies.php';
         break;
+    case 'user-devices':
+    case 'user-device':
+        require_once __DIR__ . '/core/device_security.php';
+        break;
     case 'auto-delegation-settings':
     case 'auto-delegation':
     case 'delegation-settings':
@@ -208,6 +213,14 @@ switch ($route) {
         break;
     case 'superadmin/db-sync':
         require_once __DIR__ . '/modules/superadmin/db_sync.php';
+        break;
+    case 'superadmin/app-releases':
+    case 'app-version':
+        require_once __DIR__ . '/modules/superadmin/app_releases.php';
+        break;
+    case 'app-notices':
+    case 'app-notice':
+        require_once __DIR__ . '/core/app_notices.php';
         break;
     case 'subscriptions/plans':
         require_once __DIR__ . '/core/subscriptions/plans.php';

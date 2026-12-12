@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { apiBaseUrl } from '../../../utils/env.js';
+import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
 import { useHRMS } from '../context/HRMSContext';
+import { isManagementRole, ERP_ROLE_OPTIONS, APP_OPTIONS } from '../../../utils/roles.js';
 import {
   Search, Plus, Edit3, X, User, Mail, Phone, MapPin,
   Calendar, Briefcase, Building, Eye, FileText, Upload,
@@ -114,7 +115,9 @@ const Employees = () => {
     first_name: '', last_name: '', email: '', phone: '', gender: '', dob: '',
     blood_group: '', address: '', department_id: '', designation_id: '',
     date_of_joining: '', employment_type: 'Full-time', status: 'Active',
-    bank_name: '', account_number: '', ifsc_code: '', pan_number: ''
+    bank_name: '', account_number: '', ifsc_code: '', pan_number: '',
+    create_login: true, user_role: 'Employee', user_password: '',
+    assigned_apps: ['hrms'], user_is_active: true, has_linked_login: false
   });
 
   const fetchEmployees = useCallback(() => {
@@ -230,7 +233,9 @@ const Employees = () => {
       first_name: '', last_name: '', email: '', phone: '', gender: '', dob: '',
       blood_group: '', address: '', department_id: '', designation_id: '',
       date_of_joining: '', employment_type: 'Full-time', status: 'Active',
-      bank_name: '', account_number: '', ifsc_code: '', pan_number: ''
+      bank_name: '', account_number: '', ifsc_code: '', pan_number: '',
+      create_login: true, user_role: 'Employee', user_password: '',
+      assigned_apps: ['hrms'], user_is_active: true, has_linked_login: false
     });
     setEditingEmployee(null);
   };
@@ -238,11 +243,12 @@ const Employees = () => {
   const openAddModal = () => { resetForm(); setShowModal(true); };
 
   const openEditModal = (emp) => {
-    fetch(`${apiBaseUrl}/hrms/employees?id=${emp.id}&tenant_id=${tenantId}`)
+    crmFetch(`${apiBaseUrl}/hrms/employees?id=${emp.id}&tenant_id=${tenantId}`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data) {
           const e = data.data;
+          const hasLogin = Boolean(e.user_id);
           setForm({
             first_name: e.first_name || '', last_name: e.last_name || '',
             email: e.email || '', phone: e.phone || '', gender: e.gender || '',
@@ -251,12 +257,26 @@ const Employees = () => {
             date_of_joining: e.date_of_joining || '', employment_type: e.employment_type || 'Full-time',
             status: e.status || 'Active',
             bank_name: e.bank_details?.bank_name || '', account_number: e.bank_details?.account_number || '',
-            ifsc_code: e.bank_details?.ifsc_code || '', pan_number: e.bank_details?.pan_number || ''
+            ifsc_code: e.bank_details?.ifsc_code || '', pan_number: e.bank_details?.pan_number || '',
+            create_login: hasLogin,
+            user_role: e.user_role || 'Employee',
+            user_password: '',
+            assigned_apps: Array.isArray(e.user_apps) && e.user_apps.length > 0 ? e.user_apps : ['hrms'],
+            user_is_active: Number(e.user_is_active ?? 1) !== 0,
+            has_linked_login: hasLogin
           });
           setEditingEmployee(e);
           setShowModal(true);
         }
       });
+  };
+
+  const toggleAssignedApp = (appId) => {
+    setForm(prev => {
+      const exists = prev.assigned_apps.includes(appId);
+      const next = exists ? prev.assigned_apps.filter(a => a !== appId) : [...prev.assigned_apps, appId];
+      return { ...prev, assigned_apps: next };
+    });
   };
 
   const handleSubmit = (e) => {
@@ -265,12 +285,24 @@ const Employees = () => {
       toast.error(_t("First name and last name are required."));
       return;
     }
+    if (form.create_login && !form.email.trim()) {
+      toast.error(_t("Work Email is required when granting system login access."));
+      return;
+    }
+    if (form.user_password && form.user_password.length < 6) {
+      toast.error(_t("Login password must be at least 6 characters long."));
+      return;
+    }
 
-    const payload = { ...form, tenant_id: tenantId };
+    const payload = {
+      ...form,
+      assigned_apps: form.assigned_apps.length > 0 ? form.assigned_apps : ['hrms'],
+      tenant_id: tenantId,
+    };
     const isEdit = !!editingEmployee;
     if (isEdit) payload.id = editingEmployee.id;
 
-    fetch(`${apiBaseUrl}/hrms/employees`, {
+    crmFetch(`${apiBaseUrl}/hrms/employees`, {
       method: isEdit ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -278,7 +310,24 @@ const Employees = () => {
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          toast.success(isEdit ? 'Employee updated successfully!' : `Employee created! Code: ${data.emp_code}`);
+          const ua = data.user_account;
+          if (!isEdit) {
+            if (ua?.created) {
+              const pwdHint = ua.generated_password ? ` | Temp Password: ${ua.generated_password}` : '';
+              toast.success(`Employee created (${data.emp_code}) & Login active (${ua.role})${pwdHint}`);
+            } else if (ua?.linked) {
+              toast.success(`Employee created (${data.emp_code}) & linked to existing User (${ua.role}).`);
+            } else {
+              toast.success(`Employee created (${data.emp_code}) — HR record only (no system login).`);
+            }
+          } else {
+            if (ua?.created) {
+              const pwdHint = ua.generated_password ? ` | Temp Password: ${ua.generated_password}` : '';
+              toast.success(`Employee updated & Login created (${ua.role})${pwdHint}`);
+            } else {
+              toast.success(_t("Employee updated successfully!"));
+            }
+          }
           setShowModal(false);
           resetForm();
           fetchEmployees();
@@ -605,7 +654,7 @@ const Employees = () => {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> {_t("Sync")}
           </Button>
 
-          {activeRole !== 'Sales Associate' && (
+          {isManagementRole(activeRole) && (
             <Button
               size="sm"
               onClick={openAddModal}
@@ -762,8 +811,25 @@ const Employees = () => {
                           {initials || <User className="h-3.5 w-3.5" />}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-neutral-900 dark:text-neutral-100 group-hover:text-blue-600 transition-colors truncate">
-                            {fullName}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-neutral-900 dark:text-neutral-100 group-hover:text-blue-600 transition-colors truncate">
+                              {fullName}
+                            </span>
+                            {emp.user_id ? (
+                              Number(emp.user_is_active ?? 1) === 0 ? (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-800/60">
+                                  {_t("Login Disabled")}
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/30 dark:text-blue-300 dark:border-blue-800/60">
+                                  {emp.user_role || 'Employee'}
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-neutral-100 text-neutral-500 border border-neutral-200 dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700">
+                                {_t("HR Only")}
+                              </span>
+                            )}
                           </div>
                           <div className="text-[11px] text-neutral-500 truncate">{emp.email || '—'}</div>
                         </div>
@@ -811,7 +877,7 @@ const Employees = () => {
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
-                        {activeRole !== 'Sales Associate' && (
+                        {isManagementRole(activeRole) && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -965,6 +1031,93 @@ const Employees = () => {
             </div>
           </div>
 
+          {/* Section 4: System Login & User Account */}
+          <div className="p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/75 dark:bg-neutral-900/50 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-neutral-200 dark:border-neutral-800">
+              <div>
+                <div className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300 uppercase tracking-wider">
+                  {_t("System Login Access (User Account)")}
+                </div>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  {form.has_linked_login
+                    ? _t("Linked to a system user account. Changes update their login role, modules, and status.")
+                    : _t("Enable to also create a login account in Users with explicit role & password.")}
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-800 dark:text-neutral-200 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.create_login)}
+                  disabled={form.has_linked_login}
+                  onChange={e => setForm({ ...form, create_login: e.target.checked })}
+                  className="h-4 w-4 rounded border-neutral-300"
+                />
+                <span>{form.has_linked_login ? _t("Linked") : _t("Grant Login")}</span>
+              </label>
+            </div>
+
+            {form.create_login && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">{_t("Login Role")}</label>
+                    <Select value={form.user_role} onChange={e => setForm({ ...form, user_role: e.target.value })}>
+                      {ERP_ROLE_OPTIONS.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+                      {form.has_linked_login ? _t("Reset Password (Optional)") : _t("Initial Password (Optional)")}
+                    </label>
+                    <Input
+                      type="password"
+                      value={form.user_password}
+                      onChange={e => setForm({ ...form, user_password: e.target.value })}
+                      placeholder={form.has_linked_login ? _t("Leave blank to keep unchanged") : _t("Blank = auto-generate & email")}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">{_t("Application Access")}</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {APP_OPTIONS.map(app => {
+                      const active = form.assigned_apps.includes(app.id);
+                      return (
+                        <button
+                          key={app.id}
+                          type="button"
+                          onClick={() => toggleAssignedApp(app.id)}
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-900 dark:border-white'
+                              : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700'
+                          }`}
+                        >
+                          {app.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {form.has_linked_login && (
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 dark:text-neutral-300 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.user_is_active)}
+                      onChange={e => setForm({ ...form, user_is_active: e.target.checked })}
+                      className="h-4 w-4 rounded border-neutral-300"
+                    />
+                    <span>{_t("System Login Active (Allow Sign In)")}</span>
+                  </label>
+                )}
+              </div>
+            )}
+          </div>
+
           <DialogFooter className="pt-3 border-t border-neutral-200 dark:border-neutral-800">
             <Button type="button" variant="outline" size="sm" onClick={() => setShowModal(false)}>
               {_t("Cancel")}
@@ -1059,6 +1212,13 @@ const Employees = () => {
                       { icon: User, label: 'Gender', value: selectedEmployee.gender },
                       { icon: Calendar, label: 'Date of Birth', value: selectedEmployee.dob ? new Date(selectedEmployee.dob).toLocaleDateString() : null },
                       { icon: User, label: 'Blood Group', value: selectedEmployee.blood_group },
+                      {
+                        icon: ShieldCheck,
+                        label: 'System Login Access',
+                        value: selectedEmployee.user_id
+                          ? `${Number(selectedEmployee.user_is_active ?? 1) === 0 ? 'Disabled' : 'Active'} · ${selectedEmployee.user_role || 'Employee'}`
+                          : 'HR Record Only (No Login)',
+                      },
                       { icon: MapPin, label: 'Residential Address', value: selectedEmployee.address, fullWidth: true },
                     ].map((item, i) => (
                       <div
@@ -1101,7 +1261,7 @@ const Employees = () => {
                       ))}
                     </div>
 
-                    {activeRole !== 'Sales Associate' && (
+                    {isManagementRole(activeRole) && (
                       <div className="flex gap-2 pt-2">
                         <Button
                           variant="outline"
@@ -1321,7 +1481,7 @@ const Employees = () => {
                         <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-100">{_t("Verified Documents")}</h4>
                         <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{_t("Identity, educational, and employment credentials")}</p>
                       </div>
-                      {activeRole !== 'Sales Associate' && (
+                      {isManagementRole(activeRole) && (
                         <Button
                           size="sm"
                           onClick={() => setShowDocModal(true)}
@@ -1412,7 +1572,7 @@ const Employees = () => {
                                 >
                                   <Download className="h-3.5 w-3.5" />
                                 </a>
-                                {activeRole !== 'Sales Associate' && (
+                                {isManagementRole(activeRole) && (
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteDoc(doc.id)}
@@ -1459,9 +1619,9 @@ const Employees = () => {
                         {onboardingData.tasks.map(task => (
                           <div
                             key={task.id}
-                            onClick={() => activeRole !== 'Sales Associate' && handleToggleTask(task)}
+                            onClick={() => isManagementRole(activeRole) && handleToggleTask(task)}
                             className={`flex items-center justify-between p-3 rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 transition-colors ${
-                              activeRole !== 'Sales Associate' ? 'cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-700' : ''
+                              isManagementRole(activeRole) ? 'cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-700' : ''
                             }`}
                           >
                             <div className="flex items-center gap-2.5">
@@ -1490,7 +1650,7 @@ const Employees = () => {
                     )}
 
                     {/* Add Custom Task */}
-                    {activeRole !== 'Sales Associate' && (
+                    {isManagementRole(activeRole) && (
                       <form onSubmit={handleAddCustomTask} className="flex gap-2 pt-1">
                         <Input
                           placeholder={_t("Add custom task...")}
@@ -1526,7 +1686,7 @@ const Employees = () => {
                         <h4 className="text-xs font-bold text-neutral-900 dark:text-neutral-100">{_t("Transfer & Promotion History")}</h4>
                         <p className="text-[11px] text-neutral-500 dark:text-neutral-400">{_t("Historical record of department transitions")}</p>
                       </div>
-                      {activeRole !== 'Sales Associate' && (
+                      {isManagementRole(activeRole) && (
                         <Button
                           size="sm"
                           onClick={openTransferModal}
@@ -1597,7 +1757,7 @@ const Employees = () => {
                         <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                           {_t("No pending resignation or offboarding initiated for this employee.")}
                         </p>
-                        {activeRole !== 'Sales Associate' && (
+                        {isManagementRole(activeRole) && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -1630,7 +1790,7 @@ const Employees = () => {
                               <span className="text-[10px] text-neutral-500 font-semibold uppercase">{_t("Status")}</span>
                               <div className="text-sm font-bold text-neutral-900 dark:text-neutral-100">{resignation.status}</div>
                             </div>
-                            {activeRole !== 'Sales Associate' && (
+                            {isManagementRole(activeRole) && (
                               <Select
                                 value={resignation.status}
                                 onChange={e => handleClearanceUpdate('status', e.target.value)}
@@ -1675,9 +1835,9 @@ const Employees = () => {
                           ].map(c => (
                             <div
                               key={c.key}
-                              onClick={() => activeRole !== 'Sales Associate' && handleClearanceUpdate(c.key, !c.status)}
+                              onClick={() => isManagementRole(activeRole) && handleClearanceUpdate(c.key, !c.status)}
                               className={`flex items-center gap-2.5 p-2.5 rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/40 text-xs transition-colors ${
-                                activeRole !== 'Sales Associate' ? 'cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-700' : ''
+                                isManagementRole(activeRole) ? 'cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-700' : ''
                               }`}
                             >
                               {c.status ? (
@@ -1771,7 +1931,7 @@ const Employees = () => {
               </div>
 
               {/* Drawer Footer Actions */}
-              {activeRole !== 'Sales Associate' && (
+              {isManagementRole(activeRole) && (
                 <div className="p-3.5 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50/90 dark:bg-neutral-900 flex justify-end">
                   <Button
                     size="sm"

@@ -6,6 +6,7 @@ import {
   RefreshCw, CheckCircle2, ChevronRight
 } from 'lucide-react';
 import { basePath, apiBaseUrl } from '../utils/env.js';
+import { isStaffRole } from '../utils/roles.js';
 import { useToast } from '../components/NotificationContext';
 import { useSettings } from '../components/SettingsContext';
 import { useAuth } from '../context/AuthContext';
@@ -109,7 +110,7 @@ const SelectApp = () => {
     setLaunchingApp(app);
 
     setTimeout(() => {
-      if (app.id === 'crm' && user.role === 'Sales Associate') {
+      if (app.id === 'crm' && isStaffRole(user.role)) {
         localStorage.setItem('crm_active_agent', `${user.first_name} ${user.last_name}`);
         navigate('/feature/leads/sa/dashboard');
       } else {

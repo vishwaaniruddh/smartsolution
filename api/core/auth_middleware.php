@@ -2,6 +2,7 @@
 // auth_middleware.php - Unified Authentication and RBAC Middleware for Dhurandhar Setu / SAR CRM
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/jwt.php';
+require_once __DIR__ . '/device_security.php';
 
 /**
  * Validates the current JWT Bearer token and returns the authenticated user object.
@@ -43,8 +44,9 @@ function requireAuth($options = []) {
     }
 
     try {
+        ensureUserEmployeeSyncSchema($pdo);
         $stmt = $pdo->prepare("
-            SELECT u.id, u.first_name, u.last_name, u.email, u.role, u.tenant_id,
+            SELECT u.id, u.first_name, u.last_name, u.email, u.role, COALESCE(u.is_active, 1) as is_active, u.tenant_id,
                    t.name as tenant_name, t.currency_name, t.currency_symbol, t.is_deleted as tenant_deleted
             FROM users u
             LEFT JOIN tenants t ON u.tenant_id = t.id
@@ -66,6 +68,17 @@ function requireAuth($options = []) {
             exit();
         }
 
+        // Check if account is deactivated
+        if (isset($user['is_active']) && intval($user['is_active']) === 0) {
+            http_response_code(403);
+            echo json_encode([
+                "success" => false,
+                "code" => "ACCOUNT_DISABLED",
+                "error" => "Forbidden: Your account has been deactivated. Please contact your administrator."
+            ]);
+            exit();
+        }
+
         // Check if tenant is suspended (unless user is global Superadmin)
         if ($user['role'] !== 'Superadmin' && isset($user['tenant_deleted']) && intval($user['tenant_deleted']) === 1) {
             http_response_code(403);
@@ -79,6 +92,40 @@ function requireAuth($options = []) {
         $user['user_id'] = intval($user['id']);
         $user['tenant_id'] = intval($user['tenant_id']);
         $user['full_name'] = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+
+        // Enforce Session & Bound Mobile Device Lock across all authenticated endpoints
+        $hdrs = getHttpHeadersLower();
+        $reqSessId = trim((string)($hdrs['x-session-id'] ?? ($_SERVER['HTTP_X_SESSION_ID'] ?? '')));
+        if ($reqSessId !== '') {
+            $sStmt = $pdo->prepare("SELECT status FROM login_activities WHERE session_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1");
+            $sStmt->execute([$reqSessId, $user['user_id']]);
+            if ($sStmt->fetchColumn() === 'revoked') {
+                http_response_code(401);
+                echo json_encode([
+                    "success" => false,
+                    "code" => "SESSION_REVOKED",
+                    "error_code" => "SESSION_REVOKED",
+                    "error" => "Your session was terminated because your account was signed in elsewhere or reset by an administrator."
+                ]);
+                exit();
+            }
+        }
+
+        $devMeta = extractIncomingDeviceMeta();
+        if (!empty($devMeta['device_id'])) {
+            $polTid = ($user['role'] === 'Superadmin' || empty($user['tenant_id'])) ? 0 : intval($user['tenant_id']);
+            $devErr = verifyActiveMobileDeviceAccess($pdo, $user['user_id'], $polTid, $devMeta['device_id']);
+            if ($devErr !== null) {
+                http_response_code(intval($devErr['http'] ?? 401));
+                echo json_encode([
+                    "success" => false,
+                    "code" => $devErr['code'],
+                    "error_code" => $devErr['code'],
+                    "error" => $devErr['error'],
+                ]);
+                exit();
+            }
+        }
 
         return $user;
     } catch (PDOException $e) {

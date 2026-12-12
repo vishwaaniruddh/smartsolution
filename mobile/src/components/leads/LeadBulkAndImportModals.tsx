@@ -21,6 +21,7 @@ import { apiFetch } from '../../api/client';
 import { useTheme } from '../../context/ThemeContext';
 import { Card, Badge, Button, FieldInput, KeyboardModal } from '../ui/Primitives';
 import { confirmAction, exportCsvContent, notify } from '../../utils/feedback';
+import { uniqueCleanNames } from '../../constants/leads';
 import { useI18n } from '../../i18n/I18nContext';
 
 function parseCsvLines(csvText: string): { headers: string[]; rows: Record<string, string>[] } {
@@ -413,7 +414,7 @@ export const LeadImportModal: React.FC<{
 
                 <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>{_t("Default Agent")}</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {['Unassigned', ...agents].map((ag) => (
+                  {['Unassigned', ...uniqueCleanNames(agents, ['Unassigned', 'All'])].map((ag) => (
                     <Button
                       key={ag}
                       title={ag}

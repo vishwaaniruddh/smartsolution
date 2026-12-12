@@ -1,0 +1,1234 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Smartphone, Upload, Download, CheckCircle2, ShieldAlert, Trash2,
+  Copy, RefreshCw, Link2, Power, HardDrive, FileArchive, Sparkles, Pencil,
+  Megaphone, Send
+} from 'lucide-react';
+import { apiBaseUrl, getAuthHeaders } from '../../../utils/env.js';
+import { useToast, useConfirm } from '../../../components/NotificationContext';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../../components/ui/card';
+import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
+import { Input } from '../../../components/ui/input';
+import { useI18n } from '../../../i18n/I18nContext';
+
+function formatBytes(bytes) {
+  const num = Number(bytes || 0);
+  if (!num || num <= 0) return '—';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.min(Math.floor(Math.log(num) / Math.log(1024)), units.length - 1);
+  return `${(num / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+}
+
+export default function AppReleases() {
+  const { t: _t } = useI18n();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const fileInputRef = useRef(null);
+
+  const [loading, setLoading] = useState(true);
+  const [releases, setReleases] = useState([]);
+  const [diskApks, setDiskApks] = useState([]);
+  const [permanentApkUrl, setPermanentApkUrl] = useState('');
+  const [serverLimits, setServerLimits] = useState(null);
+
+  // Publish Form State
+  const [sourceMode, setSourceMode] = useState('upload'); // 'upload' | 'url' | 'server_file'
+  const [form, setForm] = useState({
+    platform: 'android',
+    version_code: '2',
+    version_name: '1.0.1',
+    min_supported_version_code: '1',
+    force_update: false,
+    is_active: true,
+    apk_url: '',
+    file_path: '',
+    file_name: '',
+    file_size_bytes: '',
+    sha256: '',
+    release_notes: '',
+  });
+
+  // Upload Progress State
+  const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0);
+  const [uploadStatus, setUploadStatus] = useState('');
+  const [publishing, setPublishing] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+  const [editingRel, setEditingRel] = useState(null);
+
+  // In-App Push Header Banners State (No New Build Required)
+  const [notices, setNotices] = useState([]);
+  const [noticesLoading, setNoticesLoading] = useState(false);
+  const [pushingNotice, setPushingNotice] = useState(false);
+  const [noticeBusyId, setNoticeBusyId] = useState(null);
+  const [noticeForm, setNoticeForm] = useState({
+    title: '',
+    message: '',
+    tone: 'update',
+    action_type: 'app_update',
+    action_label: 'Update Now',
+    action_target: '',
+    target_roles: '',
+    dismissible: true,
+    priority: '10',
+  });
+
+  const fetchReleases = useCallback(async (opts = {}) => {
+    const preserveForm = Boolean(opts?.preserveForm);
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/superadmin/app-releases`, {
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        const list = json.data.releases || [];
+        setReleases(list);
+        setDiskApks(json.data.disk_apks || []);
+        setPermanentApkUrl(json.data.permanent_apk_url || '');
+        setServerLimits(json.data.server_limits || null);
+        if (!preserveForm && json.data.suggested_next_version_code) {
+          setForm((prev) => ({
+            ...prev,
+            version_code: String(json.data.suggested_next_version_code),
+          }));
+        }
+      } else {
+        toast?.error?.(json.error || 'Failed to load mobile releases');
+      }
+    } catch (err) {
+      toast?.error?.('Network error loading mobile releases: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  const fetchNotices = useCallback(async () => {
+    setNoticesLoading(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/app-notices?mode=manage`, {
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (json.success && Array.isArray(json.notices)) {
+        setNotices(json.notices);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setNoticesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchReleases();
+    fetchNotices();
+  }, [fetchReleases, fetchNotices]);
+
+  const handlePushNotice = async (e) => {
+    e.preventDefault();
+    if (!noticeForm.title.trim()) {
+      toast?.error?.(_t('Please enter a banner title.'));
+      return;
+    }
+    setPushingNotice(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/app-notices`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'create',
+          title: noticeForm.title.trim(),
+          message: noticeForm.message.trim(),
+          tone: noticeForm.tone,
+          action_type: noticeForm.action_type,
+          action_label: noticeForm.action_label.trim(),
+          action_target: noticeForm.action_target.trim(),
+          target_roles: noticeForm.target_roles.trim(),
+          dismissible: noticeForm.dismissible ? 1 : 0,
+          priority: Number(noticeForm.priority) || 0,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast?.success?.(json.message || _t('Header banner pushed to mobile app.'));
+        setNoticeForm((p) => ({ ...p, title: '', message: '' }));
+        fetchNotices();
+      } else {
+        toast?.error?.(json.error || _t('Failed to push banner.'));
+      }
+    } catch (err) {
+      toast?.error?.('Network error: ' + err.message);
+    } finally {
+      setPushingNotice(false);
+    }
+  };
+
+  const handleToggleNotice = async (n) => {
+    setNoticeBusyId(n.id);
+    try {
+      const res = await fetch(`${apiBaseUrl}/app-notices`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'toggle', id: n.id, is_active: n.is_active ? 0 : 1 }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast?.success?.(json.message || _t('Updated notice status.'));
+        fetchNotices();
+      } else {
+        toast?.error?.(json.error || _t('Action failed.'));
+      }
+    } catch {
+      toast?.error?.(_t('Network error.'));
+    } finally {
+      setNoticeBusyId(null);
+    }
+  };
+
+  const handleDeleteNotice = async (n) => {
+    const confirmed = await confirm(`Delete mobile banner "${n.title}"?`, 'Delete App Banner');
+    if (!confirmed) return;
+    setNoticeBusyId(n.id);
+    try {
+      const res = await fetch(`${apiBaseUrl}/app-notices?id=${n.id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast?.success?.(_t('Push banner deleted.'));
+        fetchNotices();
+      } else {
+        toast?.error?.(json.error || _t('Could not delete notice.'));
+      }
+    } catch {
+      toast?.error?.(_t('Network error.'));
+    } finally {
+      setNoticeBusyId(null);
+    }
+  };
+
+  const activeLatest = releases.find((r) => r.platform === 'android' && r.is_active) || null;
+
+  const handleApkFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.apk')) {
+      toast?.error?.('Please select a valid .apk Android build file.');
+      return;
+    }
+
+    const chunkSize = Number(serverLimits?.recommended_chunk_bytes) || 1536 * 1024; // 1.5 MB safe default
+    const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+    const uploadId = `apk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    setUploading(true);
+    setUploadPct(0);
+    setUploadStatus(`Preparing ${file.name} (${formatBytes(file.size)})...`);
+
+    try {
+      let finalPayload = null;
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * chunkSize;
+        const end = Math.min(file.size, start + chunkSize);
+        const slice = file.slice(start, end);
+
+        const fd = new FormData();
+        fd.append('upload_id', uploadId);
+        fd.append('chunk_index', String(i));
+        fd.append('total_chunks', String(totalChunks));
+        fd.append('file_name', file.name);
+        fd.append('chunk', slice, `${file.name}.part`);
+
+        const res = await fetch(`${apiBaseUrl}/superadmin/app-releases?action=upload_chunk`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: fd,
+        });
+        const json = await res.json();
+        if (!json.success) {
+          throw new Error(json.error || `Chunk ${i + 1}/${totalChunks} failed`);
+        }
+
+        const pct = Math.round(((i + 1) / totalChunks) * 100);
+        setUploadPct(pct);
+        setUploadStatus(
+          i + 1 < totalChunks
+            ? `Uploading part ${i + 1} of ${totalChunks} (${formatBytes(end)} / ${formatBytes(file.size)})...`
+            : 'Finalizing & verifying APK on server...'
+        );
+        if (json.completed && json.data) {
+          finalPayload = json.data;
+        }
+      }
+
+      if (finalPayload) {
+        const detectedCode = finalPayload.detected_version_code;
+        const detectedName = finalPayload.detected_version_name;
+        setForm((prev) => ({
+          ...prev,
+          apk_url: finalPayload.apk_url || '',
+          file_path: finalPayload.file_path || '',
+          file_name: finalPayload.file_name || file.name,
+          file_size_bytes: String(finalPayload.file_size_bytes || file.size),
+          sha256: finalPayload.sha256 || '',
+          ...(detectedCode ? { version_code: String(detectedCode) } : {}),
+          ...(detectedName ? { version_name: String(detectedName) } : {}),
+        }));
+        const archiveNote = finalPayload.archived_previous?.archived_file_name
+          ? ` (previous build archived as ${finalPayload.archived_previous.archived_file_name})`
+          : '';
+        const versionNote = detectedCode
+          ? ` • APK v${detectedName || '?'} (Build #${detectedCode})`
+          : '';
+        setUploadStatus(`Saved as ${finalPayload.file_name} (${formatBytes(finalPayload.file_size_bytes)})${versionNote}${archiveNote}`);
+        toast?.success?.(
+          detectedCode
+            ? `APK saved as ${finalPayload.file_name}. Auto-filled v${detectedName || '?'} (Build #${detectedCode}).`
+            : 'APK saved as dhurandhar.apk. Review version details and click Publish Release.'
+        );
+        fetchReleases({ preserveForm: true });
+      }
+    } catch (err) {
+      setUploadStatus(`Upload failed: ${err.message}`);
+      toast?.error?.(err.message);
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handlePublish = async (e) => {
+    e.preventDefault();
+    if (!form.version_code || Number(form.version_code) < 1) {
+      toast?.error?.('Enter a numeric Version Code (e.g. 2).');
+      return;
+    }
+    if (!form.version_name.trim()) {
+      toast?.error?.('Enter a Version Name (e.g. 1.0.1).');
+      return;
+    }
+    if (!form.apk_url.trim() && !form.file_path.trim()) {
+      toast?.error?.('Upload an APK file or enter an APK download URL first.');
+      return;
+    }
+
+    setPublishing(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/superadmin/app-releases`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'create',
+          platform: form.platform,
+          version_code: Number(form.version_code),
+          version_name: form.version_name.trim(),
+          min_supported_version_code: Number(form.min_supported_version_code) || 1,
+          force_update: form.force_update,
+          is_active: form.is_active,
+          apk_url: form.apk_url.trim(),
+          file_path: form.file_path.trim(),
+          file_name: form.file_name.trim(),
+          file_size_bytes: form.file_size_bytes ? Number(form.file_size_bytes) : null,
+          sha256: form.sha256.trim(),
+          release_notes: form.release_notes.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast?.success?.(json.message || 'Release published.');
+        setForm((prev) => ({
+          ...prev,
+          apk_url: '',
+          file_path: '',
+          file_name: '',
+          file_size_bytes: '',
+          sha256: '',
+          release_notes: '',
+        }));
+        setUploadPct(0);
+        setUploadStatus('');
+        fetchReleases();
+      } else {
+        toast?.error?.(json.error || 'Failed to publish release.');
+      }
+    } catch (err) {
+      toast?.error?.('Network error: ' + err.message);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const toggleReleaseFlag = async (rel, action, payload) => {
+    setBusyId(rel.id);
+    try {
+      const res = await fetch(`${apiBaseUrl}/superadmin/app-releases`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action, id: rel.id, ...payload }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        fetchReleases();
+      } else {
+        toast?.error?.(json.error || 'Action failed');
+      }
+    } catch (err) {
+      toast?.error?.('Network error: ' + err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingRel) return;
+    if (!editingRel.version_code || Number(editingRel.version_code) < 1 || !String(editingRel.version_name || '').trim()) {
+      toast?.error?.('Valid Version Code and Version Name are required.');
+      return;
+    }
+    setBusyId(editingRel.id);
+    try {
+      const res = await fetch(`${apiBaseUrl}/superadmin/app-releases`, {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'update',
+          id: editingRel.id,
+          version_code: Number(editingRel.version_code),
+          version_name: String(editingRel.version_name).trim(),
+          min_supported_version_code: Math.max(1, Number(editingRel.min_supported_version_code) || 1),
+          force_update: Boolean(editingRel.force_update),
+          is_active: Boolean(editingRel.is_active),
+          release_notes: String(editingRel.release_notes || '').trim(),
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast?.success?.('Release updated.');
+        setEditingRel(null);
+        fetchReleases();
+      } else {
+        toast?.error?.(json.error || 'Could not update release.');
+      }
+    } catch (err) {
+      toast?.error?.('Network error: ' + err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (rel) => {
+    const confirmed = await confirm(
+      `Delete release v${rel.version_name} (Build ${rel.version_code})? If hosted in server storage, the APK file will also be removed if unused.`,
+      'Delete Mobile Release'
+    );
+    if (!confirmed) return;
+    setBusyId(rel.id);
+    try {
+      const res = await fetch(`${apiBaseUrl}/superadmin/app-releases?id=${rel.id}&delete_file=1`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (json.success) {
+        toast?.success?.('Release deleted.');
+        fetchReleases();
+      } else {
+        toast?.error?.(json.error || 'Could not delete release.');
+      }
+    } catch (err) {
+      toast?.error?.('Network error: ' + err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const copyText = async (txt) => {
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast?.success?.('Copied to clipboard.');
+    } catch {
+      toast?.info?.(txt);
+    }
+  };
+
+  return (
+    <div style={{ padding: '24px', maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Smartphone size={22} />
+            {_t('Mobile App Updates & APK Releases')}
+          </h1>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+            {_t('Upload signed Android APK builds directly to your server and push optional or forced updates to field devices without Play Store.')}
+          </p>
+        </div>
+        <Button variant="outline" onClick={fetchReleases} disabled={loading}>
+          <RefreshCw size={14} style={{ marginRight: 6 }} />
+          {_t('Refresh')}
+        </Button>
+      </div>
+
+      {/* Active Release & Permanent Team Link Banner */}
+      <Card>
+        <CardContent style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {permanentApkUrl ? (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: '1px solid var(--border)',
+                background: 'rgba(59, 130, 246, 0.06)',
+              }}
+            >
+              <div style={{ minWidth: 220, flex: 1 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#2563eb', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                  {_t('Fixed Team Download Link')}
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', wordBreak: 'break-all', marginTop: 2 }}>
+                  {permanentApkUrl}
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => copyText(permanentApkUrl)}>
+                <Copy size={13} style={{ marginRight: 6 }} />
+                {_t('Copy Fixed Link')}
+              </Button>
+            </div>
+          ) : null}
+
+          {activeLatest ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{ width: 46, height: 46, borderRadius: 12, background: 'rgba(16, 185, 129, 0.14)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <CheckCircle2 size={24} />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {_t('Live Android Release')}: v{activeLatest.version_name} (Build #{activeLatest.version_code})
+                    </span>
+                    <Badge variant={activeLatest.force_update ? 'destructive' : 'secondary'}>
+                      {activeLatest.force_update ? _t('Force Update Enabled') : _t('Optional Prompt')}
+                    </Badge>
+                    <Badge variant="outline">{formatBytes(activeLatest.file_size_bytes)}</Badge>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                    {_t('Min Supported Build')}: #{activeLatest.min_supported_version_code}
+                    {activeLatest.sha256 ? ` • SHA-256: ${activeLatest.sha256.slice(0, 14)}...` : ''}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, wordBreak: 'break-all' }}>
+                    {activeLatest.apk_url}
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button variant="outline" onClick={() => copyText(activeLatest.apk_url)}>
+                  <Copy size={14} style={{ marginRight: 6 }} />
+                  {_t('Copy APK Link')}
+                </Button>
+                <a
+                  href={activeLatest.apk_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <Button>
+                    <Download size={14} style={{ marginRight: 6 }} />
+                    {_t('Download APK')}
+                  </Button>
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, color: 'var(--text-muted)' }}>
+              <Sparkles size={20} />
+              <span>{_t('No active Android APK release published yet. Upload your first signed APK below to enable in-app updates.')}</span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Publish New Release Form */}
+      <Card>
+        <CardHeader>
+          <CardTitle style={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Upload size={18} />
+            {_t('Publish New Mobile Release')}
+          </CardTitle>
+          <CardDescription>
+            {_t('Bump versionCode in Android builds for every release. Chunked upload automatically splits large APKs into safe 1.5 MB parts for PHP servers.')}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePublish} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                  {_t('Version Code *')}
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={form.version_code}
+                  onChange={(e) => setForm((p) => ({ ...p, version_code: e.target.value }))}
+                  placeholder="4"
+                />
+                <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginTop: 4 }}>
+                  {_t('Must match Android versionCode inside the APK (higher than installed build)')}
+                </span>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                  {_t('Version Name *')}
+                </label>
+                <Input
+                  value={form.version_name}
+                  onChange={(e) => setForm((p) => ({ ...p, version_name: e.target.value }))}
+                  placeholder="1.0.1"
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                  {_t('Min Supported Build')}
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={form.min_supported_version_code}
+                  onChange={(e) => setForm((p) => ({ ...p, min_supported_version_code: e.target.value }))}
+                  placeholder="1"
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 6 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.force_update}
+                    onChange={(e) => setForm((p) => ({ ...p, force_update: e.target.checked }))}
+                  />
+                  {_t('Force Update (Mandatory)')}
+                </label>
+              </div>
+            </div>
+
+            {/* Source Mode Switch */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Button
+                type="button"
+                variant={sourceMode === 'upload' ? 'default' : 'outline'}
+                onClick={() => setSourceMode('upload')}
+              >
+                <Upload size={14} style={{ marginRight: 6 }} />
+                {_t('Upload .APK to Server')}
+              </Button>
+              <Button
+                type="button"
+                variant={sourceMode === 'url' ? 'default' : 'outline'}
+                onClick={() => setSourceMode('url')}
+              >
+                <Link2 size={14} style={{ marginRight: 6 }} />
+                {_t('Paste Server / Cloud URL')}
+              </Button>
+              {diskApks.length > 0 ? (
+                <Button
+                  type="button"
+                  variant={sourceMode === 'server_file' ? 'default' : 'outline'}
+                  onClick={() => setSourceMode('server_file')}
+                >
+                  <HardDrive size={14} style={{ marginRight: 6 }} />
+                  {_t('Select Uploaded Server APK')} ({diskApks.length})
+                </Button>
+              ) : null}
+            </div>
+
+            {sourceMode === 'upload' ? (
+              <div style={{ border: '1px dashed var(--border)', borderRadius: 10, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <FileArchive size={20} />
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                        {form.file_name || _t('Choose compiled app-release.apk file')}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {uploadStatus || _t('Uploaded APKs are saved as dhurandhar.apk and the previous build is archived as dhurandhar_{version}.apk.')}
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".apk,application/vnd.android.package-archive"
+                      onChange={handleApkFileSelected}
+                      style={{ display: 'none' }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={uploading}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {uploading ? `${uploadPct}%` : _t('Select APK File')}
+                    </Button>
+                  </div>
+                </div>
+                {uploading || uploadPct > 0 ? (
+                  <div style={{ width: '100%', height: 8, borderRadius: 99, background: 'var(--bg-hover)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${uploadPct}%`,
+                        height: '100%',
+                        background: '#3b82f6',
+                        transition: 'width 0.2s ease',
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {sourceMode === 'server_file' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>
+                  {_t('APK files currently stored on server')}
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8 }}>
+                  {diskApks.map((f) => {
+                    const selected = form.file_path === f.file_path;
+                    return (
+                      <button
+                        type="button"
+                        key={f.file_name}
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            apk_url: f.apk_url,
+                            file_path: f.file_path,
+                            file_name: f.file_name,
+                            file_size_bytes: String(f.file_size_bytes || ''),
+                            ...(f.detected_version_code ? { version_code: String(f.detected_version_code) } : {}),
+                            ...(f.detected_version_name ? { version_name: String(f.detected_version_name) } : {}),
+                          }))
+                        }
+                        style={{
+                          textAlign: 'left',
+                          padding: 10,
+                          borderRadius: 8,
+                          border: `1px solid ${selected ? '#3b82f6' : 'var(--border)'}`,
+                          background: selected ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{f.file_name}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          {f.detected_version_code ? (
+                            <span style={{ fontWeight: 600, color: '#2563eb' }}>
+                              v{f.detected_version_name || '?'} (#{f.detected_version_code}) •{' '}
+                            </span>
+                          ) : null}
+                          {formatBytes(f.file_size_bytes)} • {f.modified_at}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                {_t('APK Download URL *')}
+              </label>
+              <Input
+                value={form.apk_url}
+                onChange={(e) => setForm((p) => ({ ...p, apk_url: e.target.value, file_path: '' }))}
+                placeholder={permanentApkUrl || 'https://workforce.sarsspl.com/api/uploads/releases/dhurandhar.apk'}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                {_t('Release Notes / Changelog')}
+              </label>
+              <textarea
+                rows={3}
+                value={form.release_notes}
+                onChange={(e) => setForm((p) => ({ ...p, release_notes: e.target.value }))}
+                placeholder={_t("What's new in this update? (Shown inside the mobile app prompt)")}
+                style={{
+                  width: '100%',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  background: 'var(--bg-input)',
+                  color: 'var(--text-primary)',
+                  padding: 10,
+                  fontSize: 13,
+                  resize: 'vertical',
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button type="submit" disabled={uploading || publishing}>
+                {publishing ? _t('Publishing...') : _t('Publish Release')}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Push Instant In-App Header Banner / Notice */}
+      <Card>
+        <CardHeader>
+          <CardTitle style={{ fontSize: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Megaphone size={18} />
+            {_t('Push Live Header Banner to Mobile App (Instant Action Flag)')}
+          </CardTitle>
+          <CardDescription>
+            {_t('Push top-of-app banners with clickable actions to mobile devices without making a new APK build (app updates, announcements, or direct navigation).')}
+          </CardDescription>
+        </CardHeader>
+        <CardContent style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <form onSubmit={handlePushNotice} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setNoticeForm({
+                    title: activeLatest ? `Update to v${activeLatest.version_name}` : 'New App Update Available',
+                    message: 'Please install the latest app release for strict device security & live GPS upgrades.',
+                    tone: 'update',
+                    action_type: 'app_update',
+                    action_label: 'Update Now',
+                    action_target: '',
+                    target_roles: '',
+                    dismissible: true,
+                    priority: '20',
+                  })
+                }
+              >
+                {_t('Preset: Prompt App Update')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setNoticeForm({
+                    title: 'GPS & Permission Check',
+                    message: 'Please open Live Map and keep Allow all the time location enabled during field hours.',
+                    tone: 'warning',
+                    action_type: 'route',
+                    action_label: 'Open GPS',
+                    action_target: '/(app)/shared/tracking-map',
+                    target_roles: '',
+                    dismissible: true,
+                    priority: '15',
+                  })
+                }
+              >
+                {_t('Preset: Check GPS Status')}
+              </Button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                  {_t('Banner Title *')}
+                </label>
+                <Input
+                  value={noticeForm.title}
+                  onChange={(e) => setNoticeForm((p) => ({ ...p, title: e.target.value }))}
+                  placeholder={_t('e.g. App Update Available: v1.0.5')}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                  {_t('Tone / Style')}
+                </label>
+                <select
+                  value={noticeForm.tone}
+                  onChange={(e) => setNoticeForm((p) => ({ ...p, tone: e.target.value }))}
+                  style={{
+                    width: '100%',
+                    height: 38,
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-input)',
+                    color: 'var(--text-primary)',
+                    padding: '0 10px',
+                    fontSize: 13,
+                  }}
+                >
+                  <option value="update">{_t('App Update Highlight')}</option>
+                  <option value="info">{_t('Info (Blue)')}</option>
+                  <option value="success">{_t('Success (Green)')}</option>
+                  <option value="warning">{_t('Warning (Amber)')}</option>
+                  <option value="danger">{_t('Urgent Alert (Red)')}</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                  {_t('Action Button')}
+                </label>
+                <select
+                  value={noticeForm.action_type}
+                  onChange={(e) =>
+                    setNoticeForm((p) => ({
+                      ...p,
+                      action_type: e.target.value,
+                      action_label:
+                        e.target.value === 'app_update'
+                          ? 'Update Now'
+                          : e.target.value === 'none'
+                            ? ''
+                            : p.action_label || 'Open',
+                    }))
+                  }
+                  style={{
+                    width: '100%',
+                    height: 38,
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-input)',
+                    color: 'var(--text-primary)',
+                    padding: '0 10px',
+                    fontSize: 13,
+                  }}
+                >
+                  <option value="app_update">{_t('Open App Update Installer')}</option>
+                  <option value="route">{_t('Navigate to App Screen')}</option>
+                  <option value="url">{_t('Open Web URL')}</option>
+                  <option value="none">{_t('No Button (Message Only)')}</option>
+                </select>
+              </div>
+            </div>
+
+            {noticeForm.action_type !== 'none' ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                    {_t('Action Button Label')}
+                  </label>
+                  <Input
+                    value={noticeForm.action_label}
+                    onChange={(e) => setNoticeForm((p) => ({ ...p, action_label: e.target.value }))}
+                    placeholder={_t('Update Now')}
+                  />
+                </div>
+                {noticeForm.action_type === 'route' ? (
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                      {_t('Target Mobile Screen')}
+                    </label>
+                    <Input
+                      value={noticeForm.action_target}
+                      onChange={(e) => setNoticeForm((p) => ({ ...p, action_target: e.target.value }))}
+                      placeholder="/(app)/shared/tracking-map"
+                    />
+                  </div>
+                ) : noticeForm.action_type === 'url' ? (
+                  <div>
+                    <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                      {_t('Target URL')}
+                    </label>
+                    <Input
+                      value={noticeForm.action_target}
+                      onChange={(e) => setNoticeForm((p) => ({ ...p, action_target: e.target.value }))}
+                      placeholder="https://workforce.sarsspl.com/..."
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                {_t('Banner Message')}
+              </label>
+              <Input
+                value={noticeForm.message}
+                onChange={(e) => setNoticeForm((p) => ({ ...p, message: e.target.value }))}
+                placeholder={_t('Short message shown under the app header...')}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={noticeForm.dismissible}
+                  onChange={(e) => setNoticeForm((p) => ({ ...p, dismissible: e.target.checked }))}
+                />
+                {_t('Allow users to dismiss banner')}
+              </label>
+              <Button type="submit" disabled={pushingNotice}>
+                <Send size={14} style={{ marginRight: 6 }} />
+                {pushingNotice ? _t('Pushing...') : _t('Push Banner Now')}
+              </Button>
+            </div>
+          </form>
+
+          {notices.length > 0 || noticesLoading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                {_t('Active & Previous Push Banners')} ({notices.length})
+              </div>
+              {notices.map((n) => (
+                <div
+                  key={n.id}
+                  style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: 10,
+                    padding: 12,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    opacity: n.is_active ? 1 : 0.6,
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>{n.title}</strong>
+                      <Badge variant={n.is_active ? 'default' : 'outline'}>
+                        {n.is_active ? _t('Live') : _t('Paused')}
+                      </Badge>
+                      <Badge variant="secondary">{n.tone}</Badge>
+                      {n.action_type !== 'none' && (
+                        <Badge variant="outline">
+                          {n.action_label || n.action_type}
+                        </Badge>
+                      )}
+                    </div>
+                    {n.message ? (
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>{n.message}</div>
+                    ) : null}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={noticeBusyId === n.id}
+                      onClick={() => handleToggleNotice(n)}
+                    >
+                      <Power size={13} style={{ marginRight: 4 }} />
+                      {n.is_active ? _t('Pause') : _t('Activate')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={noticeBusyId === n.id}
+                      onClick={() => handleDeleteNotice(n)}
+                    >
+                      <Trash2 size={13} />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {/* Release History */}
+      <Card>
+        <CardHeader>
+          <CardTitle style={{ fontSize: 16 }}>{_t('Release History')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {releases.length === 0 ? (
+            <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              {loading ? _t('Loading releases...') : _t('No releases published yet.')}
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {releases.map((rel) => (
+                <div
+                  key={rel.id}
+                  style={{
+                    border: '1px solid var(--border)',
+                    borderRadius: 10,
+                    padding: 14,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    opacity: rel.is_active ? 1 : 0.65,
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 260 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        v{rel.version_name} (Build #{rel.version_code})
+                      </span>
+                      <Badge variant={rel.is_active ? 'default' : 'outline'}>
+                        {rel.is_active ? _t('Active') : _t('Paused')}
+                      </Badge>
+                      <Badge variant={rel.force_update ? 'destructive' : 'secondary'}>
+                        {rel.force_update ? _t('Mandatory') : _t('Optional')}
+                      </Badge>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {formatBytes(rel.file_size_bytes)} • {_t('Min Build')}: #{rel.min_supported_version_code}
+                      </span>
+                    </div>
+                    {rel.release_notes ? (
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{rel.release_notes}</div>
+                    ) : null}
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, wordBreak: 'break-all' }}>
+                      {rel.apk_url} • {rel.created_at}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busyId === rel.id}
+                      onClick={() =>
+                        setEditingRel(
+                          editingRel?.id === rel.id
+                            ? null
+                            : {
+                                id: rel.id,
+                                version_code: String(rel.version_code),
+                                version_name: rel.version_name,
+                                min_supported_version_code: String(rel.min_supported_version_code || 1),
+                                force_update: Boolean(rel.force_update),
+                                is_active: Boolean(rel.is_active),
+                                release_notes: rel.release_notes || '',
+                              }
+                        )
+                      }
+                    >
+                      <Pencil size={14} style={{ marginRight: 4 }} />
+                      {_t('Edit')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busyId === rel.id}
+                      onClick={() => toggleReleaseFlag(rel, 'toggle_force', { force_update: !rel.force_update })}
+                    >
+                      <ShieldAlert size={14} style={{ marginRight: 4 }} />
+                      {rel.force_update ? _t('Make Optional') : _t('Force Update')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busyId === rel.id}
+                      onClick={() => toggleReleaseFlag(rel, 'toggle_active', { is_active: !rel.is_active })}
+                    >
+                      <Power size={14} style={{ marginRight: 4 }} />
+                      {rel.is_active ? _t('Pause') : _t('Activate')}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => copyText(rel.apk_url)}>
+                      <Copy size={14} />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busyId === rel.id}
+                      onClick={() => handleDelete(rel)}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                  {editingRel?.id === rel.id ? (
+                    <div
+                      style={{
+                        width: '100%',
+                        marginTop: 8,
+                        paddingTop: 12,
+                        borderTop: '1px dashed var(--border)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                        <div>
+                          <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                            {_t('Version Code *')}
+                          </label>
+                          <Input
+                            type="number"
+                            min={1}
+                            value={editingRel.version_code}
+                            onChange={(e) => setEditingRel((p) => ({ ...p, version_code: e.target.value }))}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                            {_t('Version Name *')}
+                          </label>
+                          <Input
+                            value={editingRel.version_name}
+                            onChange={(e) => setEditingRel((p) => ({ ...p, version_name: e.target.value }))}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                            {_t('Min Supported Build')}
+                          </label>
+                          <Input
+                            type="number"
+                            min={1}
+                            value={editingRel.min_supported_version_code}
+                            onChange={(e) => setEditingRel((p) => ({ ...p, min_supported_version_code: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
+                          {_t('Release Notes / Changelog')}
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={editingRel.release_notes}
+                          onChange={(e) => setEditingRel((p) => ({ ...p, release_notes: e.target.value }))}
+                          style={{
+                            width: '100%',
+                            borderRadius: 8,
+                            border: '1px solid var(--border)',
+                            background: 'var(--bg-input)',
+                            color: 'var(--text-primary)',
+                            padding: 8,
+                            fontSize: 12,
+                          }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setEditingRel(null)}>
+                          {_t('Cancel')}
+                        </Button>
+                        <Button type="button" size="sm" disabled={busyId === rel.id} onClick={handleSaveEdit}>
+                          {_t('Save Changes')}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

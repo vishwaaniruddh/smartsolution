@@ -6,6 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { AuthProvider } from '../src/context/AuthContext';
 import { I18nProvider, useI18n } from '../src/i18n/I18nContext';
+import { SpeechProvider } from '../src/context/SpeechContext';
+import { AppUpdateProvider } from '../src/context/AppUpdateContext';
 import { LocationTrackingProvider } from '../src/context/LocationTrackingContext';
 import { LocationRequiredGate } from '../src/components/location/LocationRequiredGate';
 
@@ -32,9 +34,13 @@ export default function RootLayout() {
       <ThemeProvider>
         <AuthProvider>
           <I18nProvider>
-            <LocationTrackingProvider>
-              <RootStack />
-            </LocationTrackingProvider>
+            <AppUpdateProvider>
+              <SpeechProvider>
+                <LocationTrackingProvider>
+                  <RootStack />
+                </LocationTrackingProvider>
+              </SpeechProvider>
+            </AppUpdateProvider>
           </I18nProvider>
         </AuthProvider>
       </ThemeProvider>

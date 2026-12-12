@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Switch } from 'react-native';
 import { X, Save } from 'lucide-react-native';
 import { apiFetch } from '../../api/client';
 import { useTheme } from '../../context/ThemeContext';
@@ -30,6 +30,15 @@ const isPhoneOk = (phone: string) => {
   return digits >= 7 && digits <= 15 && /^\+?[0-9\s\-()]+$/.test(phone.trim());
 };
 
+const ROLE_OPTIONS = ['Employee', 'Sales Associate', 'Manager', 'Admin'];
+const APP_OPTIONS = [
+  { id: 'hrms', label: 'HRMS' },
+  { id: 'crm', label: 'CRM' },
+  { id: 'inventory', label: 'Inventory' },
+  { id: 'accounting', label: 'Accounting' },
+  { id: 'servicedesk', label: 'ServiceDesk' },
+];
+
 export const EmployeeFormModal: React.FC<Props> = ({
   visible,
   employee,
@@ -43,7 +52,7 @@ export const EmployeeFormModal: React.FC<Props> = ({
   const { colors } = useTheme();
   const isEdit = Boolean(employee?.id);
 
-  const [section, setSection] = useState<'basic' | 'job' | 'bank'>('basic');
+  const [section, setSection] = useState<'basic' | 'job' | 'bank' | 'login'>('basic');
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
@@ -65,6 +74,12 @@ export const EmployeeFormModal: React.FC<Props> = ({
     account_number: '',
     ifsc_code: '',
     pan_number: '',
+    create_login: true,
+    user_role: 'Employee',
+    user_password: '',
+    assigned_apps: ['hrms'] as string[],
+    user_is_active: true,
+    has_linked_login: false,
   });
 
   useEffect(() => {
@@ -72,6 +87,7 @@ export const EmployeeFormModal: React.FC<Props> = ({
     setSection('basic');
     if (employee) {
       const bank = employee.bank_details || {};
+      const hasLogin = Boolean(employee.user_id);
       setForm({
         first_name: employee.first_name || '',
         last_name: employee.last_name || '',
@@ -91,6 +107,12 @@ export const EmployeeFormModal: React.FC<Props> = ({
         account_number: bank.account_number || employee.account_number || '',
         ifsc_code: bank.ifsc_code || employee.ifsc_code || '',
         pan_number: bank.pan_number || employee.pan_number || '',
+        create_login: hasLogin,
+        user_role: employee.user_role || 'Employee',
+        user_password: '',
+        assigned_apps: Array.isArray(employee.user_apps) && employee.user_apps.length > 0 ? employee.user_apps : ['hrms'],
+        user_is_active: Number(employee.user_is_active ?? 1) !== 0,
+        has_linked_login: hasLogin,
       });
     } else {
       setForm({
@@ -112,6 +134,12 @@ export const EmployeeFormModal: React.FC<Props> = ({
         account_number: '',
         ifsc_code: '',
         pan_number: '',
+        create_login: true,
+        user_role: 'Employee',
+        user_password: '',
+        assigned_apps: ['hrms'],
+        user_is_active: true,
+        has_linked_login: false,
       });
     }
   }, [visible, employee, departments]);
@@ -121,20 +149,38 @@ export const EmployeeFormModal: React.FC<Props> = ({
     return designations.filter((d) => !d.department_id || String(d.department_id) === form.department_id);
   }, [designations, form.department_id]);
 
+  const toggleApp = (appId: string) => {
+    setForm((p) => {
+      const exists = p.assigned_apps.includes(appId);
+      const next = exists ? p.assigned_apps.filter((a) => a !== appId) : [...p.assigned_apps, appId];
+      return { ...p, assigned_apps: next };
+    });
+  };
+
   const handleSave = async () => {
     if (!form.first_name.trim() || !form.last_name.trim()) {
       setSection('basic');
       notify(_t("Validation"), _t("First Name and Last Name are required."));
       return;
     }
-    if (!isEmailOk(form.email)) {
+    if (form.create_login && !isEmailOk(form.email)) {
+      setSection('basic');
+      notify(_t("Validation"), _t("A valid work email is required to create a login account."));
+      return;
+    }
+    if (!form.create_login && form.email.trim() !== '' && !isEmailOk(form.email)) {
       setSection('basic');
       notify(_t("Validation"), _t("Please enter a valid work email address."));
       return;
     }
-    if (!isPhoneOk(form.phone)) {
+    if (form.phone.trim() !== '' && !isPhoneOk(form.phone)) {
       setSection('basic');
       notify(_t("Validation"), _t("Please enter a valid phone number (7–15 digits)."));
+      return;
+    }
+    if (form.user_password.trim() !== '' && form.user_password.trim().length < 6) {
+      setSection('login');
+      notify(_t("Validation"), _t("Login password must be at least 6 characters."));
       return;
     }
 
@@ -160,6 +206,11 @@ export const EmployeeFormModal: React.FC<Props> = ({
         account_number: form.account_number.trim(),
         ifsc_code: form.ifsc_code.trim().toUpperCase(),
         pan_number: form.pan_number.trim().toUpperCase(),
+        create_login: form.create_login,
+        user_role: form.user_role,
+        user_password: form.user_password.trim(),
+        assigned_apps: form.assigned_apps.length > 0 ? form.assigned_apps : ['hrms'],
+        user_is_active: form.user_is_active,
       };
 
       const res = await apiFetch('/hrms/employees', {
@@ -168,7 +219,16 @@ export const EmployeeFormModal: React.FC<Props> = ({
       });
 
       if (res.success) {
-        notify(_t("Saved"), res.message || (isEdit ? 'Employee profile updated.' : 'Employee created.'));
+        const ua = res.user_account;
+        let msg = res.message || (isEdit ? 'Employee profile updated.' : 'Employee created.');
+        if (ua?.created) {
+          msg = `${res.emp_code || 'Employee'} created with ${ua.role} login.${ua.generated_password ? ` Temp password: ${ua.generated_password}` : ''}`;
+        } else if (!isEdit && ua?.linked) {
+          msg = `${res.emp_code || 'Employee'} created & linked to User (${ua.role}).`;
+        } else if (!isEdit && !form.create_login) {
+          msg = `${res.emp_code || 'Employee'} created (HR record only, no login).`;
+        }
+        notify(_t("Saved"), msg);
         onSaved();
       } else {
         notify(_t("Error"), res.error || 'Could not save employee.');
@@ -195,16 +255,17 @@ export const EmployeeFormModal: React.FC<Props> = ({
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
             {(
               [
-                { id: 'basic', label: '1. Basic & Contact' },
-                { id: 'job', label: '2. Job & Role' },
-                { id: 'bank', label: '3. Bank & PAN' },
+                { id: 'basic', label: '1. Basic' },
+                { id: 'job', label: '2. Job' },
+                { id: 'bank', label: '3. Bank' },
+                { id: 'login', label: '4. Login' },
               ] as const
             ).map((tab) => (
               <Button
                 key={tab.id}
                 title={tab.label}
                 variant={section === tab.id ? 'primary' : 'outline'}
-                style={{ flex: 1, height: 32, paddingHorizontal: 4 }}
+                style={{ flex: 1, height: 32, paddingHorizontal: 2 }}
                 onPress={() => setSection(tab.id)}
               />
             ))}
@@ -445,6 +506,114 @@ export const EmployeeFormModal: React.FC<Props> = ({
                   autoCapitalize="characters"
                   placeholder={_t("ABCDE1234F")}
                 />
+              </>
+            ) : null}
+
+            {section === 'login' ? (
+              <>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: 12,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.cardMuted,
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
+                      {form.has_linked_login ? _t("Linked System User") : _t("Grant System Login Access")}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+                      {form.has_linked_login
+                        ? _t("Changes update their system login role, modules, and status.")
+                        : _t("Enable to create an account in Users with explicit role & password.")}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={Boolean(form.create_login)}
+                    disabled={form.has_linked_login}
+                    onValueChange={(v) => setForm((p) => ({ ...p, create_login: v }))}
+                  />
+                </View>
+
+                {form.create_login ? (
+                  <>
+                    <View style={{ gap: 6 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
+                        {_t("Login Role")}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                        {ROLE_OPTIONS.map((r) => (
+                          <Button
+                            key={r}
+                            title={r}
+                            variant={form.user_role === r ? 'primary' : 'outline'}
+                            style={{ height: 32, paddingHorizontal: 10 }}
+                            onPress={() => setForm((p) => ({ ...p, user_role: r }))}
+                          />
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={{ gap: 6 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
+                        {_t("Application Access")}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                        {APP_OPTIONS.map((app) => (
+                          <Button
+                            key={app.id}
+                            title={app.label}
+                            variant={form.assigned_apps.includes(app.id) ? 'primary' : 'outline'}
+                            style={{ height: 32, paddingHorizontal: 10 }}
+                            onPress={() => toggleApp(app.id)}
+                          />
+                        ))}
+                      </View>
+                    </View>
+
+                    <FieldInput
+                      label={form.has_linked_login ? _t("Reset Password (Optional)") : _t("Initial Password (Optional)")}
+                      value={form.user_password}
+                      onChangeText={(v) => setForm((p) => ({ ...p, user_password: v }))}
+                      secureTextEntry
+                      autoCapitalize="none"
+                      placeholder={form.has_linked_login ? _t("Blank = keep current password") : _t("Blank = auto-generate & email")}
+                    />
+
+                    {form.has_linked_login ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: 12,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          backgroundColor: colors.cardMuted,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>
+                            {_t("Account Active (Allow Sign In)")}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                            {_t("Turn off to immediately revoke app/web login.")}
+                          </Text>
+                        </View>
+                        <Switch
+                          value={Boolean(form.user_is_active)}
+                          onValueChange={(v) => setForm((p) => ({ ...p, user_is_active: v }))}
+                        />
+                      </View>
+                    ) : null}
+                  </>
+                ) : null}
               </>
             ) : null}
 

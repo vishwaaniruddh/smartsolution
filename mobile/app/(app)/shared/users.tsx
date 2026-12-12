@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Image,
   Platform,
+  Switch,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -105,6 +106,9 @@ export default function UsersManagementScreen() {
     password: '',
     role: 'Sales Associate',
     assigned_apps: [] as string[],
+    is_active: true,
+    sync_to_hrms: false,
+    emp_code: '' as string | null,
   });
 
   const apiBase = getDefaultApiBaseUrl();
@@ -156,6 +160,9 @@ export default function UsersManagementScreen() {
       password: '',
       role: 'Sales Associate',
       assigned_apps: availableApps.includes('crm') ? ['crm'] : [],
+      is_active: true,
+      sync_to_hrms: false,
+      emp_code: null,
     });
     setModalOpen(true);
   };
@@ -175,6 +182,9 @@ export default function UsersManagementScreen() {
       password: '',
       role: u.role || 'Sales Associate',
       assigned_apps: Array.isArray(u.assigned_apps) ? u.assigned_apps : [],
+      is_active: Number(u.is_active ?? 1) !== 0,
+      sync_to_hrms: Boolean(u.employee_id),
+      emp_code: u.emp_code || null,
     });
     setModalOpen(true);
   };
@@ -234,6 +244,8 @@ export default function UsersManagementScreen() {
         fd.append('address', form.address.trim());
         fd.append('role', form.role);
         fd.append('assigned_apps', JSON.stringify(form.assigned_apps));
+        fd.append('is_active', form.is_active ? '1' : '0');
+        fd.append('sync_to_hrms', form.sync_to_hrms ? '1' : '0');
         if (form.password.trim()) fd.append('password', form.password.trim());
 
         const fileName = photoAsset.fileName || `user_photo_${Date.now()}.jpg`;
@@ -268,6 +280,8 @@ export default function UsersManagementScreen() {
             address: form.address.trim(),
             role: form.role,
             assigned_apps: form.assigned_apps,
+            is_active: form.is_active,
+            sync_to_hrms: form.sync_to_hrms,
           }),
         });
       }
@@ -444,9 +458,13 @@ export default function UsersManagementScreen() {
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>
-                    {item.first_name} {item.last_name}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>
+                      {item.first_name} {item.last_name}
+                    </Text>
+                    {item.emp_code ? <Badge label={item.emp_code} tone="success" /> : null}
+                    {Number(item.is_active ?? 1) === 0 ? <Badge label={_t("Disabled")} tone="danger" /> : null}
+                  </View>
                   <Text style={{ fontSize: 11, color: colors.textSubtle }}>
                     {item.gender || 'Not specified'}
                   </Text>
@@ -681,6 +699,60 @@ export default function UsersManagementScreen() {
                     secureTextEntry
                     placeholder="••••••••"
                   />
+
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: 10,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.cardMuted,
+                    }}
+                  >
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                        {_t("Link to HRMS Employee Directory")} {form.emp_code ? `(${form.emp_code})` : ''}
+                      </Text>
+                      <Text style={{ fontSize: 10, color: colors.textSubtle }}>
+                        {_t("Automatically creates or updates their employee profile in HRMS.")}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={Boolean(form.sync_to_hrms || form.assigned_apps.includes('hrms'))}
+                      onValueChange={(v) => setForm({ ...form, sync_to_hrms: v })}
+                    />
+                  </View>
+
+                  {editingUserId !== null && (!currentUser || Number(currentUser.id) !== Number(editingUserId)) ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: 10,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.cardMuted,
+                      }}
+                    >
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                          {_t("Account Active (Allow Sign In)")}
+                        </Text>
+                        <Text style={{ fontSize: 10, color: colors.textSubtle }}>
+                          {_t("Disable to block login while keeping history.")}
+                        </Text>
+                      </View>
+                      <Switch
+                        value={Boolean(form.is_active)}
+                        onValueChange={(v) => setForm({ ...form, is_active: v })}
+                      />
+                    </View>
+                  ) : null}
 
                   <FieldInput
                     label={_t("Address")}

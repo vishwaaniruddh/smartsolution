@@ -2,9 +2,11 @@
 // hrms/bulk.php - Bulk Employee Import API
 require_once __DIR__ . '/../../core/db.php';
 require_once __DIR__ . '/../../core/validation.php';
+require_once __DIR__ . '/../../core/sync_helper.php';
 
 $method = $_SERVER['REQUEST_METHOD'];
 $tenant_id = getTenantId();
+ensureUserEmployeeSyncSchema($pdo);
 
 if ($method !== 'POST') {
     http_response_code(405);
@@ -14,6 +16,13 @@ if ($method !== 'POST') {
 
 $input = json_decode(file_get_contents("php://input"), true);
 $employees = $input['employees'] ?? [];
+$defaultCreateLogin = !empty($input['create_login']);
+$defaultUserRole = normalizeErpRole($input['user_role'] ?? 'Employee', 'Employee');
+if ($defaultUserRole === 'Superadmin') $defaultUserRole = 'Employee';
+$defaultAssignedApps = sanitizeAssignedApps($input['assigned_apps'] ?? ['hrms'], ['hrms']);
+$sendWelcomeEmails = !empty($input['send_welcome_emails']);
+$caller = getCurrentUserContext();
+$callerRole = $caller['role'] ?? '';
 
 if (!is_array($employees) || empty($employees)) {
     http_response_code(400);
@@ -25,6 +34,8 @@ try {
     $pdo->beginTransaction();
 
     $imported_count = 0;
+    $users_created = 0;
+    $users_linked = 0;
     $errors = [];
 
     // Prepared statements for lookups and inserts
@@ -184,15 +195,43 @@ try {
         }
 
         // Populate default leave balances
-        foreach ($leave_types as $lt) {
-            $stmtInsertLeaveBalance->execute([
+        seedDefaultEmployeeData($pdo, $tenant_id, $employee_id, false);
+
+        $rowCreateLogin = array_key_exists('create_login', $emp)
+            ? in_array(strtolower(trim((string)$emp['create_login'])), ['1', 'true', 'yes', 'y'], true)
+            : $defaultCreateLogin;
+
+        if ($rowCreateLogin) {
+            $rowRole = !empty($emp['role']) ? $emp['role'] : $defaultUserRole;
+            $rowApps = !empty($emp['assigned_apps'])
+                ? (is_array($emp['assigned_apps']) ? $emp['assigned_apps'] : array_map('trim', explode(',', (string)$emp['assigned_apps'])))
+                : $defaultAssignedApps;
+
+            $ua = provisionEmployeeUserAccount(
+                $pdo,
+                $tenant_id,
                 $employee_id,
-                $lt['id'],
-                $lt['default_days'],
-                $lt['default_days'],
-                $current_year,
-                $tenant_id
-            ]);
+                $email,
+                $first_name,
+                $last_name,
+                $phone,
+                $gender,
+                [
+                    'create_login' => true,
+                    'role' => $rowRole,
+                    'assigned_apps' => $rowApps,
+                    'caller_role' => $callerRole,
+                    'is_active' => !in_array($status, ['Terminated', 'Resigned'], true),
+                    'send_welcome_email' => $sendWelcomeEmails,
+                ]
+            );
+            if (!empty($ua['created'])) {
+                $users_created++;
+            } elseif (!empty($ua['linked'])) {
+                $users_linked++;
+            } elseif (!empty($ua['error'])) {
+                $errors[] = "Row " . ($index + 1) . " ($first_name $last_name): " . $ua['error'];
+            }
         }
 
         $imported_count++;
@@ -217,6 +256,8 @@ try {
         "success" => true,
         "message" => "Import completed successfully.",
         "imported" => $imported_count,
+        "users_created" => $users_created,
+        "users_linked" => $users_linked,
         "errors" => $errors
     ]);
 

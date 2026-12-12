@@ -26,6 +26,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
+import { filterCrmRepUsers } from '../../../utils/roles.js';
 import { useCRM } from '../context/CRMContext';
 import { cn } from '../../../utils/cn';
 import {
@@ -260,7 +261,7 @@ const Reports = () => {
     // Collect all unique agents
     let agentNames = Array.from(new Set(filteredLeads.map(l => l.agent).filter(Boolean)));
     if (users.length > 0) {
-      const userNames = users.map(u => `${u.first_name || ''} ${u.last_name || ''}`.trim()).filter(Boolean);
+      const userNames = filterCrmRepUsers(users).map(u => `${u.first_name || ''} ${u.last_name || ''}`.trim()).filter(Boolean);
       agentNames = Array.from(new Set([...agentNames, ...userNames]));
     }
     if (agentNames.length === 0) agentNames = ['Unassigned'];

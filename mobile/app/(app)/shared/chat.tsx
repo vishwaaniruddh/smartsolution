@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, FlatList, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Send, ArrowLeft, MessageCircle } from 'lucide-react-native';
 import { apiFetch } from '../../../src/api/client';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useTheme } from '../../../src/context/ThemeContext';
-import { Card } from '../../../src/components/ui/Primitives';
+import { Card, SpeechMicButton } from '../../../src/components/ui/Primitives';
 import { useI18n } from '../../../src/i18n/I18nContext';
 
 export default function TeamChatScreen() {
-  const { t: _t } = useI18n();
+  const { t: _t, isRTL } = useI18n();
   const { user } = useAuth();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -18,6 +18,7 @@ export default function TeamChatScreen() {
   const [messages, setMessages] = useState<any[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
 
   const fetchConversations = useCallback(async () => {
     setLoading(true);
@@ -137,22 +138,41 @@ export default function TeamChatScreen() {
             gap: 8,
           }}
         >
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder={_t("Write a message...")}
-            placeholderTextColor={colors.textSubtle}
+          <View
             style={{
               flex: 1,
-              height: 40,
+              minHeight: 40,
               borderRadius: 20,
               borderWidth: 1,
               borderColor: colors.border,
-              paddingHorizontal: 14,
-              color: colors.text,
               backgroundColor: colors.bg,
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingLeft: 14,
+              paddingRight: 6,
+              gap: 6,
             }}
-          />
+          >
+            <TextInput
+              ref={inputRef}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder={_t("Write a message...")}
+              placeholderTextColor={colors.textSubtle}
+              style={{
+                flex: 1,
+                height: 40,
+                color: colors.text,
+                textAlign: isRTL ? 'right' : 'left',
+              }}
+            />
+            <SpeechMicButton
+              fieldId="team-chat-composer"
+              value={draft}
+              onChangeText={setDraft}
+              onFocusInput={() => inputRef.current?.focus()}
+            />
+          </View>
           <TouchableOpacity
             onPress={handleSend}
             style={{

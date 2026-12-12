@@ -14,7 +14,7 @@ $tenant_id = ($user['role'] === 'Superadmin' && isset($_GET['tenant_id']))
     ? intval($_GET['tenant_id']) 
     : intval($user['tenant_id']);
 
-$isSA = ($user['role'] === 'Sales Associate');
+$isSA = isRestrictedStaffRole($user['role']);
 $userFullName = $user['full_name'];
 
 // Slugify helper

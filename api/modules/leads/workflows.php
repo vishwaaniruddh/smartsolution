@@ -49,7 +49,10 @@ switch ($method) {
                     SELECT u.id, u.first_name, u.last_name, u.role, u.email,
                            (SELECT COUNT(*) FROM leads l WHERE l.agent = CONCAT(u.first_name, ' ', u.last_name) AND l.tenant_id = u.tenant_id AND l.is_deleted = 0 AND l.status NOT IN ('Closed-Won', 'Lost')) as active_deals
                     FROM users u
-                    WHERE u.tenant_id = ? AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+                    WHERE u.tenant_id = ?
+                      AND COALESCE(u.is_active, 1) = 1
+                      AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+                      AND (u.role IN ('Admin', 'Superadmin') OR EXISTS (SELECT 1 FROM user_apps ua WHERE ua.user_id = u.id AND ua.app_id = 'crm'))
                     ORDER BY u.first_name ASC
                 ");
                 $stmt->execute([$tenant_id]);

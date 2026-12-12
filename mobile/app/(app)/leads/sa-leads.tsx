@@ -46,7 +46,10 @@ import {
   getScoreTier,
   getDaysSinceUpdate,
   parseTagsList,
+  uniqueCleanNames,
+  extractAgentNames,
   formatMoney,
+  subscribeLeadSaved,
 } from '../../../src/constants/leads';
 import { confirmAction, notify } from '../../../src/utils/feedback';
 import { useI18n } from '../../../src/i18n/I18nContext';
@@ -101,15 +104,11 @@ export default function SALeadsScreen() {
             : all.filter((l: any) => (l.agent || '').toLowerCase() === fullName.toLowerCase());
         setLeads(mine.length > 0 || user?.role === 'Sales Associate' ? mine : all);
       }
-      if (sRes?.success && Array.isArray(sRes.data)) setSources(sRes.data.map((s: any) => s.name));
+      if (sRes?.success && Array.isArray(sRes.data)) setSources(uniqueCleanNames(sRes.data.map((s: any) => s?.name), ['All']));
       if (tRes?.success && Array.isArray(tRes.data)) setTerritories(tRes.data);
       if (tgRes?.success && Array.isArray(tgRes.data)) setTagsList(tgRes.data);
       if (uRes?.success && Array.isArray(uRes.data)) {
-        setAgents(
-          uRes.data
-            .filter((u: any) => ['Sales Associate', 'Manager', 'Admin'].includes(u.role))
-            .map((u: any) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email)
-        );
+        setAgents(extractAgentNames(uRes.data));
       }
       if (cfRes?.success && Array.isArray(cfRes.data)) setCustomFields(cfRes.data);
     } finally {
@@ -120,6 +119,8 @@ export default function SALeadsScreen() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => subscribeLeadSaved(loadAll), [loadAll]);
 
   const handleDelegation = async (leadId: number, status: 'Accepted' | 'Rejected') => {
     try {
@@ -200,7 +201,7 @@ export default function SALeadsScreen() {
         data={filteredLeads}
         keyExtractor={(item) => String(item.id)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={loadAll} />}
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 88 }}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
             {/* Header Row */}

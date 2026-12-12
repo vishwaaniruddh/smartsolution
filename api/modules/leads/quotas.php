@@ -14,7 +14,7 @@ $tenant_id = ($user['role'] === 'Superadmin' && isset($_GET['tenant_id']))
     ? intval($_GET['tenant_id']) 
     : intval($user['tenant_id'] ?? 1);
 
-$isSA = ($user['role'] === 'Sales Associate');
+$isSA = isRestrictedStaffRole($user['role']);
 $userFullName = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
 
 function parsePeriodDateRange($periodType, $periodLabel) {
@@ -90,13 +90,15 @@ try {
                 ];
             }
 
-            // 2. Fetch list of all active sales agents in the system
+            // 2. Fetch active CRM sales agents in the system (exclude HR-only Employees & disabled users)
             $agentsStmt = $pdo->prepare("
-                SELECT DISTINCT CONCAT(first_name, ' ', last_name) as name, role 
-                FROM users 
-                WHERE (tenant_id = ? OR tenant_id IS NULL) 
-                  AND role IN ('Sales Associate', 'Manager', 'Admin')
-                ORDER BY first_name ASC
+                SELECT DISTINCT CONCAT(u.first_name, ' ', u.last_name) as name, u.role 
+                FROM users u
+                WHERE (u.tenant_id = ? OR u.tenant_id IS NULL)
+                  AND COALESCE(u.is_active, 1) = 1
+                  AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+                  AND (u.role IN ('Admin', 'Superadmin') OR EXISTS (SELECT 1 FROM user_apps ua WHERE ua.user_id = u.id AND ua.app_id = 'crm'))
+                ORDER BY u.first_name ASC
             ");
             $agentsStmt->execute([$tenant_id]);
             $allAgents = $agentsStmt->fetchAll(PDO::FETCH_ASSOC);

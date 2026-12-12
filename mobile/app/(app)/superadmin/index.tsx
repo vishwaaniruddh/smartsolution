@@ -537,7 +537,7 @@ export default function SuperadminTenantsScreen() {
                   value={addForm.password}
                   onChangeText={(v) => setAddForm((p) => ({ ...p, password: v }))}
                   placeholder={_t("Minimum 6 characters")}
-                  secureTextEntry={!showAddPass}
+                  enableSpeech={false} secureTextEntry={!showAddPass}
                   rightSlot={
                     <TouchableOpacity onPress={() => setShowAddPass((v) => !v)} style={{ paddingHorizontal: 8 }}>
                       {showAddPass ? <EyeOff size={16} color={colors.textMuted} /> : <Eye size={16} color={colors.textMuted} />}

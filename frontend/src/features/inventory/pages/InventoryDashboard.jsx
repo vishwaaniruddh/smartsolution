@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInventory } from '../context/InventoryContext';
 import { apiBaseUrl } from '../../../utils/env.js';
+import { isManagementRole } from '../../../utils/roles.js';
 import { 
   Package, 
   DollarSign, 
@@ -158,7 +159,7 @@ const InventoryDashboard = () => {
             <span>{_t("Products")}</span>
           </Button>
 
-          {activeRole !== 'Sales Associate' && (
+          {isManagementRole(activeRole) && (
             <Button 
               size="sm" 
               onClick={() => navigate('/feature/inventory/orders')}
@@ -259,7 +260,7 @@ const InventoryDashboard = () => {
       </div>
 
       {/* Critical Stock Alert Banner */}
-      {metrics.low_stock_count > 0 && activeRole !== 'Sales Associate' && (
+      {metrics.low_stock_count > 0 && isManagementRole(activeRole) && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-amber-200 bg-amber-50/80 dark:border-amber-900/50 dark:bg-amber-950/20 text-neutral-900 dark:text-neutral-100">
           <div className="flex items-center gap-3.5">
             <div className="h-10 w-10 shrink-0 rounded-lg bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center">

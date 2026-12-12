@@ -2,6 +2,8 @@
 // security_policies.php - Admin Login Security Configuration
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/jwt.php';
+require_once __DIR__ . '/device_security.php';
+ensureDeviceSecurityTables($pdo);
 
 header('Content-Type: application/json');
 
@@ -50,8 +52,8 @@ switch ($method) {
             if (!$policy) {
                 // Initialize default policy if none exists
                 $ins = $pdo->prepare("
-                    INSERT INTO tenant_security_policies (tenant_id, enforce_2fa, single_session_only, new_device_alert, max_failed_attempts, lockout_duration_mins)
-                    VALUES (?, 0, 1, 1, 5, 15)
+                    INSERT INTO tenant_security_policies (tenant_id, enforce_2fa, single_session_only, strict_device_lock, new_device_alert, max_failed_attempts, lockout_duration_mins)
+                    VALUES (?, 0, 1, 1, 1, 5, 15)
                 ");
                 $ins->execute([$tenantId]);
 
@@ -59,6 +61,7 @@ switch ($method) {
                     'tenant_id' => $tenantId,
                     'enforce_2fa' => 0,
                     'single_session_only' => 1,
+                    'strict_device_lock' => 1,
                     'new_device_alert' => 1,
                     'max_failed_attempts' => 5,
                     'lockout_duration_mins' => 15
@@ -70,6 +73,7 @@ switch ($method) {
                 "data" => [
                     "enforce_2fa" => (int)$policy['enforce_2fa'] === 1,
                     "single_session_only" => (int)$policy['single_session_only'] === 1,
+                    "strict_device_lock" => !isset($policy['strict_device_lock']) || (int)$policy['strict_device_lock'] === 1,
                     "new_device_alert" => (int)$policy['new_device_alert'] === 1,
                     "max_failed_attempts" => (int)($policy['max_failed_attempts'] ?? 5),
                     "lockout_duration_mins" => (int)($policy['lockout_duration_mins'] ?? 15),
@@ -94,6 +98,7 @@ switch ($method) {
 
         $enforce2fa = isset($data['enforce_2fa']) ? ($data['enforce_2fa'] ? 1 : 0) : 0;
         $singleSession = isset($data['single_session_only']) ? ($data['single_session_only'] ? 1 : 0) : 1;
+        $strictDeviceLock = isset($data['strict_device_lock']) ? ($data['strict_device_lock'] ? 1 : 0) : 1;
         $newDeviceAlert = isset($data['new_device_alert']) ? ($data['new_device_alert'] ? 1 : 0) : 1;
         $maxFailedAttempts = isset($data['max_failed_attempts']) ? max(3, min(20, intval($data['max_failed_attempts']))) : 5;
         $lockoutMins = isset($data['lockout_duration_mins']) ? max(5, min(1440, intval($data['lockout_duration_mins']))) : 15;
@@ -101,12 +106,13 @@ switch ($method) {
         try {
             $stmt = $pdo->prepare("
                 INSERT INTO tenant_security_policies 
-                    (tenant_id, enforce_2fa, single_session_only, new_device_alert, max_failed_attempts, lockout_duration_mins)
+                    (tenant_id, enforce_2fa, single_session_only, strict_device_lock, new_device_alert, max_failed_attempts, lockout_duration_mins)
                 VALUES 
-                    (?, ?, ?, ?, ?, ?)
+                    (?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE 
                     enforce_2fa = VALUES(enforce_2fa),
                     single_session_only = VALUES(single_session_only),
+                    strict_device_lock = VALUES(strict_device_lock),
                     new_device_alert = VALUES(new_device_alert),
                     max_failed_attempts = VALUES(max_failed_attempts),
                     lockout_duration_mins = VALUES(lockout_duration_mins)
@@ -115,6 +121,7 @@ switch ($method) {
                 $tenantId,
                 $enforce2fa,
                 $singleSession,
+                $strictDeviceLock,
                 $newDeviceAlert,
                 $maxFailedAttempts,
                 $lockoutMins
@@ -126,6 +133,7 @@ switch ($method) {
                 "data" => [
                     "enforce_2fa" => $enforce2fa === 1,
                     "single_session_only" => $singleSession === 1,
+                    "strict_device_lock" => $strictDeviceLock === 1,
                     "new_device_alert" => $newDeviceAlert === 1,
                     "max_failed_attempts" => $maxFailedAttempts,
                     "lockout_duration_mins" => $lockoutMins

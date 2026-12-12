@@ -26,12 +26,15 @@ function runLeadAutoAssignment($leadId, $tenantId, $pdo, $triggeredBy = 'System 
         $conditions = json_decode($wf['conditions_json'] ?? '{}', true) ?: [];
         $mode = $conditions['mode'] ?? 'round_robin'; // 'round_robin' or 'capacity'
 
-        // Fetch eligible active agents in this tenant
+        // Fetch eligible active CRM agents in this tenant
         $agentStmt = $pdo->prepare("
-            SELECT id, first_name, last_name, role 
-            FROM users 
-            WHERE tenant_id = ? AND role IN ('Sales Associate', 'Manager', 'Admin') 
-            ORDER BY id ASC
+            SELECT u.id, u.first_name, u.last_name, u.role 
+            FROM users u
+            WHERE u.tenant_id = ?
+              AND COALESCE(u.is_active, 1) = 1
+              AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+              AND (u.role IN ('Admin', 'Superadmin') OR EXISTS (SELECT 1 FROM user_apps ua WHERE ua.user_id = u.id AND ua.app_id = 'crm'))
+            ORDER BY u.id ASC
         ");
         $agentStmt->execute([$tenantId]);
         $agents = $agentStmt->fetchAll(PDO::FETCH_ASSOC);

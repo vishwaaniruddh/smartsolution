@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { apiBaseUrl } from '../../../utils/env.js';
+import { isManagementRole } from '../../../utils/roles.js';
 import { useHRMS } from '../context/HRMSContext';
 import { Plus, Edit3, Trash2, Building, Briefcase, Users } from 'lucide-react';
 import { Card, CardContent } from '../../../components/ui/card';
@@ -146,7 +147,7 @@ const Departments = () => {
             </button>
           </div>
 
-          {activeRole !== 'Sales Associate' && (
+          {isManagementRole(activeRole) && (
             <Button
               onClick={() => openAddModal(activeTab === 'departments' ? 'department' : 'designation')}
               className="gap-1.5 text-xs bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:hover:bg-neutral-200 dark:text-neutral-900"
@@ -191,7 +192,7 @@ const Departments = () => {
                         </div>
                       </div>
 
-                      {activeRole !== 'Sales Associate' && (
+                      {isManagementRole(activeRole) && (
                         <div className="flex items-center gap-1 shrink-0">
                           <Button
                             variant="ghost"
@@ -269,7 +270,7 @@ const Departments = () => {
                         )}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        {activeRole !== 'Sales Associate' ? (
+                        {isManagementRole(activeRole) ? (
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"

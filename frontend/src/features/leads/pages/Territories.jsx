@@ -70,12 +70,12 @@ export default function Territories() {
         setTerritories(tJson.data || []);
       }
 
-      // 3. Fetch active agents
+      // 3. Fetch active CRM agents (exclude HR-only Employees & disabled logins)
       const uRes = await crmFetch(`${apiBaseUrl}/users`);
       const uJson = await uRes.json();
       if (uJson && uJson.success && Array.isArray(uJson.data)) {
         const names = uJson.data
-          .filter(u => ['Sales Associate', 'Manager', 'Admin'].includes(u.role))
+          .filter(u => Number(u.is_active ?? 1) !== 0 && ['Sales Associate', 'Manager', 'Admin'].includes(u.role) && (u.role === 'Admin' || !Array.isArray(u.assigned_apps) || u.assigned_apps.includes('crm')))
           .map(u => `${u.first_name} ${u.last_name}`.trim());
         setAgentsList(['Unassigned', ...new Set(names)]);
       }

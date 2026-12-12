@@ -21,7 +21,7 @@ import { apiFetch } from '../../../src/api/client';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useTheme } from '../../../src/context/ThemeContext';
 import { Card, Badge, Button, FieldInput, KpiCard, KeyboardModal } from '../../../src/components/ui/Primitives';
-import { formatMoney } from '../../../src/constants/leads';
+import { extractAgentNames, formatMoney } from '../../../src/constants/leads';
 import { confirmAction, notify } from '../../../src/utils/feedback';
 import { useI18n } from '../../../src/i18n/I18nContext';
 
@@ -66,11 +66,7 @@ export default function TerritoriesScreen() {
         if (Array.isArray(rRes.report)) setReport(rRes.report);
       }
       if (uRes?.success && Array.isArray(uRes.data)) {
-        setAgents(
-          uRes.data
-            .filter((u: any) => ['Sales Associate', 'Manager', 'Admin'].includes(u.role))
-            .map((u: any) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email)
-        );
+        setAgents(extractAgentNames(uRes.data));
       }
     } catch {
       // ignore

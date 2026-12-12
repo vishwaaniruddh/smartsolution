@@ -11,12 +11,9 @@ import {
   Plus,
   Check,
   Calendar,
-  AlertCircle,
-  Clock,
   CheckCircle2,
   Trash2,
   Link2,
-  ListTodo,
   Edit3,
   X,
   UserCheck,
@@ -24,7 +21,8 @@ import {
 import { apiFetch } from '../../../src/api/client';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useTheme } from '../../../src/context/ThemeContext';
-import { Card, Badge, Button, FieldInput, KpiCard, KeyboardModal } from '../../../src/components/ui/Primitives';
+import { Card, Button, FieldInput, KeyboardModal, SearchBar } from '../../../src/components/ui/Primitives';
+import { extractAgentNames, uniqueCleanNames, formatMoney, subscribeLeadSaved } from '../../../src/constants/leads';
 import { confirmAction, notify } from '../../../src/utils/feedback';
 import { useI18n } from '../../../src/i18n/I18nContext';
 
@@ -38,15 +36,22 @@ const formatDateIso = (offsetDays = 0) => {
 
 const isTaskOverdue = (dueDate?: string | null, status?: string) => {
   if (status === 'Completed' || !dueDate) return false;
-  const todayStr = formatDateIso(0);
-  return dueDate.slice(0, 10) < todayStr;
+  return dueDate.slice(0, 10) < formatDateIso(0);
 };
+
+function getInitials(name?: string | null): string {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'UN';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export default function CRMTasksScreen() {
   const { t: _t } = useI18n();
   const { user } = useAuth();
   const { colors } = useTheme();
   const fullName = `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || 'Sales Associate';
+  const currency = user?.currency_symbol || '₹';
   const isManager = ['Superadmin', 'Admin', 'Manager'].includes(user?.role || '');
 
   const [tasks, setTasks] = useState<any[]>([]);
@@ -67,6 +72,8 @@ export default function CRMTasksScreen() {
   const [assignedAgent, setAssignedAgent] = useState<string>(fullName);
   const [saving, setSaving] = useState(false);
 
+  const todayIso = useMemo(() => formatDateIso(0), []);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
@@ -82,10 +89,7 @@ export default function CRMTasksScreen() {
         setLeads(usable);
       }
       if (uRes && (uRes as any).success && Array.isArray((uRes as any).data)) {
-        const list = (uRes as any).data
-          .filter((u: any) => ['Sales Associate', 'Manager', 'Admin'].includes(u.role))
-          .map((u: any) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email);
-        setAgents(list);
+        setAgents(extractAgentNames((uRes as any).data));
       }
     } finally {
       setLoading(false);
@@ -95,6 +99,8 @@ export default function CRMTasksScreen() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => subscribeLeadSaved(loadAll), [loadAll]);
 
   const counts = useMemo(() => {
     const overdue = tasks.filter((t) => isTaskOverdue(t.due_date, t.status)).length;
@@ -225,129 +231,150 @@ export default function CRMTasksScreen() {
     }
   };
 
+  const cleanAgents = useMemo(() => uniqueCleanNames(agents, ['All']), [agents]);
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <FlatList
         data={filteredTasks}
         keyExtractor={(item) => String(item.id)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={loadAll} />}
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 88 }}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
-            {/* Header */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{_t("Follow-up Tasks")}</Text>
-                <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                  {_t("Schedule deal follow-ups, reminders & overdue alerts")}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={openCreateModal}
-                style={{
-                  height: 38,
-                  paddingHorizontal: 14,
-                  borderRadius: 10,
-                  backgroundColor: colors.primary,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <Plus size={16} color={colors.primaryText} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primaryText }}>{_t("New Task")}</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* 4 KPI Cards */}
+            {/* Stitch 10 Top 3-Column Compact KPI Strip */}
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <KpiCard
-                label={_t("Total Tasks")}
-                value={counts.total}
-                subtitle={_t("All scheduled")}
-                icon={<ListTodo size={16} color={colors.info} />}
-              />
-              <KpiCard
-                label={_t("Pending")}
-                value={counts.pending}
-                subtitle={_t("Open follow-ups")}
-                icon={<Clock size={16} color={colors.warning} />}
-              />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <KpiCard
-                label={_t("Overdue Alerts")}
-                value={counts.overdue}
-                subtitle={_t("Past due date")}
-                icon={<AlertCircle size={16} color={colors.danger} />}
-              />
-              <KpiCard
-                label={_t("Completed")}
-                value={counts.completed}
-                subtitle={_t("Done tasks")}
-                icon={<CheckCircle2 size={16} color={colors.success} />}
-              />
-            </View>
-
-            {/* Search */}
-            <FieldInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder={_t("Search task title, linked lead, or assignee...")}
-            />
-
-            {/* 4 Filter Tabs */}
-            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
               {(
                 [
-                  { id: 'Pending', label: `Pending (${counts.pending})` },
-                  { id: 'Overdue', label: `Overdue (${counts.overdue})` },
-                  { id: 'Completed', label: `Completed (${counts.completed})` },
-                  { id: 'All', label: `All Tasks (${counts.total})` },
-                ] as { id: TaskFilterTab; label: string }[]
-              ).map((tab) => {
-                const active = filterTab === tab.id;
+                  { tab: 'Pending' as TaskFilterTab, label: 'PENDING', count: counts.pending, color: colors.text },
+                  { tab: 'Overdue' as TaskFilterTab, label: 'OVERDUE', count: counts.overdue, color: colors.danger },
+                  { tab: 'Completed' as TaskFilterTab, label: 'COMPLETED', count: counts.completed, color: colors.success },
+                ]
+              ).map((kpi) => {
+                const selected = filterTab === kpi.tab;
                 return (
                   <TouchableOpacity
-                    key={tab.id}
-                    onPress={() => setFilterTab(tab.id)}
+                    key={kpi.tab}
+                    activeOpacity={0.82}
+                    onPress={() => setFilterTab(kpi.tab)}
                     style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: 999,
+                      flex: 1,
+                      backgroundColor: colors.card,
+                      borderRadius: 14,
                       borderWidth: 1,
-                      borderColor: active ? colors.primary : colors.border,
-                      backgroundColor: active ? colors.primary : colors.card,
+                      borderColor: selected ? colors.accent : colors.border,
+                      paddingHorizontal: 12,
+                      paddingVertical: 12,
+                      gap: 4,
                     }}
                   >
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: active ? colors.primaryText : colors.text }}>
-                      {tab.label}
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: '700',
+                        letterSpacing: 0.6,
+                        color: colors.textSubtle,
+                        textTransform: 'uppercase',
+                      }}
+                      numberOfLines={1}
+                    >
+                      {_t(kpi.label)}
+                    </Text>
+                    <Text style={{ fontSize: 22, fontWeight: '800', color: kpi.color, letterSpacing: -0.4 }}>
+                      {kpi.count}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </View>
+
+            {/* Filter Pills + Right Primary + Add Task Pill */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ flex: 1 }}
+                contentContainerStyle={{ gap: 7, alignItems: 'center' }}
+              >
+                {(
+                  [
+                    { id: 'Pending', label: 'Pending' },
+                    { id: 'Overdue', label: 'Overdue' },
+                    { id: 'Completed', label: 'Completed' },
+                    { id: 'All', label: 'All' },
+                  ] as { id: TaskFilterTab; label: string }[]
+                ).map((tab) => {
+                  const active = filterTab === tab.id;
+                  return (
+                    <TouchableOpacity
+                      key={tab.id}
+                      onPress={() => setFilterTab(tab.id)}
+                      activeOpacity={0.8}
+                      style={{
+                        paddingHorizontal: 13,
+                        paddingVertical: 7.5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? colors.primary : colors.card,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? colors.primaryText : colors.text }}>
+                        {_t(tab.label)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              <TouchableOpacity
+                onPress={openCreateModal}
+                activeOpacity={0.84}
+                style={{
+                  flexShrink: 0,
+                  height: 36,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  backgroundColor: colors.accent,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Plus size={15} color="#FFFFFF" />
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#FFFFFF' }}>{_t("Add Task")}</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Full-Width Stitch Voice Search Bar */}
+            <SearchBar
+              value={search}
+              onChangeText={setSearch}
+              placeholder={_t("Search tasks or linked deal...")}
+              speechFieldId="crm-tasks-search"
+            />
 
             {/* Optional Rep Filter for Managers */}
-            {isManager && agents.length > 0 ? (
+            {isManager && cleanAgents.length > 0 ? (
               <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                {['All', ...agents].map((ag) => {
+                {['All', ...cleanAgents].map((ag) => {
                   const active = agentFilter === ag;
                   return (
                     <TouchableOpacity
                       key={ag}
                       onPress={() => setAgentFilter(ag)}
                       style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: 8,
+                        paddingHorizontal: 11,
+                        paddingVertical: 5.5,
+                        borderRadius: 999,
                         borderWidth: 1,
-                        borderColor: active ? colors.info : colors.border,
-                        backgroundColor: active ? `${colors.info}18` : colors.card,
+                        borderColor: active ? colors.accent : colors.border,
+                        backgroundColor: active ? colors.accentBg : colors.card,
                       }}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '600', color: active ? colors.info : colors.textMuted }}>
-                        {ag === 'All' ? 'All Reps' : ag}
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? colors.accent : colors.textMuted }}>
+                        {ag === 'All' ? _t('All Reps') : ag}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -357,8 +384,8 @@ export default function CRMTasksScreen() {
           </View>
         }
         ListEmptyComponent={
-          <Card>
-            <Text style={{ textAlign: 'center', fontSize: 13, color: colors.textMuted, paddingVertical: 20 }}>
+          <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
+            <Text style={{ textAlign: 'center', fontSize: 13, color: colors.textMuted }}>
               {_t("No tasks in \"")}{filterTab}{_t("\" view.")}
             </Text>
           </Card>
@@ -366,33 +393,54 @@ export default function CRMTasksScreen() {
         renderItem={({ item }) => {
           const isCompleted = item.status === 'Completed';
           const overdue = isTaskOverdue(item.due_date, item.status);
+          const cleanDue = String(item.due_date || '').slice(0, 10);
+          const isDueToday = !isCompleted && cleanDue === todayIso;
+          const accentStripe = isCompleted ? undefined : overdue ? colors.danger : isDueToday ? colors.accent : undefined;
+          const assigneeName = String(item.agent_name || fullName).trim();
+          const isMine = assigneeName.toLowerCase() === fullName.toLowerCase();
+          const dealAmt = Number(item.deal_value ?? 0);
 
           return (
-            <Card style={{ gap: 10, opacity: isCompleted ? 0.78 : 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <Card
+              accentColor={accentStripe}
+              style={{
+                gap: 11,
+                padding: 15,
+                borderRadius: 15,
+                opacity: isCompleted ? 0.72 : 1,
+              }}
+            >
+              {/* Top Section: Check Toggle + Title + Status/Linked Deal Pills */}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 11 }}>
                 <TouchableOpacity
                   onPress={() => handleToggleStatus(item)}
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 13,
-                    borderWidth: 2,
-                    borderColor: isCompleted ? colors.success : overdue ? colors.danger : colors.border,
-                    backgroundColor: isCompleted ? colors.success : 'transparent',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginTop: 2,
-                  }}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={{ marginTop: 1 }}
                 >
-                  {isCompleted ? <Check size={14} color="#ffffff" /> : null}
+                  {isCompleted ? (
+                    <CheckCircle2 size={24} color={colors.success} />
+                  ) : (
+                    <View
+                      style={{
+                        width: 23,
+                        height: 23,
+                        borderRadius: 7,
+                        borderWidth: 1.75,
+                        borderColor: overdue ? colors.dangerBorder : colors.border,
+                        backgroundColor: colors.card,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    />
+                  )}
                 </TouchableOpacity>
 
-                <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flex: 1, gap: 7 }}>
                   <Text
                     style={{
-                      fontSize: 14,
+                      fontSize: 15,
                       fontWeight: '700',
-                      color: colors.text,
+                      color: isCompleted ? colors.textMuted : colors.text,
                       textDecorationLine: isCompleted ? 'line-through' : 'none',
                     }}
                   >
@@ -400,48 +448,122 @@ export default function CRMTasksScreen() {
                   </Text>
 
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                    <Badge
-                      label={overdue ? `Overdue (${item.due_date})` : `Due ${item.due_date || '—'}`}
-                      tone={overdue ? 'danger' : isCompleted ? 'success' : 'warning'}
-                    />
-                    {item.lead_name ? <Badge label={`Lead: ${item.lead_name}`} tone="info" /> : null}
-                    {item.agent_name ? <Badge label={item.agent_name} tone="neutral" /> : null}
+                    {!isCompleted ? (
+                      <View
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 3.5,
+                          borderRadius: 999,
+                          backgroundColor: overdue ? colors.dangerBg : isDueToday ? colors.accentBg : colors.cardMuted,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: overdue ? colors.danger : isDueToday ? colors.accent : colors.textMuted,
+                          }}
+                        >
+                          {overdue
+                            ? `${_t("Overdue")} • ${cleanDue}`
+                            : isDueToday
+                            ? _t("Today")
+                            : cleanDue || '—'}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {item.lead_name ? (
+                      <View
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 3.5,
+                          borderRadius: 999,
+                          backgroundColor: colors.cardMuted,
+                          borderWidth: 1,
+                          borderColor: colors.borderSubtle,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.textMuted }} numberOfLines={1}>
+                          {dealAmt > 0 ? `${item.lead_name} • ${formatMoney(dealAmt, currency)}` : item.lead_name}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {isCompleted ? (
+                      <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.textSubtle }}>
+                        {_t("Completed")} {cleanDue ? `• ${cleanDue}` : ''}
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
               </View>
 
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'flex-end',
-                  gap: 8,
-                  paddingTop: 6,
-                  borderTopWidth: 1,
-                  borderTopColor: colors.border,
-                }}
-              >
-                <Button
-                  title={isCompleted ? _t("Reopen") : _t("Complete")}
-                  variant="outline"
-                  style={{ height: 32, paddingHorizontal: 10 }}
-                  icon={<Check size={12} color={colors.text} />}
-                  onPress={() => handleToggleStatus(item)}
-                />
-                <Button
-                  title={_t("Edit")}
-                  variant="outline"
-                  style={{ height: 32, paddingHorizontal: 10 }}
-                  icon={<Edit3 size={12} color={colors.text} />}
-                  onPress={() => openEditModal(item)}
-                />
-                <Button
-                  title={_t("Delete")}
-                  variant="danger"
-                  style={{ height: 32, paddingHorizontal: 10 }}
-                  icon={<Trash2 size={12} color="#ffffff" />}
-                  onPress={() => handleDelete(item)}
-                />
-              </View>
+              {/* Thin Hairline Divider + Assignee & Clean Action Icons */}
+              {!isCompleted ? (
+                <>
+                  <View style={{ height: 1, backgroundColor: colors.borderSubtle }} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      <View
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 12,
+                          backgroundColor: isMine ? colors.primary : colors.cardMuted,
+                          borderWidth: isMine ? 0 : 1,
+                          borderColor: colors.border,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '800',
+                            color: isMine ? colors.primaryText : colors.textMuted,
+                          }}
+                        >
+                          {getInitials(assigneeName)}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.textMuted }} numberOfLines={1}>
+                        {assigneeName}
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                      <TouchableOpacity
+                        onPress={() => openEditModal(item)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Edit3 size={16} color={colors.textMuted} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDelete(item)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Trash2 size={16} color={colors.danger} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </>
+              ) : (
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 14 }}>
+                  <TouchableOpacity
+                    onPress={() => handleToggleStatus(item)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>{_t("Reopen")}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => handleDelete(item)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Trash2 size={15} color={colors.danger} />
+                  </TouchableOpacity>
+                </View>
+              )}
             </Card>
           );
         }}
@@ -449,92 +571,126 @@ export default function CRMTasksScreen() {
 
       {/* Create / Edit Task Modal */}
       <KeyboardModal visible={modalOpen} onRequestClose={() => setModalOpen(false)}>
-          <Card style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxHeight: '88%' }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
-                {editingTask ? _t("Edit Follow-up Task") : _t("New Follow-up Task")}
-              </Text>
-              <TouchableOpacity onPress={() => setModalOpen(false)}>
-                <X size={20} color={colors.textMuted} />
-              </TouchableOpacity>
+        <Card style={{ width: '100%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxHeight: '88%' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
+              {editingTask ? _t("Edit Follow-up Task") : _t("New Follow-up Task")}
+            </Text>
+            <TouchableOpacity onPress={() => setModalOpen(false)}>
+              <X size={20} color={colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
+            <FieldInput
+              label={_t("Task Title *")}
+              value={title}
+              onChangeText={setTitle}
+              placeholder={_t("e.g. Call client to finalize revised pricing")}
+            />
+
+            <View style={{ gap: 6 }}>
+              <FieldInput
+                label={_t("Due Date (YYYY-MM-DD) *")}
+                value={dueDate}
+                onChangeText={setDueDate}
+                placeholder="2026-12-15"
+              />
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                {[
+                  { label: 'Today', offset: 0 },
+                  { label: 'Tomorrow', offset: 1 },
+                  { label: '+3 Days', offset: 3 },
+                  { label: '+1 Week', offset: 7 },
+                ].map((q) => (
+                  <TouchableOpacity
+                    key={q.label}
+                    onPress={() => setDueDate(formatDateIso(q.offset))}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.cardMuted,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <Calendar size={11} color={colors.textMuted} />
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.text }}>{_t(q.label)}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
 
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
-              <FieldInput
-                label={_t("Task Title *")}
-                value={title}
-                onChangeText={setTitle}
-                placeholder={_t("e.g. Call client to finalize revised pricing")}
-              />
-
-              <View style={{ gap: 6 }}>
-                <FieldInput
-                  label={_t("Due Date (YYYY-MM-DD) *")}
-                  value={dueDate}
-                  onChangeText={setDueDate}
-                  placeholder="2026-12-15"
-                />
-                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                  {[
-                    { label: 'Today', offset: 0 },
-                    { label: 'Tomorrow', offset: 1 },
-                    { label: '+3 Days', offset: 3 },
-                    { label: '+1 Week', offset: 7 },
-                  ].map((q) => (
+            {!editingTask ? (
+              <>
+                {/* Link to Deal / Lead */}
+                <View style={{ gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Link2 size={13} color={colors.textMuted} />
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
+                      {_t("Link to Lead (Optional)")}
+                    </Text>
+                  </View>
+                  <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                     <TouchableOpacity
-                      key={q.label}
-                      onPress={() => setDueDate(formatDateIso(q.offset))}
+                      onPress={() => setLeadId('')}
                       style={{
                         paddingHorizontal: 10,
-                        paddingVertical: 5,
+                        paddingVertical: 6,
                         borderRadius: 8,
                         borderWidth: 1,
-                        borderColor: colors.border,
-                        backgroundColor: colors.cardMuted,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
+                        borderColor: leadId === '' ? colors.primary : colors.border,
+                        backgroundColor: leadId === '' ? colors.primary : colors.card,
                       }}
                     >
-                      <Calendar size={11} color={colors.textMuted} />
-                      <Text style={{ fontSize: 11, fontWeight: '600', color: colors.text }}>{q.label}</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: leadId === '' ? colors.primaryText : colors.text }}>
+                        {_t("None / General")}
+                      </Text>
                     </TouchableOpacity>
-                  ))}
+                    {leads.slice(0, 30).map((l) => {
+                      const active = String(l.id) === leadId;
+                      return (
+                        <TouchableOpacity
+                          key={String(l.id)}
+                          onPress={() => setLeadId(String(l.id))}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor: active ? colors.primary : colors.border,
+                            backgroundColor: active ? colors.primary : colors.card,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.primaryText : colors.text }}>
+                            {l.name}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
                 </View>
-              </View>
 
-              {!editingTask ? (
-                <>
-                  {/* Link to Deal / Lead */}
+                {/* Assignee Picker for Admin/Manager */}
+                {isManager && cleanAgents.length > 0 ? (
                   <View style={{ gap: 6 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Link2 size={13} color={colors.textMuted} />
+                      <UserCheck size={13} color={colors.textMuted} />
                       <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
-                        {_t("Link to Lead (Optional)")}
+                        {_t("Assign To")}
                       </Text>
                     </View>
                     <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                      <TouchableOpacity
-                        onPress={() => setLeadId('')}
-                        style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 6,
-                          borderRadius: 8,
-                          borderWidth: 1,
-                          borderColor: leadId === '' ? colors.primary : colors.border,
-                          backgroundColor: leadId === '' ? colors.primary : colors.card,
-                        }}
-                      >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: leadId === '' ? colors.primaryText : colors.text }}>
-                          {_t("None / General")}
-                        </Text>
-                      </TouchableOpacity>
-                      {leads.slice(0, 30).map((l) => {
-                        const active = String(l.id) === leadId;
+                      {cleanAgents.map((ag) => {
+                        const active = assignedAgent === ag;
                         return (
                           <TouchableOpacity
-                            key={String(l.id)}
-                            onPress={() => setLeadId(String(l.id))}
+                            key={ag}
+                            onPress={() => setAssignedAgent(ag)}
                             style={{
                               paddingHorizontal: 10,
                               paddingVertical: 6,
@@ -545,62 +701,28 @@ export default function CRMTasksScreen() {
                             }}
                           >
                             <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.primaryText : colors.text }}>
-                              {l.name}
+                              {ag}
                             </Text>
                           </TouchableOpacity>
                         );
                       })}
                     </ScrollView>
                   </View>
+                ) : null}
+              </>
+            ) : null}
 
-                  {/* Assignee Picker for Admin/Manager */}
-                  {isManager && agents.length > 0 ? (
-                    <View style={{ gap: 6 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <UserCheck size={13} color={colors.textMuted} />
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
-                          {_t("Assign To")}
-                        </Text>
-                      </View>
-                      <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                        {agents.map((ag) => {
-                          const active = assignedAgent === ag;
-                          return (
-                            <TouchableOpacity
-                              key={ag}
-                              onPress={() => setAssignedAgent(ag)}
-                              style={{
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
-                                borderRadius: 8,
-                                borderWidth: 1,
-                                borderColor: active ? colors.primary : colors.border,
-                                backgroundColor: active ? colors.primary : colors.card,
-                              }}
-                            >
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.primaryText : colors.text }}>
-                                {ag}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
-                      </ScrollView>
-                    </View>
-                  ) : null}
-                </>
-              ) : null}
-
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-                <Button title={_t("Cancel")} variant="outline" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
-                <Button
-                  title={editingTask ? _t("Save Changes") : _t("Create Task")}
-                  onPress={handleSaveTask}
-                  loading={saving}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </ScrollView>
-          </Card>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <Button title="Cancel" variant="outline" onPress={() => setModalOpen(false)} style={{ flex: 1 }} />
+              <Button
+                title={editingTask ? 'Save Changes' : 'Create Task'}
+                onPress={handleSaveTask}
+                loading={saving}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </ScrollView>
+        </Card>
       </KeyboardModal>
     </View>
   );

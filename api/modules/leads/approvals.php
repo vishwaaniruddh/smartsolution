@@ -135,8 +135,8 @@ try {
             exit;
         }
 
-        // Permission check: Sales associates cannot approve deals
-        if ($userRole === 'Sales Associate') {
+        // Permission check: Staff & Sales associates cannot approve deals
+        if (isRestrictedStaffRole($userRole)) {
             http_response_code(403);
             echo json_encode(['success' => false, 'error' => 'Permission denied: Only Managers and Administrators can review deal approval requests.']);
             exit;

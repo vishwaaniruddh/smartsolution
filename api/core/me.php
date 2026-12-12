@@ -32,6 +32,7 @@ if (!$decoded) {
 $user_id = $decoded['user_id'];
 
 try {
+    ensureUserEmployeeSyncSchema($pdo);
     ensureUserPreferredLanguageColumn($pdo);
     $stmt = $pdo->prepare("SELECT u.*, t.name as tenant_name, t.currency_name, t.currency_symbol, t.is_deleted as tenant_deleted FROM users u LEFT JOIN tenants t ON u.tenant_id = t.id WHERE u.id = ? LIMIT 1");
     $stmt->execute([$user_id]);
@@ -40,6 +41,12 @@ try {
     if (!$user) {
         http_response_code(404);
         echo json_encode(["success" => false, "error" => "User not found"]);
+        exit();
+    }
+
+    if (isset($user['is_active']) && intval($user['is_active']) === 0) {
+        http_response_code(403);
+        echo json_encode(["success" => false, "code" => "ACCOUNT_DISABLED", "error" => "This account has been deactivated. Please contact your administrator."]);
         exit();
     }
 

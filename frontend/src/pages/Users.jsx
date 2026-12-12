@@ -3,7 +3,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Mail, Phone, MapPin, User, Lock, Upload, Edit2, Trash2, Shield, LayoutGrid } from 'lucide-react';
 import { useToast, useConfirm } from '../components/NotificationContext';
-import { apiBaseUrl } from '../utils/env.js';
+import { apiBaseUrl, crmFetch } from '../utils/env.js';
+import { isManagementRole } from '../utils/roles.js';
 import { cn } from '../utils/cn';
 import {
   Card,
@@ -105,7 +106,11 @@ const Users = () => {
     address: '',
     password: '',
     role: 'Sales Associate',
-    assigned_apps: []
+    assigned_apps: [],
+    is_active: true,
+    sync_to_hrms: false,
+    employee_id: null,
+    emp_code: null
   });
   
   const [photoFile, setPhotoFile] = useState(null);
@@ -133,7 +138,7 @@ const Users = () => {
     
     const currentToken = localStorage.getItem('crm_token');
     
-    fetch(`${apiBaseUrl}/users`, {
+    crmFetch(`${apiBaseUrl}/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'impersonate', user_id: userToImpersonate.id })
@@ -156,7 +161,7 @@ const Users = () => {
 
   // Fetch users from backend
   const fetchUsers = () => {
-    fetch(`${apiBaseUrl}/users`)
+    crmFetch(`${apiBaseUrl}/users`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.data) {
@@ -191,7 +196,11 @@ const Users = () => {
       address: '',
       password: '',
       role: 'Sales Associate',
-      assigned_apps: []
+      assigned_apps: [],
+      is_active: true,
+      sync_to_hrms: false,
+      employee_id: null,
+      emp_code: null
     });
     setFormErrors({});
     setEditingUserId(null);
@@ -211,7 +220,11 @@ const Users = () => {
       address: user.address || '',
       password: '',
       role: user.role || 'Sales Associate',
-      assigned_apps: user.assigned_apps || []
+      assigned_apps: user.assigned_apps || [],
+      is_active: Number(user.is_active ?? 1) !== 0,
+      sync_to_hrms: Boolean(user.employee_id),
+      employee_id: user.employee_id || null,
+      emp_code: user.emp_code || null
     });
     setFormErrors({});
     setEditingUserId(user.id);
@@ -227,7 +240,7 @@ const Users = () => {
       return;
     }
 
-    fetch(`${apiBaseUrl}/users?id=${userId}`, {
+    crmFetch(`${apiBaseUrl}/users?id=${userId}`, {
       method: 'DELETE'
     })
     .then(res => res.json())
@@ -286,6 +299,8 @@ const Users = () => {
     formData.append('address', form.address);
     formData.append('role', form.role);
     formData.append('assigned_apps', JSON.stringify(form.assigned_apps));
+    formData.append('is_active', form.is_active ? '1' : '0');
+    formData.append('sync_to_hrms', form.sync_to_hrms ? '1' : '0');
     
     if (form.password) {
       formData.append('password', form.password);
@@ -299,7 +314,7 @@ const Users = () => {
     }
 
     setIsSubmitting(true);
-    fetch(`${apiBaseUrl}/users`, {
+    crmFetch(`${apiBaseUrl}/users`, {
       method: 'POST',
       body: formData
     })
@@ -378,7 +393,11 @@ const Users = () => {
       address: '',
       password: '',
       role: 'Sales Associate',
-      assigned_apps: []
+      assigned_apps: [],
+      is_active: true,
+      sync_to_hrms: false,
+      employee_id: null,
+      emp_code: null
     });
     setPhotoFile(null);
     setPhotoPreview(null);
@@ -408,6 +427,8 @@ const Users = () => {
         return <Badge variant="default" className="bg-neutral-900 text-white font-medium text-xs px-2.5 py-0.5 rounded-full shadow-2xs whitespace-nowrap">{_t("Admin")}</Badge>;
       case 'Manager':
         return <Badge variant="secondary" className="bg-blue-50 text-blue-700 border border-blue-200/80 font-medium text-xs px-2.5 py-0.5 rounded-full whitespace-nowrap">{_t("Manager")}</Badge>;
+      case 'Employee':
+        return <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium text-xs px-2.5 py-0.5 rounded-full whitespace-nowrap">{_t("Employee")}</Badge>;
       case 'Sales Associate':
       default:
         return <Badge variant="outline" className="text-neutral-700 border-neutral-200 bg-neutral-50/50 font-medium text-xs px-2.5 py-0.5 rounded-full whitespace-nowrap">{role || 'Sales Associate'}</Badge>;
@@ -523,9 +544,21 @@ const Users = () => {
                         )}
                       </div>
                       <div className="flex flex-col min-w-0 whitespace-nowrap">
-                        <span className="font-semibold text-neutral-900 text-sm whitespace-nowrap">
-                          {user.first_name} {user.last_name}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-neutral-900 text-sm whitespace-nowrap">
+                            {user.first_name} {user.last_name}
+                          </span>
+                          {user.emp_code && (
+                            <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {user.emp_code}
+                            </span>
+                          )}
+                          {Number(user.is_active ?? 1) === 0 && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                              {_t("Disabled")}
+                            </span>
+                          )}
+                        </div>
                         <span className="text-[11px] text-neutral-500 whitespace-nowrap">
                           {user.gender || 'Not specified'}
                         </span>
@@ -665,10 +698,34 @@ const Users = () => {
                   disabled={editingUserId !== null && activeRole !== 'Superadmin' && form.role === 'Admin'}
                   className="bg-white"
                 >
-                  <option>{_t("Admin")}</option>
-                  <option>{_t("Manager")}</option>
-                  <option>{_t("Sales Associate")}</option>
+                  <option value="Admin">{_t("Admin")}</option>
+                  <option value="Manager">{_t("Manager")}</option>
+                  <option value="Sales Associate">{_t("Sales Associate")}</option>
+                  <option value="Employee">{_t("Employee")}</option>
                 </Select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg border border-neutral-200 bg-neutral-50/75">
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                  <span>{_t("Link to HRMS Employee Directory")} {form.emp_code ? `(${form.emp_code})` : ''}</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.sync_to_hrms || form.assigned_apps.includes('hrms'))}
+                    onChange={(e) => setForm({ ...form, sync_to_hrms: e.target.checked })}
+                    className="h-4 w-4 rounded border-neutral-300"
+                  />
+                </label>
+                {editingUserId !== null && (!currentUser || Number(currentUser.id) !== Number(editingUserId)) && (
+                  <label className="flex items-center justify-between gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
+                    <span>{_t("Account Active (Can Sign In)")}</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.is_active)}
+                      onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                      className="h-4 w-4 rounded border-neutral-300"
+                    />
+                  </label>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

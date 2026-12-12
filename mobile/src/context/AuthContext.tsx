@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { apiFetch } from '../api/client';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { Alert, Platform } from 'react-native';
+import { apiFetch, setAuthRevokedHandler } from '../api/client';
 import { getStorageItem, setStorageItem, removeStorageItem } from '../utils/storage';
 
 export interface AuthUser {
@@ -117,6 +118,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchUser();
   }, [fetchUser]);
 
+  const userRef = useRef<AuthUser | null>(null);
+  userRef.current = user;
+  const revokingRef = useRef(false);
+
   const login = async (token: string, sessionId: string | null = null) => {
     await setStorageItem('crm_token', token);
     if (sessionId) {
@@ -163,6 +168,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveApp(null);
     setIsImpersonating(false);
   };
+
+  useEffect(() => {
+    setAuthRevokedHandler(async (code, msg) => {
+      if (!userRef.current || revokingRef.current) return;
+      revokingRef.current = true;
+      try {
+        await logout();
+        if (Platform.OS !== 'web') {
+          const title =
+            code === 'DEVICE_BLOCKED' || code === 'DEVICE_LOCKED'
+              ? 'Device Access Locked'
+              : 'Session Ended';
+          Alert.alert(
+            title,
+            msg || 'Your device binding or session was reset by an administrator. Please sign in again.'
+          );
+        }
+      } finally {
+        setTimeout(() => {
+          revokingRef.current = false;
+        }, 1500);
+      }
+    });
+    return () => setAuthRevokedHandler(null);
+  }, []);
 
   return (
     <AuthContext.Provider

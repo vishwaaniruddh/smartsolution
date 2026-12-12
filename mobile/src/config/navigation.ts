@@ -3,9 +3,9 @@ import {
   Settings, UserCheck, CheckSquare, IndianRupee, Building, LayoutGrid,
   Clock, CalendarDays, Wallet, CalendarHeart, Warehouse, Truck, Package,
   ClipboardList, History, Upload, UserPlus, ShoppingBag, Laptop, Receipt,
-  MessageSquare, Scale, Mail, Phone, Database, Zap, GitMerge,
+  MessageSquare, Scale, Mail, Phone, Zap, GitMerge,
   Sliders, Tag, Globe, ShieldAlert, Code2, Trophy, Bot, Timer, Briefcase,
-  Shield, Ticket, MapPin
+  Shield, Ticket, MapPin, Calculator, Headphones
 } from 'lucide-react-native';
 import React from 'react';
 
@@ -77,13 +77,12 @@ export const saNavItems: NavItem[] = [
 export const superadminNavItems: NavItem[] = [
   { isHeader: true, label: 'Tenant Management' },
   { to: '/(app)/superadmin', icon: Building, label: 'Tenants' },
-  { to: '/(app)/superadmin/users', icon: UserCheck, label: 'Tenant Users' },
+  { to: '/(app)/superadmin/users', icon: UserCheck, label: 'Users' },
   { to: '/(app)/superadmin/apps', icon: LayoutGrid, label: 'Apps & Licenses' },
 
   { isHeader: true, label: 'Analytics & Tools' },
   { to: '/(app)/superadmin/analytics', icon: BarChart3, label: 'Tenant Analytics' },
   { to: '/(app)/superadmin/comparison', icon: Scale, label: 'CRM Benchmarks' },
-  { to: '/(app)/superadmin/db-sync', icon: Database, label: 'Database Sync' },
   { to: '/(app)/superadmin/contacts', icon: Users, label: 'Global Directory' },
 
   { isHeader: true, label: 'System' },
@@ -264,7 +263,7 @@ export function getNavItemsForWorkspace(role: string, activeApp: string): NavIte
   if (activeApp === 'accounting') return accountingNavItems;
   if (activeApp === 'servicedesk') return servicedeskNavItems;
   if (activeApp === 'messaging') return messagingNavItems;
-  if (role === 'Sales Associate') return saNavItems;
+  if (role === 'Sales Associate' || role === 'Employee') return saNavItems;
   return adminNavItems;
 }
 
@@ -287,6 +286,7 @@ export function getWorkspaceLabel(role: string, activeApp: string): string {
 }
 
 export function getHeaderTitle(pathname: string): string {
+  if (pathname === '/more') return 'More & Tools';
   if (pathname === '/leads') return 'CRM Dashboard Overview';
   if (pathname === '/leads/leads') return 'Leads Management';
   if (pathname === '/leads/pipeline') return 'Sales Pipeline';
@@ -352,11 +352,10 @@ export function getHeaderTitle(pathname: string): string {
   if (pathname === '/messaging/sms') return 'SMS Outreach';
 
   if (pathname === '/superadmin') return 'Tenant Management';
-  if (pathname === '/superadmin/users') return 'Tenant Users';
+  if (pathname === '/superadmin/users') return 'Users';
   if (pathname === '/superadmin/apps') return 'Apps & Licenses';
   if (pathname === '/superadmin/analytics') return 'Tenant Analytics';
   if (pathname === '/superadmin/comparison') return 'CRM Benchmarks';
-  if (pathname === '/superadmin/db-sync') return 'Database Sync';
   if (pathname === '/superadmin/contacts') return 'Global Directory';
 
   if (pathname === '/shared/chat') return 'Team Chat';
@@ -366,4 +365,286 @@ export function getHeaderTitle(pathname: string): string {
   if (pathname === '/shared/settings') return 'System Settings';
   if (pathname === '/shared/tracking-map') return 'Live Location Map';
   return 'Dhurandhar ERP';
+}
+
+export interface WorkspaceCatalogItem {
+  id: string;
+  label: string;
+  shortLabel: string;
+  color: string;
+  defaultRoute: string;
+  icon: React.ComponentType<any>;
+}
+
+export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogItem> = {
+  crm: {
+    id: 'crm',
+    label: 'CRM & Leads',
+    shortLabel: 'CRM',
+    color: '#1D4ED8',
+    defaultRoute: '/(app)/leads',
+    icon: Briefcase,
+  },
+  hrms: {
+    id: 'hrms',
+    label: 'HRMS & Payroll',
+    shortLabel: 'HRMS',
+    color: '#18181B',
+    defaultRoute: '/(app)/hrms',
+    icon: Users,
+  },
+  inventory: {
+    id: 'inventory',
+    label: 'Inventory & Orders',
+    shortLabel: 'Inventory',
+    color: '#DC2626',
+    defaultRoute: '/(app)/inventory',
+    icon: Package,
+  },
+  accounting: {
+    id: 'accounting',
+    label: 'Accounting & Ledger',
+    shortLabel: 'Accounts',
+    color: '#1D4ED8',
+    defaultRoute: '/(app)/accounting',
+    icon: Calculator,
+  },
+  messaging: {
+    id: 'messaging',
+    label: 'Messaging Hub',
+    shortLabel: 'Messaging',
+    color: '#18181B',
+    defaultRoute: '/(app)/messaging',
+    icon: MessageSquare,
+  },
+  servicedesk: {
+    id: 'servicedesk',
+    label: 'ServiceDesk',
+    shortLabel: 'Support',
+    color: '#DC2626',
+    defaultRoute: '/(app)/servicedesk',
+    icon: Headphones,
+  },
+  superadmin: {
+    id: 'superadmin',
+    label: 'Superadmin Console',
+    shortLabel: 'Admin',
+    color: '#18181B',
+    defaultRoute: '/(app)/superadmin',
+    icon: Shield,
+  },
+};
+
+export function getAccessibleWorkspaces(role: string, assignedApps?: string[] | null): WorkspaceCatalogItem[] {
+  if (role === 'Superadmin') {
+    return [WORKSPACE_CATALOG.superadmin];
+  }
+  const list = Array.isArray(assignedApps) && assignedApps.length > 0 ? assignedApps : ['crm', 'hrms', 'inventory'];
+  const out: WorkspaceCatalogItem[] = [];
+  for (const id of list) {
+    const meta = WORKSPACE_CATALOG[id];
+    if (!meta) continue;
+    if (id === 'crm' && (role === 'Sales Associate' || role === 'Employee')) {
+      out.push({ ...meta, defaultRoute: '/(app)/leads/sa-dashboard' });
+    } else {
+      out.push(meta);
+    }
+  }
+  return out.length > 0 ? out : [WORKSPACE_CATALOG.crm];
+}
+
+export interface FlattenedScreenItem {
+  to: string;
+  label: string;
+  icon: React.ComponentType<any>;
+  section: string;
+}
+
+export function flattenWorkspaceScreens(role: string, appId: string): FlattenedScreenItem[] {
+  const nav = getNavItemsForWorkspace(role, appId);
+  const out: FlattenedScreenItem[] = [];
+  let currentSection = 'Overview';
+  for (const item of nav) {
+    if ('isHeader' in item && item.isHeader) {
+      currentSection = item.label;
+      continue;
+    }
+    if ('isDropdown' in item && item.isDropdown) {
+      for (const sub of item.subItems) {
+        out.push({ to: sub.to, label: sub.label, icon: sub.icon, section: item.label });
+      }
+      continue;
+    }
+    const navLink = item as { to: string; label: string; icon: React.ComponentType<any> };
+    out.push({ to: navLink.to, label: navLink.label, icon: navLink.icon, section: currentSection });
+  }
+  return out;
+}
+
+export interface SegregatedMoreItem {
+  to: string;
+  label: string;
+  icon: React.ComponentType<any>;
+  badgeKey?: 'tasks' | 'approvals' | 'contacts' | 'live';
+  subtitle?: string;
+  accentColor?: string;
+}
+
+export interface SegregatedMoreSection {
+  id: string;
+  title: string;
+  layout: 'bento' | 'two-col' | 'list';
+  items: SegregatedMoreItem[];
+}
+
+const PRIMARY_BOTTOM_ROUTES_BY_APP: Record<string, Set<string>> = {
+  crm: new Set([
+    '/(app)/leads',
+    '/(app)/leads/sa-dashboard',
+    '/(app)/leads/leads',
+    '/(app)/leads/sa-leads',
+    '/(app)/leads/pipeline',
+    '/(app)/leads/sa-pipeline',
+    '/(app)/leads/sales',
+    '/(app)/leads/sa-sales',
+  ]),
+  hrms: new Set(['/(app)/hrms', '/(app)/hrms/attendance', '/(app)/hrms/payroll', '/(app)/hrms/employees']),
+  inventory: new Set([
+    '/(app)/inventory',
+    '/(app)/inventory/products',
+    '/(app)/inventory/orders',
+    '/(app)/inventory/warehouses',
+  ]),
+  accounting: new Set([
+    '/(app)/accounting',
+    '/(app)/accounting/invoices',
+    '/(app)/accounting/reports',
+    '/(app)/accounting/accounts',
+  ]),
+};
+
+export function getSegregatedMoreSections(role: string, activeApp: string): SegregatedMoreSection[] {
+  if (role !== 'Superadmin' && activeApp === 'crm') {
+    if (role === 'Sales Associate' || role === 'Employee') {
+      return [
+        {
+          id: 'daily',
+          title: 'Daily Execution',
+          layout: 'bento',
+          items: [
+            { to: '/(app)/leads/tasks', label: 'My Tasks', icon: CheckSquare, badgeKey: 'tasks', accentColor: '#1D4ED8' },
+            { to: '/(app)/leads/approvals', label: 'Deal Approvals', icon: ShieldAlert, badgeKey: 'approvals', accentColor: '#DC2626' },
+            { to: '/(app)/shared/tracking-map', label: 'Live Field Map', icon: MapPin, badgeKey: 'live', accentColor: '#059669' },
+          ],
+        },
+        {
+          id: 'insights',
+          title: 'Performance & Insights',
+          layout: 'two-col',
+          items: [{ to: '/(app)/leads/leaderboard', label: 'Sales Leaderboard', icon: Trophy }],
+        },
+        {
+          id: 'admin',
+          title: 'Administration',
+          layout: 'list',
+          items: [{ to: '/(app)/shared/settings', label: 'System Settings', icon: Settings }],
+        },
+      ];
+    }
+
+    return [
+      {
+        id: 'daily',
+        title: 'Daily Execution',
+        layout: 'bento',
+        items: [
+          { to: '/(app)/leads/tasks', label: 'Tasks & Follow-ups', icon: CheckSquare, badgeKey: 'tasks', accentColor: '#1D4ED8' },
+          { to: '/(app)/leads/approvals', label: 'Deal Approvals', icon: ShieldAlert, badgeKey: 'approvals', accentColor: '#DC2626' },
+          { to: '/(app)/shared/contacts', label: 'Contacts', icon: UserCircle, badgeKey: 'contacts' },
+          { to: '/(app)/shared/tracking-map', label: 'Live Field Map', icon: MapPin, badgeKey: 'live', accentColor: '#1D4ED8' },
+        ],
+      },
+      {
+        id: 'insights',
+        title: 'Performance & Insights',
+        layout: 'two-col',
+        items: [
+          { to: '/(app)/leads/leaderboard', label: 'Sales Leaderboard', icon: Trophy },
+          { to: '/(app)/leads/reports', label: 'Reports & Analytics', icon: BarChart3 },
+        ],
+      },
+      {
+        id: 'capture',
+        title: 'Capture & Automation',
+        layout: 'two-col',
+        items: [
+          { to: '/(app)/leads/web-to-lead', label: 'Web Forms', icon: Code2 },
+          { to: '/(app)/leads/lead-sources', label: 'Lead Sources', icon: GitBranch },
+          { to: '/(app)/leads/territories', label: 'Territories & Routing', icon: Globe },
+          { to: '/(app)/leads/workflows', label: 'Automations', icon: Zap },
+          { to: '/(app)/leads/auto-delegation', label: 'Auto-Delegation', icon: Bot },
+          { to: '/(app)/leads/mails', label: 'Email Templates', icon: Mail },
+        ],
+      },
+      {
+        id: 'admin',
+        title: 'Administration',
+        layout: 'list',
+        items: [
+          { to: '/(app)/shared/users', label: 'User Management', icon: UserCheck },
+          { to: '/(app)/leads/custom-fields', label: 'Custom Fields', icon: Sliders },
+          { to: '/(app)/leads/tags', label: 'Tags & Badges', icon: Tag },
+          { to: '/(app)/leads/deduplicate', label: 'Lead Deduplication', icon: GitMerge },
+          { to: '/(app)/shared/settings', label: 'System Settings', icon: Settings },
+        ],
+      },
+    ];
+  }
+
+  const nav = getNavItemsForWorkspace(role, activeApp);
+  const skipRoutes = role === 'Superadmin' ? new Set<string>() : PRIMARY_BOTTOM_ROUTES_BY_APP[activeApp] || new Set<string>();
+  const sections: SegregatedMoreSection[] = [];
+  let current: SegregatedMoreSection | null = null;
+
+  const ensureSection = (title: string, layout: 'bento' | 'two-col' | 'list' = 'two-col') => {
+    const existing = sections.find((s) => s.title === title);
+    if (existing) return existing;
+    const next: SegregatedMoreSection = {
+      id: `${title}-${sections.length}`,
+      title,
+      layout,
+      items: [],
+    };
+    sections.push(next);
+    return next;
+  };
+
+  for (const item of nav) {
+    if ('isHeader' in item && item.isHeader) {
+      const upper = item.label.toUpperCase();
+      const layout = upper.includes('ADMIN') || upper.includes('SYSTEM') ? 'list' : 'two-col';
+      current = ensureSection(item.label, layout);
+      continue;
+    }
+    if ('isDropdown' in item && item.isDropdown) {
+      const sec = ensureSection(item.label, 'list');
+      for (const sub of item.subItems) {
+        if (!skipRoutes.has(sub.to)) {
+          sec.items.push({ to: sub.to, label: sub.label, icon: sub.icon });
+        }
+      }
+      continue;
+    }
+    const navLink = item as { to: string; label: string; icon: React.ComponentType<any> };
+    if (skipRoutes.has(navLink.to)) continue;
+    const sec = current || ensureSection('Workspace Tools', 'two-col');
+    sec.items.push({
+      to: navLink.to,
+      label: navLink.label,
+      icon: navLink.icon,
+      badgeKey: navLink.to === '/(app)/shared/tracking-map' ? 'live' : undefined,
+    });
+  }
+
+  return sections.filter((s) => s.items.length > 0);
 }

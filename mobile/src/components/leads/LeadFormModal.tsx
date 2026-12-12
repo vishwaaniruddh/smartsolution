@@ -24,6 +24,8 @@ import {
   getAllowedNextStages,
   getLeadPhone,
   parseTagsList,
+  uniqueCleanNames,
+  extractAgentNames,
 } from '../../constants/leads';
 import { notify } from '../../utils/feedback';
 import { useI18n } from '../../i18n/I18nContext';
@@ -56,7 +58,7 @@ export const LeadFormModal: React.FC<Props> = ({
   const { t: _t } = useI18n();
   const { user } = useAuth();
   const { colors } = useTheme();
-  const isSA = user?.role === 'Sales Associate';
+  const isSA = user?.role === 'Sales Associate' || user?.role === 'Employee';
   const currency = user?.currency_symbol || '₹';
 
   const [sources, setSources] = useState<string[]>(sourcesProp || ['Website', 'Referral', 'Cold Call', 'Direct']);
@@ -112,18 +114,14 @@ export const LeadFormModal: React.FC<Props> = ({
 
         const [sRes, tRes, tgRes, uRes, cfRes] = await Promise.all(requests);
         if (sRes?.success && Array.isArray(sRes.data) && sRes.data.length > 0) {
-          const names = sRes.data.map((s: any) => s.name);
+          const names = uniqueCleanNames(sRes.data.map((s: any) => s?.name), ['All']);
           setSources(names);
-          if (!lead) setSource(names[0]);
+          if (!lead && names.length > 0) setSource(names[0]);
         }
         if (tRes?.success && Array.isArray(tRes.data)) setTerritories(tRes.data);
         if (tgRes?.success && Array.isArray(tgRes.data)) setAvailableTags(tgRes.data);
         if (uRes?.success && Array.isArray(uRes.data)) {
-          setAgents(
-            uRes.data
-              .filter((u: any) => ['Sales Associate', 'Manager', 'Admin'].includes(u.role))
-              .map((u: any) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email)
-          );
+          setAgents(extractAgentNames(uRes.data));
         }
         if (cfRes?.success && Array.isArray(cfRes.data)) setCustomFields(cfRes.data);
       } catch {
@@ -539,7 +537,7 @@ export const LeadFormModal: React.FC<Props> = ({
                       setDelegationStatus('None');
                     }}
                   />
-                  {agents.map((ag) => (
+                  {uniqueCleanNames(agents, ['Unassigned', 'All']).map((ag) => (
                     <Button
                       key={ag}
                       title={ag}

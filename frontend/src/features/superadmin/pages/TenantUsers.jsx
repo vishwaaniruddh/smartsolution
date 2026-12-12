@@ -284,7 +284,7 @@ const TenantUsers = () => {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-              {_t("Tenant Users Directory")}
+              {_t("Users")}
             </h1>
             <Badge variant="outline" className="text-xs px-2.5 py-0.5 bg-neutral-50 dark:bg-neutral-800">
               {users.length} {_t("Total Users")}

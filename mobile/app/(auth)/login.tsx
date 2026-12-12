@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import {
   ShieldCheck,
   Eye,
@@ -24,28 +23,20 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowRight,
+  Smartphone,
+  ShieldAlert,
 } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useI18n } from '../../src/i18n/I18nContext';
 import { LanguageSwitcher } from '../../src/components/ui/LanguageSwitcher';
-import { apiFetch } from '../../src/api/client';
+import { apiFetch, getApiBaseUrl, getDevApiTarget, setDevApiTarget, DevApiTarget } from '../../src/api/client';
 import { getStorageItem, setStorageItem, removeStorageItem } from '../../src/utils/storage';
-import { Card, Button, FieldInput, Badge } from '../../src/components/ui/Primitives';
+import { getDeviceIdentity, MobileDeviceIdentity } from '../../src/utils/deviceInfo';
+import { Card, Button, FieldInput, Badge, BauhausLogo } from '../../src/components/ui/Primitives';
 import { notify } from '../../src/utils/feedback';
 
 const REMEMBER_EMAIL_KEY = 'crm_remember_email';
-
-function BrandEmblem({ size = 56 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 1024 1024" fill="none">
-      <Rect width={1024} height={1024} rx={224} fill="#FAF7F0" />
-      <Rect x={224} y={224} width={272} height={576} fill="#18181B" />
-      <Path d="M520 224 A288 288 0 0 1 808 512 H520 Z" fill="#DC2626" />
-      <Circle cx={664} cy={656} r={144} fill="#1D4ED8" />
-    </Svg>
-  );
-}
 
 type AuthStep = 'login' | 'otp' | 'forgot';
 
@@ -65,7 +56,16 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lockAlert, setLockAlert] = useState<{
+    code: string;
+    message: string;
+    boundLabel?: string;
+    attemptedLabel?: string;
+  } | null>(null);
+  const [deviceInfo, setDeviceInfo] = useState<MobileDeviceIdentity | null>(null);
   const [infoMsg, setInfoMsg] = useState('');
+  const [devApiTarget, setDevApiTargetState] = useState<DevApiTarget>('auto');
+  const [resolvedApiUrl, setResolvedApiUrl] = useState('');
 
   // Forgot Password
   const [forgotEmail, setForgotEmail] = useState('');
@@ -91,6 +91,11 @@ export default function LoginScreen() {
         setRememberEmail(true);
       }
     });
+    getDeviceIdentity().then(setDeviceInfo).catch(() => {});
+    if (__DEV__) {
+      getDevApiTarget().then(setDevApiTargetState).catch(() => {});
+      getApiBaseUrl().then(setResolvedApiUrl).catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -114,6 +119,7 @@ export default function LoginScreen() {
       return;
     }
     setError('');
+    setLockAlert(null);
     setInfoMsg('');
     setLoading(true);
 
@@ -124,9 +130,21 @@ export default function LoginScreen() {
         await removeStorageItem(REMEMBER_EMAIL_KEY);
       }
 
+      const dev = deviceInfo || (await getDeviceIdentity().catch(() => null));
       const res = await apiFetch('/auth', {
         method: 'POST',
-        body: JSON.stringify({ email: cleanEmail, password }),
+        body: JSON.stringify({
+          email: cleanEmail,
+          password,
+          client_type: dev?.clientType || (Platform.OS === 'web' ? 'web' : 'mobile'),
+          device_id: dev?.deviceId || '',
+          device_name: dev?.deviceName || '',
+          device_brand: dev?.deviceBrand || '',
+          device_model: dev?.deviceModel || '',
+          os_name: dev?.osName || Platform.OS,
+          os_version: dev?.osVersion || '',
+          app_version: dev?.appVersion || '',
+        }),
       });
 
       if (res.success && res.requires_2fa) {
@@ -139,6 +157,16 @@ export default function LoginScreen() {
       } else if (res.success && res.token) {
         await login(res.token, res.session_id || null);
         router.replace('/');
+      } else if ((res.error_code || res.code) === 'DEVICE_LOCKED' || (res.error_code || res.code) === 'DEVICE_BLOCKED') {
+        setLockAlert({
+          code: String(res.error_code || res.code),
+          message: String(res.error || t('This device is not authorized for your account.')),
+          boundLabel: res.bound_device?.device_label,
+          attemptedLabel:
+            res.attempted_device?.device_label ||
+            (dev?.deviceName ? `${dev.deviceName}${dev.shortDeviceId ? ` (${dev.shortDeviceId})` : ''}` : undefined),
+        });
+        setError('');
       } else {
         setError(t(res.error || 'Invalid credentials.'));
       }
@@ -183,21 +211,41 @@ export default function LoginScreen() {
       return;
     }
     setError('');
+    setLockAlert(null);
     setLoading(true);
 
     try {
+      const dev = deviceInfo || (await getDeviceIdentity().catch(() => null));
       const res = await apiFetch('/auth', {
         method: 'POST',
         body: JSON.stringify({
           action: 'verify_otp',
           temp_token: tempToken,
           otp_code: cleaned,
+          client_type: dev?.clientType || (Platform.OS === 'web' ? 'web' : 'mobile'),
+          device_id: dev?.deviceId || '',
+          device_name: dev?.deviceName || '',
+          device_brand: dev?.deviceBrand || '',
+          device_model: dev?.deviceModel || '',
+          os_name: dev?.osName || Platform.OS,
+          os_version: dev?.osVersion || '',
+          app_version: dev?.appVersion || '',
         }),
       });
 
       if (res.success && res.token) {
         await login(res.token, res.session_id || null);
         router.replace('/');
+      } else if ((res.error_code || res.code) === 'DEVICE_LOCKED' || (res.error_code || res.code) === 'DEVICE_BLOCKED') {
+        setLockAlert({
+          code: String(res.error_code || res.code),
+          message: String(res.error || t('This device is not authorized for your account.')),
+          boundLabel: res.bound_device?.device_label,
+          attemptedLabel:
+            res.attempted_device?.device_label ||
+            (dev?.deviceName ? `${dev.deviceName}${dev.shortDeviceId ? ` (${dev.shortDeviceId})` : ''}` : undefined),
+        });
+        setError('');
       } else {
         setError(res.error || t('Invalid or expired OTP.'));
       }
@@ -250,7 +298,7 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Top Security Pill + Language Switcher */}
+          {/* Minimal Top Utility Strip */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View
               style={{
@@ -260,77 +308,88 @@ export default function LoginScreen() {
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
-                backgroundColor: colors.cardMuted,
+                backgroundColor: colors.card,
                 borderWidth: 1,
                 borderColor: colors.border,
               }}
             >
-              <ShieldCheck size={13} color={colors.success} />
-              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>
+              <ShieldCheck size={13} color={colors.accent} />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.2 }}>
                 {t('Enterprise Access')}
               </Text>
             </View>
             <LanguageSwitcher variant="pill" />
           </View>
 
-          {/* Compact Executive Brand Hero */}
-          <View style={{ alignItems: 'center', gap: 10, paddingTop: 4 }}>
-            <BrandEmblem size={60} />
-            <View style={{ alignItems: 'center', gap: 4 }}>
-              <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text, letterSpacing: -0.6 }}>
+          {/* Editorial Bauhaus Identity Lockup */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 6, paddingBottom: 2 }}>
+            <BauhausLogo size={54} framed />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text, letterSpacing: -0.7 }}>
                 {t('Dhurandhar ERP')}
               </Text>
-              <Text style={{ fontSize: 12.5, color: colors.textMuted, textAlign: 'center', maxWidth: 300 }}>
+              <Text style={{ fontSize: 12.5, color: colors.textMuted, lineHeight: 17 }}>
                 {t('Unified Mobile Suite • CRM, HRMS, Inventory & Accounting')}
               </Text>
-            </View>
-
-            {/* Subtle Suite Module Chips */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
-              {['CRM', 'HRMS', 'Inventory', 'Live GPS'].map((mod) => (
-                <View
-                  key={mod}
-                  style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 6,
-                    backgroundColor: colors.card,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <Text style={{ fontSize: 10.5, fontWeight: '600', color: colors.textSubtle }}>
-                    {t(mod)}
-                  </Text>
-                </View>
-              ))}
             </View>
           </View>
 
           {/* Main Authentication Card */}
-          <Card style={{ gap: 14, padding: 18 }}>
+          <Card accentColor={step === 'otp' ? colors.success : colors.primary} style={{ gap: 14, padding: 18 }}>
             {/* Card Step Header */}
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {step === 'otp' ? (
-                  <ShieldCheck size={17} color={colors.success} />
-                ) : step === 'forgot' ? (
-                  <KeyRound size={17} color={colors.info} />
-                ) : (
-                  <Lock size={16} color={colors.accent} />
-                )}
-                <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, letterSpacing: -0.4 }}>
                   {step === 'otp'
                     ? t('2-Step Email Verification')
                     : step === 'forgot'
                     ? t('Reset Workspace Access')
                     : t('Sign In')}
                 </Text>
+                <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                  {t('Enter your registered company credentials to continue.')}
+                </Text>
               </View>
               <Badge label={step === 'otp' ? 'Step 2 of 2' : 'Multi-Tenant'} tone={step === 'otp' ? 'success' : 'info'} />
             </View>
 
-            {error ? (
+            {lockAlert ? (
+              <View
+                style={{
+                  gap: 6,
+                  padding: 12,
+                  borderRadius: 12,
+                  backgroundColor: colors.dangerBg,
+                  borderWidth: 1,
+                  borderColor: colors.dangerBorder,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <ShieldAlert size={16} color={colors.danger} />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.danger, flex: 1 }}>
+                    {lockAlert.code === 'DEVICE_BLOCKED'
+                      ? t('Device Blocked by Administrator')
+                      : t('Strict Device Lock Active')}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12, color: colors.danger, lineHeight: 17 }}>
+                  {lockAlert.message}
+                </Text>
+                {lockAlert.boundLabel ? (
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.text }}>
+                    {t('Registered Device')}: {lockAlert.boundLabel}
+                  </Text>
+                ) : null}
+                {lockAlert.attemptedLabel ? (
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.textMuted }}>
+                    {t('This Device')}: {lockAlert.attemptedLabel}
+                  </Text>
+                ) : null}
+                <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+                  {t('Ask your Administrator to reset your bound device under Tracking -> User Info.')}
+                </Text>
+              </View>
+            ) : error ? (
               <View
                 style={{
                   flexDirection: 'row',
@@ -393,7 +452,7 @@ export default function LoginScreen() {
 
                 <View style={{ gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.65, textTransform: 'uppercase', color: colors.textMuted }}>
                       {t('Password')}
                     </Text>
                     <TouchableOpacity
@@ -417,7 +476,7 @@ export default function LoginScreen() {
                       if (error) setError('');
                     }}
                     placeholder="Enter your password"
-                    secureTextEntry={!showPassword}
+                    enableSpeech={false} secureTextEntry={!showPassword}
                     autoComplete="password"
                     textContentType="password"
                     returnKeyType="done"
@@ -572,9 +631,63 @@ export default function LoginScreen() {
             )}
           </Card>
 
-          <Text style={{ fontSize: 11, color: colors.textSubtle, textAlign: 'center', marginTop: 4 }}>
-            {t('Powered by SAR Cryptographic Engine')}
-          </Text>
+          {/* Crisp Device Guard Verification Footer */}
+          <Card style={{ padding: 12, gap: 6, backgroundColor: colors.card }}>
+            {deviceInfo?.deviceId ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ShieldCheck size={15} color={colors.accent} />
+                <Text style={{ fontSize: 12, color: colors.text, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                  {t('Strict Device Lock Active')} • {deviceInfo.deviceName}
+                  {deviceInfo.shortDeviceId ? ` (${deviceInfo.shortDeviceId})` : ''}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Smartphone size={14} color={colors.textSubtle} />
+                <Text style={{ fontSize: 12, color: colors.textMuted, fontWeight: '600' }}>
+                  {t('Powered by SAR Cryptographic Engine')}
+                </Text>
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
+              <Text style={{ fontSize: 10.5, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: colors.textSubtle }}>
+                {t('Powered by SAR Cryptographic Engine')}
+              </Text>
+            </View>
+            {__DEV__ ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
+                <Text style={{ fontSize: 10.5, color: colors.textMuted, flex: 1 }} numberOfLines={1}>
+                  DEV API: {resolvedApiUrl || 'loading...'}
+                </Text>
+                {!process.env.EXPO_PUBLIC_API_URL ? (
+                  <TouchableOpacity
+                    onPress={async () => {
+                      const next: DevApiTarget = devApiTarget === 'prod' ? 'auto' : 'prod';
+                      await setDevApiTarget(next);
+                      setDevApiTargetState(next);
+                      const nextUrl = await getApiBaseUrl();
+                      setResolvedApiUrl(nextUrl);
+                      setError('');
+                      setLockAlert(null);
+                    }}
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 6,
+                      backgroundColor: colors.accentBg,
+                      borderWidth: 1,
+                      borderColor: colors.accentBorder,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: colors.accent }}>
+                      {devApiTarget === 'prod' ? 'Use Local' : 'Use Prod'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : null}
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

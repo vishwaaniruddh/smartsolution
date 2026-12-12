@@ -16,22 +16,31 @@ import {
   MessageSquare,
   Edit3,
   ArrowRightLeft,
-  Paperclip,
-  Clock,
   Upload,
   Trash2,
   ExternalLink,
-  Send,
   Sparkles,
   FileText,
   RotateCcw,
+  Flame,
+  Calendar,
+  StickyNote,
 } from 'lucide-react-native';
 import { apiFetch, getDefaultApiBaseUrl } from '../../api/client';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { getStorageItem } from '../../utils/storage';
-import { Card, Badge, Button, FieldInput, KeyboardModal } from '../ui/Primitives';
 import {
+  Card,
+  Badge,
+  Button,
+  FieldInput,
+  KeyboardModal,
+  SegmentedControl,
+  SearchBar,
+} from '../ui/Primitives';
+import {
+  STAGE_WIN_PROBABILITY,
   normalizeStage,
   getStageTone,
   getAllowedNextStages,
@@ -265,311 +274,616 @@ export const LeadDetailSheetModal: React.FC<Props> = ({
   const val = getLeadValue(lead);
   const stage = normalizeStage(lead.status);
   const allowedNext = getAllowedNextStages(stage);
+  const primaryNextStage = allowedNext.find((s) => s !== 'Lost') || allowedNext[0];
   const scoreTier = getScoreTier(lead.lead_score ?? lead.score);
   const tags = parseTagsList(lead.tags);
+  const winPct = stage === 'Closed' ? 100 : stage === 'Lost' ? 0 : STAGE_WIN_PROBABILITY[stage] ?? 10;
+  const weightedVal = Math.round((val * winPct) / 100);
+  const scoreNum = Number(lead.lead_score ?? lead.score ?? 0);
+
+  const renderTimelineIcon = (rawType?: string) => {
+    const t = String(rawType || '').toLowerCase();
+    if (t.includes('call')) return { Icon: Phone, accent: undefined, tintBg: colors.cardMuted, tintFg: colors.text };
+    if (t.includes('proposal') || t.includes('quote') || t.includes('doc')) {
+      return { Icon: FileText, accent: colors.accent, tintBg: colors.accentBg, tintFg: colors.accent };
+    }
+    if (t.includes('mail')) return { Icon: Mail, accent: colors.accent, tintBg: colors.accentBg, tintFg: colors.accent };
+    if (t.includes('meet')) return { Icon: Calendar, accent: colors.info, tintBg: colors.infoBg, tintFg: colors.info };
+    if (t.includes('status') || t.includes('stage')) {
+      return { Icon: ArrowRightLeft, accent: colors.accent, tintBg: colors.accentBg, tintFg: colors.accent };
+    }
+    return { Icon: StickyNote, accent: undefined, tintBg: colors.cardMuted, tintFg: colors.textMuted };
+  };
 
   return (
     <KeyboardModal visible={visible} onRequestClose={onClose}>
-        <Card style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxHeight: '94%', paddingBottom: 24 }}>
-          {/* Header */}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 10 }}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{lead.name}</Text>
+      <Card
+        style={{
+          width: '100%',
+          backgroundColor: colors.card,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
+          maxHeight: '94%',
+          paddingTop: 10,
+          paddingHorizontal: 16,
+          paddingBottom: 20,
+          flexShrink: 1,
+        }}
+      >
+        {/* Stitch 08 Centered Drag Handle */}
+        <View style={{ alignItems: 'center', marginBottom: 10 }}>
+          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+        </View>
+
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          style={{ flexShrink: 1 }}
+          contentContainerStyle={{ gap: 14, paddingBottom: 16 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Stitch 08 Header Block */}
+          <View style={{ gap: 6 }}>
+            {/* Row 1: Stage Pill + Score Pill + Right Close X */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', flex: 1 }}>
                 <Badge label={stage} tone={getStageTone(stage)} />
-                <Badge label={`${scoreTier.label} (${lead.lead_score ?? 0})`} tone={scoreTier.tone} />
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 9,
+                    paddingVertical: 3.5,
+                    borderRadius: 999,
+                    backgroundColor:
+                      scoreTier.label === 'Hot'
+                        ? colors.successBg
+                        : scoreTier.label === 'Warm'
+                        ? colors.warningBg
+                        : colors.infoBg,
+                    borderWidth: 1,
+                    borderColor:
+                      scoreTier.label === 'Hot'
+                        ? colors.successBorder
+                        : scoreTier.label === 'Warm'
+                        ? colors.warningBorder
+                        : colors.infoBorder,
+                  }}
+                >
+                  <Flame
+                    size={11}
+                    color={
+                      scoreTier.label === 'Hot'
+                        ? colors.success
+                        : scoreTier.label === 'Warm'
+                        ? colors.warning
+                        : colors.info
+                    }
+                  />
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: '700',
+                      color:
+                        scoreTier.label === 'Hot'
+                          ? colors.success
+                          : scoreTier.label === 'Warm'
+                          ? colors.warning
+                          : colors.info,
+                    }}
+                  >
+                    {`${_t(scoreTier.label)} ${scoreNum}`}
+                  </Text>
+                </View>
+                {lead.is_converted ? <Badge label="Converted" tone="success" /> : null}
               </View>
-              <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
-                {formatMoney(val, currency)} • {lead.source || 'Direct'} {_t("• Rep:")} {lead.agent || 'Unassigned'}
-              </Text>
-              {lead.territory ? (
-                <Text style={{ fontSize: 11, color: colors.textSubtle }}>{_t("Territory:")} {lead.territory}</Text>
-              ) : null}
+
+              <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 4 }}>
+                <X size={20} color={colors.textMuted} />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
-              <X size={20} color={colors.textMuted} />
-            </TouchableOpacity>
+
+            {/* Row 2: Company / Lead Headline */}
+            <Text style={{ fontSize: 19, fontWeight: '800', color: colors.text, letterSpacing: -0.3 }}>
+              {lead.company_name || lead.name}
+            </Text>
+
+            {/* Row 3: Bold Headline Value */}
+            <Text style={{ fontSize: 25, fontWeight: '800', color: colors.text, letterSpacing: -0.6 }}>
+              {formatMoney(val, currency)}
+            </Text>
+
+            {/* Row 4: Weighted • Terms • Territory • Rep */}
+            <Text style={{ fontSize: 12.5, color: colors.textMuted, lineHeight: 18 }}>
+              {`${_t('Weighted:')} ${formatMoney(weightedVal, currency)}`}
+              {lead.credit_terms ? ` • ${lead.credit_terms}` : ''}
+              {lead.territory ? ` • ${_t('Territory:')} ${lead.territory}` : ''}
+              {lead.agent ? ` • ${lead.agent}` : ''}
+            </Text>
+
+            {tags.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                {tags.map((tg, idx) => (
+                  <View
+                    key={`${tg}-${idx}`}
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: colors.cardMuted,
+                      borderWidth: 1,
+                      borderColor: colors.borderSubtle,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted }}>{tg}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
 
-          {/* Quick Comm + Action Tools Bar */}
-          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 12 }}>
-            {phone ? (
-              <Button
-                title={_t("Call")}
-                variant="outline"
-                style={{ height: 32, paddingHorizontal: 10 }}
-                icon={<Phone size={13} color={colors.success} />}
-                onPress={() => Linking.openURL(`tel:${phone}`).catch(() => {})}
-              />
-            ) : null}
-            {phone ? (
-              <Button
-                title={_t("WhatsApp")}
-                variant="outline"
-                style={{ height: 32, paddingHorizontal: 10 }}
-                icon={<MessageSquare size={13} color={colors.success} />}
-                onPress={() => Linking.openURL(`https://wa.me/${phone.replace(/\D/g, '')}`).catch(() => {})}
-              />
-            ) : null}
-            {lead.email ? (
-              <Button
-                title={_t("Email")}
-                variant="outline"
-                style={{ height: 32, paddingHorizontal: 10 }}
-                icon={<Mail size={13} color={colors.accent} />}
-                onPress={() => Linking.openURL(`mailto:${lead.email}`).catch(() => {})}
-              />
-            ) : null}
-            <Button
-              title={_t("Edit")}
-              variant="outline"
-              style={{ height: 32, paddingHorizontal: 10 }}
-              icon={<Edit3 size={13} color={colors.text} />}
+          {/* Stitch 08 Hairline-Bounded 5-Icon Quick Action Row */}
+          <View
+            style={{
+              borderTopWidth: 1,
+              borderBottomWidth: 1,
+              borderColor: colors.borderSubtle,
+              paddingVertical: 14,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {(
+              [
+                {
+                  key: 'call',
+                  label: 'Call',
+                  Icon: Phone,
+                  highlighted: false,
+                  disabled: !phone,
+                  onPress: () => phone && Linking.openURL(`tel:${phone}`).catch(() => {}),
+                },
+                {
+                  key: 'email',
+                  label: 'Email',
+                  Icon: Mail,
+                  highlighted: false,
+                  disabled: !lead.email,
+                  onPress: () => lead.email && Linking.openURL(`mailto:${lead.email}`).catch(() => {}),
+                },
+                {
+                  key: 'ai',
+                  label: 'AI Coach',
+                  Icon: Sparkles,
+                  highlighted: true,
+                  disabled: false,
+                  onPress: () => onOpenAi(lead),
+                },
+                {
+                  key: 'proposal',
+                  label: 'Proposal',
+                  Icon: FileText,
+                  highlighted: false,
+                  disabled: false,
+                  onPress: () => onOpenProposal(lead),
+                },
+                {
+                  key: 'stage',
+                  label: 'Stage',
+                  Icon: ArrowRightLeft,
+                  highlighted: false,
+                  disabled: !primaryNextStage,
+                  onPress: () => primaryNextStage && onOpenStageTransition(lead, primaryNextStage),
+                },
+              ]
+            ).map((act) => (
+              <TouchableOpacity
+                key={act.key}
+                activeOpacity={0.78}
+                disabled={act.disabled}
+                onPress={act.onPress}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  gap: 6,
+                  opacity: act.disabled ? 0.42 : 1,
+                }}
+              >
+                <View
+                  style={{
+                    width: 46,
+                    height: 46,
+                    borderRadius: 13,
+                    backgroundColor: act.highlighted ? colors.accentBg : colors.cardMuted,
+                    borderWidth: 1,
+                    borderColor: act.highlighted ? colors.accentBorder : colors.borderSubtle,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <act.Icon size={19} color={act.highlighted ? colors.accent : colors.text} />
+                </View>
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: act.highlighted ? '700' : '600',
+                    color: act.highlighted ? colors.accent : colors.textMuted,
+                  }}
+                  numberOfLines={1}
+                >
+                  {_t(act.label)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Compact Secondary Shortcuts & Stage Moves */}
+          <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, alignItems: 'center' }}>
+            <TouchableOpacity
               onPress={() => onEdit(lead)}
-            />
-            <Button
-              title={_t("AI Insights")}
-              variant="outline"
-              style={{ height: 32, paddingHorizontal: 10 }}
-              icon={<Sparkles size={13} color={colors.warning} />}
-              onPress={() => onOpenAi(lead)}
-            />
-            <Button
-              title={_t("Proposal")}
-              variant="outline"
-              style={{ height: 32, paddingHorizontal: 10 }}
-              icon={<FileText size={13} color={colors.info} />}
-              onPress={() => onOpenProposal(lead)}
-            />
+              activeOpacity={0.78}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingHorizontal: 11,
+                paddingVertical: 6.5,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.card,
+              }}
+            >
+              <Edit3 size={12.5} color={colors.text} />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{_t("Edit")}</Text>
+            </TouchableOpacity>
+
+            {phone ? (
+              <TouchableOpacity
+                onPress={() => Linking.openURL(`https://wa.me/${phone.replace(/\D/g, '')}`).catch(() => {})}
+                activeOpacity={0.78}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6.5,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                }}
+              >
+                <MessageSquare size={12.5} color={colors.success} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{_t("WhatsApp")}</Text>
+              </TouchableOpacity>
+            ) : null}
+
             {!lead.is_converted ? (
-              <Button
-                title={_t("Convert")}
-                variant="outline"
-                style={{ height: 32, paddingHorizontal: 10 }}
-                icon={<ArrowRightLeft size={13} color={colors.accent} />}
+              <TouchableOpacity
                 onPress={() => onOpenConvert(lead)}
-              />
-            ) : (
-              <Badge label={_t("Converted")} tone="success" />
-            )}
+                activeOpacity={0.78}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6.5,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: colors.accentBorder,
+                  backgroundColor: colors.accentBg,
+                }}
+              >
+                <ArrowRightLeft size={12.5} color={colors.accent} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>{_t("Convert Deal")}</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {allowedNext.map((next) => (
+              <TouchableOpacity
+                key={next}
+                onPress={() => onOpenStageTransition(lead, next)}
+                activeOpacity={0.78}
+                style={{
+                  paddingHorizontal: 11,
+                  paddingVertical: 6.5,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: next === 'Lost' ? colors.dangerBorder : colors.border,
+                  backgroundColor: colors.card,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: next === 'Lost' ? colors.danger : colors.text }}>
+                  {`Move → ${_t(next)}`}
+                </Text>
+              </TouchableOpacity>
+            ))}
+
             {stage === 'Lost' && onRecycleLead ? (
-              <Button
-                title={_t("Recycle")}
-                variant="outline"
-                style={{ height: 32, paddingHorizontal: 10 }}
-                icon={<RotateCcw size={13} color={colors.warning} />}
+              <TouchableOpacity
                 onPress={() => onRecycleLead(lead)}
-              />
+                activeOpacity={0.78}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6.5,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: colors.warningBorder,
+                  backgroundColor: colors.warningBg,
+                }}
+              >
+                <RotateCcw size={12.5} color={colors.warning} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.warning }}>{_t("Recycle")}</Text>
+              </TouchableOpacity>
             ) : null}
           </ScrollView>
 
-          {/* Tags & Allowed Next Stage Transitions */}
-          {tags.length > 0 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-              {tags.map((tg) => (
-                <Badge key={tg} label={tg} tone="neutral" />
-              ))}
-            </View>
-          ) : null}
+          {/* Stitch 08 Segmented Tab Switcher */}
+          <SegmentedControl
+            value={tab}
+            onChange={(k) => setTab(k as 'timeline' | 'attachments')}
+            options={[
+              { key: 'timeline', label: `${_t('Timeline')} (${timeline.length})` },
+              { key: 'attachments', label: `${_t('Documents & KYC')} (${attachments.length})` },
+            ]}
+          />
 
-          <View style={{ marginBottom: 12, gap: 6 }}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSubtle, textTransform: 'uppercase' }}>
-              {_t("Move Pipeline Stage (")}{stage})
-            </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {allowedNext.map((next) => (
-                <Button
-                  key={next}
-                  title={`Move → ${next}`}
-                  variant={next === 'Closed' ? 'primary' : 'outline'}
-                  style={{ height: 32, paddingHorizontal: 10 }}
-                  onPress={() => onOpenStageTransition(lead, next)}
-                />
-              ))}
-            </View>
-          </View>
-
-          {/* Timeline vs Attachments Tab Switcher */}
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-            <Button
-              title={`Timeline (${timeline.length})`}
-              variant={tab === 'timeline' ? 'primary' : 'outline'}
-              style={{ flex: 1, height: 36 }}
-              icon={<Clock size={14} color={tab === 'timeline' ? colors.primaryText : colors.text} />}
-              onPress={() => setTab('timeline')}
-            />
-            <Button
-              title={`Files (${attachments.length})`}
-              variant={tab === 'attachments' ? 'primary' : 'outline'}
-              style={{ flex: 1, height: 36 }}
-              icon={<Paperclip size={14} color={tab === 'attachments' ? colors.primaryText : colors.text} />}
-              onPress={() => setTab('attachments')}
-            />
-          </View>
-
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
-            {tab === 'timeline' ? (
-              <>
-                {/* Activity Composer */}
-                <Card style={{ gap: 10, backgroundColor: colors.cardMuted }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{_t("Log Touchpoint / Activity")}</Text>
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
-                    {(['Note', 'Call', 'Meeting', 'Email'] as const).map((t) => (
-                      <Button
+          {tab === 'timeline' ? (
+            <View style={{ gap: 12 }}>
+              {/* Stitch 08 White Inline Activity Composer Card */}
+              <Card style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.card }}>
+                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {(['Note', 'Call', 'Meeting', 'Email'] as const).map((t) => {
+                    const active = actType === t;
+                    return (
+                      <TouchableOpacity
                         key={t}
-                        title={t}
-                        variant={actType === t ? 'primary' : 'outline'}
-                        style={{ flex: 1, height: 30, paddingHorizontal: 4 }}
                         onPress={() => setActType(t)}
-                      />
-                    ))}
-                  </View>
-
-                  {actType === 'Call' ? (
-                    <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                      {['Answered', 'No Answer', 'Voicemail', 'Follow-up Scheduled'].map((oc) => (
-                        <Button
-                          key={oc}
-                          title={oc}
-                          variant={callOutcome === oc ? 'primary' : 'outline'}
-                          style={{ height: 28, paddingHorizontal: 8 }}
-                          onPress={() => setCallOutcome(oc)}
-                        />
-                      ))}
-                    </ScrollView>
-                  ) : null}
-
-                  <FieldInput
-                    value={details}
-                    onChangeText={setDetails}
-                    placeholder={`Log ${actType.toLowerCase()} summary or next steps...`}
-                    multiline
-                  />
-
-                  {lead.email ? (
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={{ fontSize: 11, color: colors.textMuted, flex: 1 }}>
-                        {_t("Notify client via email (")}{lead.email})
-                      </Text>
-                      <Switch value={sendEmailClient} onValueChange={setSendEmailClient} />
-                    </View>
-                  ) : null}
-
-                  <Button
-                    title={`Log ${actType}`}
-                    loading={postingAct}
-                    onPress={handleLogActivity}
-                    icon={<Send size={13} color={colors.primaryText} />}
-                  />
-                </Card>
-
-                {/* Filter & Search Timeline */}
-                <FieldInput
-                  value={timelineSearch}
-                  onChangeText={setTimelineSearch}
-                  placeholder={_t("Search interaction history...")}
-                />
-                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {TIMELINE_FILTERS.map((tf) => (
-                    <Button
-                      key={tf}
-                      title={tf}
-                      variant={timelineFilter === tf ? 'primary' : 'outline'}
-                      style={{ height: 28, paddingHorizontal: 10 }}
-                      onPress={() => setTimelineFilter(tf)}
-                    />
-                  ))}
+                        activeOpacity={0.8}
+                        style={{
+                          paddingHorizontal: 14,
+                          paddingVertical: 6.5,
+                          borderRadius: 999,
+                          backgroundColor: active ? colors.accent : colors.card,
+                          borderWidth: 1,
+                          borderColor: active ? colors.accent : colors.border,
+                        }}
+                      >
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: active ? '#FFFFFF' : colors.text }}>
+                          {_t(t)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
 
-                {loadingTimeline ? (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>{_t("Loading timeline...")}</Text>
-                ) : filteredTimeline.length === 0 ? (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>{_t("No activity logged yet.")}</Text>
-                ) : (
-                  filteredTimeline.map((item, idx) => (
-                    <Card key={item.id || idx} style={{ gap: 4 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Badge label={item.activity_type || item.type || 'Activity'} tone="info" />
-                        <Text style={{ fontSize: 10, color: colors.textSubtle }}>{item.logged_at || item.created_at}</Text>
-                      </View>
-                      <Text style={{ fontSize: 12, color: colors.text, marginTop: 2 }}>{item.details}</Text>
-                      <Text style={{ fontSize: 10, color: colors.textSubtle }}>{_t("By:")} {item.agent_name || 'System'}</Text>
-                    </Card>
-                  ))
-                )}
-              </>
-            ) : (
-              <>
-                {/* Upload Attachment Box */}
-                <Card style={{ gap: 10, backgroundColor: colors.cardMuted }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{_t("Upload Document / File")}</Text>
+                {actType === 'Call' ? (
                   <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                    {DOC_TYPES.map((dt) => (
-                      <Button
-                        key={dt}
-                        title={dt}
-                        variant={docType === dt ? 'primary' : 'outline'}
-                        style={{ height: 28, paddingHorizontal: 8 }}
-                        onPress={() => setDocType(dt)}
-                      />
-                    ))}
+                    {['Answered', 'No Answer', 'Voicemail', 'Follow-up Scheduled'].map((oc) => {
+                      const active = callOutcome === oc;
+                      return (
+                        <TouchableOpacity
+                          key={oc}
+                          onPress={() => setCallOutcome(oc)}
+                          activeOpacity={0.8}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            borderRadius: 999,
+                            backgroundColor: active ? colors.primary : colors.cardMuted,
+                            borderWidth: 1,
+                            borderColor: active ? colors.primary : colors.borderSubtle,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: '600', color: active ? colors.primaryText : colors.textMuted }}>
+                            {_t(oc)}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </ScrollView>
-                  <FieldInput
-                    value={attDesc}
-                    onChangeText={setAttDesc}
-                    placeholder={_t("Optional note about file...")}
-                  />
-                  <Button
-                    title={_t("Pick & Upload File")}
-                    loading={uploadingAtt}
-                    icon={<Upload size={14} color={colors.primaryText} />}
-                    onPress={handleUploadAttachment}
-                  />
-                </Card>
+                ) : null}
 
-                {loadingAtt ? (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>{_t("Loading files...")}</Text>
-                ) : attachments.length === 0 ? (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>{_t("No attachments uploaded.")}</Text>
-                ) : (
-                  attachments.map((att) => (
-                    <Card key={att.id} style={{ gap: 8 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }} numberOfLines={1}>
-                            {att.file_name}
-                          </Text>
-                          <Text style={{ fontSize: 11, color: colors.textSubtle }}>
-                            {att.document_type || 'General'} • {att.file_size_formatted || ''} • {att.uploaded_by}
-                          </Text>
-                        </View>
+                <FieldInput
+                  value={details}
+                  onChangeText={setDetails}
+                  placeholder={_t("Dictate or type follow-up notes...")}
+                  multiline
+                  speechFieldId={`lead-detail-note-${lead.id}`}
+                />
+
+                {lead.email ? (
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '500', color: colors.textMuted, flex: 1 }}>
+                      {_t("Also email follow-up summary to client")}
+                    </Text>
+                    <Switch value={sendEmailClient} onValueChange={setSendEmailClient} />
+                  </View>
+                ) : null}
+
+                <Button
+                  title="Log Activity"
+                  loading={postingAct}
+                  onPress={handleLogActivity}
+                />
+              </Card>
+
+              {/* Filter & Search Timeline */}
+              <SearchBar
+                value={timelineSearch}
+                onChangeText={setTimelineSearch}
+                placeholder={_t("Search interaction history...")}
+                speechFieldId={`lead-timeline-search-${lead.id}`}
+                style={{ height: 42 }}
+              />
+              <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {TIMELINE_FILTERS.map((tf) => {
+                  const active = timelineFilter === tf;
+                  return (
+                    <TouchableOpacity
+                      key={tf}
+                      onPress={() => setTimelineFilter(tf)}
+                      activeOpacity={0.8}
+                      style={{
+                        paddingHorizontal: 11,
+                        paddingVertical: 5.5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: active ? colors.primary : colors.card,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? colors.primaryText : colors.textMuted }}>
+                        {_t(tf)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {loadingTimeline ? (
+                <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center', paddingVertical: 12 }}>{_t("Loading timeline...")}</Text>
+              ) : filteredTimeline.length === 0 ? (
+                <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center', paddingVertical: 12 }}>{_t("No activity logged yet.")}</Text>
+              ) : (
+                filteredTimeline.map((item, idx) => {
+                  const meta = renderTimelineIcon(item.activity_type || item.type);
+                  const ItemIcon = meta.Icon;
+                  const when = String(item.logged_at || item.created_at || '').trim();
+                  return (
+                    <Card
+                      key={item.id || idx}
+                      accentColor={meta.accent}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 12,
+                        paddingVertical: 13,
+                        paddingHorizontal: 13,
+                        paddingLeft: meta.accent ? 16 : 13,
+                        borderRadius: 14,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 11,
+                          backgroundColor: meta.tintBg,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <ItemIcon size={17} color={meta.tintFg} />
                       </View>
-                      {att.description ? (
-                        <Text style={{ fontSize: 12, color: colors.textMuted }}>{att.description}</Text>
-                      ) : null}
-                      <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <Button
-                          title={_t("Download / View")}
-                          variant="outline"
-                          style={{ flex: 1, height: 32 }}
-                          icon={<ExternalLink size={13} color={colors.accent} />}
-                          onPress={() => handleOpenAttachment(att)}
-                        />
-                        <Button
-                          title={_t("Delete")}
-                          variant="outline"
-                          style={{ height: 32, paddingHorizontal: 12 }}
-                          icon={<Trash2 size={13} color={colors.danger} />}
-                          onPress={() => handleDeleteAttachment(att)}
-                        />
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+                          {item.activity_type || item.type || _t('Activity')}
+                          {item.agent_name ? ` • ${item.agent_name}` : ''}
+                        </Text>
+                        <Text style={{ fontSize: 12.5, color: colors.textMuted, lineHeight: 17 }} numberOfLines={3}>
+                          {item.details}{when ? ` • ${when}` : ''}
+                        </Text>
                       </View>
                     </Card>
-                  ))
-                )}
-              </>
-            )}
-          </ScrollView>
-        </Card>
+                  );
+                })
+              )}
+            </View>
+          ) : (
+            <View style={{ gap: 12 }}>
+              {/* Upload Attachment Box */}
+              <Card style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.card }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{_t("Upload Document / File")}</Text>
+                <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                  {DOC_TYPES.map((dt) => {
+                    const active = docType === dt;
+                    return (
+                      <TouchableOpacity
+                        key={dt}
+                        onPress={() => setDocType(dt)}
+                        activeOpacity={0.8}
+                        style={{
+                          paddingHorizontal: 11,
+                          paddingVertical: 5.5,
+                          borderRadius: 999,
+                          backgroundColor: active ? colors.accent : colors.cardMuted,
+                          borderWidth: 1,
+                          borderColor: active ? colors.accent : colors.borderSubtle,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : colors.text }}>
+                          {_t(dt)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+                <FieldInput
+                  value={attDesc}
+                  onChangeText={setAttDesc}
+                  placeholder={_t("Optional note about file...")}
+                />
+                <Button
+                  title="Pick & Upload File"
+                  loading={uploadingAtt}
+                  icon={<Upload size={14} color={colors.primaryText} />}
+                  onPress={handleUploadAttachment}
+                />
+              </Card>
+
+              {loadingAtt ? (
+                <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>{_t("Loading files...")}</Text>
+              ) : attachments.length === 0 ? (
+                <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center' }}>{_t("No attachments uploaded.")}</Text>
+              ) : (
+                attachments.map((att) => (
+                  <Card key={att.id} accentColor={colors.accent} style={{ gap: 8, paddingLeft: 16, borderRadius: 14 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+                          {att.file_name}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: colors.textMuted }}>
+                          {att.document_type || 'General'} • {att.file_size_formatted || ''} • {att.uploaded_by}
+                        </Text>
+                      </View>
+                    </View>
+                    {att.description ? (
+                      <Text style={{ fontSize: 12, color: colors.textMuted }}>{att.description}</Text>
+                    ) : null}
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <Button
+                        title="Download / View"
+                        variant="outline"
+                        style={{ flex: 1, height: 34 }}
+                        icon={<ExternalLink size={13} color={colors.accent} />}
+                        onPress={() => handleOpenAttachment(att)}
+                      />
+                      <Button
+                        title="Delete"
+                        variant="outline"
+                        style={{ height: 34, paddingHorizontal: 12, borderColor: colors.dangerBorder }}
+                        icon={<Trash2 size={13} color={colors.danger} />}
+                        onPress={() => handleDeleteAttachment(att)}
+                      />
+                    </View>
+                  </Card>
+                ))
+              )}
+            </View>
+          )}
+        </ScrollView>
+      </Card>
     </KeyboardModal>
   );
 };

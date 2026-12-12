@@ -3074,3 +3074,245 @@ th, td {
   align-items: center;
   gap: 0.35rem;
 }
+
+/* ─── RESPONSIVE & SORTABLE TRACKING DATA TABLES ─── */
+.tracking-view-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #e4e4e7;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+.tracking-view-switcher__buttons {
+  display: inline-flex;
+  flex: none;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid #e4e4e7;
+  border-radius: 0.7rem;
+  background: #f4f4f5;
+}
+.tracking-view-switcher__button {
+  min-height: 2.35rem;
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #52525b;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.tracking-view-switcher__button:hover { color: #18181b; }
+.tracking-view-switcher__button[aria-pressed="true"] {
+  background: #fff;
+  color: #18181b;
+  box-shadow: 0 1px 3px rgb(24 24 27 / 12%);
+}
+.tracking-view-switcher__button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.tracking-view-switcher__description {
+  margin: 0;
+  color: #71717a;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: right;
+}
+.tracking-workspace--map .tracking-main-grid { align-items: stretch; }
+.tracking-workspace--map .tracking-roster,
+.tracking-workspace--map .tracking-map-card { min-height: min(70vh, 760px); }
+.tracking-workspace--map .tracking-roster > :first-child { height: 100%; }
+.tracking-workspace--map .tracking-roster [class*="max-h-[430px]"] { max-height: min(52vh, 520px); }
+.tracking-workspace--people .tracking-main-grid { align-items: stretch; }
+.tracking-workspace--people .tracking-roster { min-width: 0; }
+.tracking-workspace--people .tracking-roster > :first-child { height: 100%; }
+.tracking-workspace--people .tracking-roster [class*="max-h-[430px]"] { max-height: min(62vh, 620px); }
+.tracking-workspace--people .tracking-map-card { align-self: start; }
+
+@media (max-width: 720px) {
+  .tracking-view-switcher { align-items: stretch; flex-direction: column; gap: 0.45rem; }
+  .tracking-view-switcher__buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tracking-view-switcher__button { padding-inline: 0.4rem; font-size: 0.7rem; }
+  .tracking-view-switcher__description { text-align: left; }
+}
+
+.tracking-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 0.25rem;
+  border-bottom: 1px solid #e4e4e7;
+}
+.tracking-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.tracking-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #52525b;
+  background: transparent;
+  border: 0;
+  white-space: nowrap;
+}
+.tracking-tab:hover {
+  color: #09090b;
+}
+.tracking-tab[aria-selected="true"] {
+  color: #1d4ed8;
+}
+.tracking-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  border-block-end: 3px solid #2563eb;
+}
+.tracking-tab:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.tracking-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(460px, 68vh);
+  container-type: inline-size;
+}
+.tracking-table-region:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.tracking-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  inline-size: 100%;
+  min-inline-size: 760px;
+  font-size: 0.76rem;
+  text-align: left;
+}
+.tracking-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+  background: #f8fafc;
+}
+.tracking-table thead th {
+  border-bottom: 1px solid #e4e4e7;
+  font-weight: 600;
+  color: #52525b;
+  white-space: nowrap;
+  background: #f8fafc;
+}
+.tracking-table thead th:not(:has(> button)) {
+  padding: 0.6rem 0.75rem;
+}
+.tracking-table thead th > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 0.55rem 0.75rem;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+}
+.tracking-table thead th > button:hover {
+  background: #f1f5f9;
+  color: #09090b;
+}
+.tracking-table thead th > button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.tracking-table tbody th[scope="row"] {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #ffffff;
+  font-weight: 600;
+  color: #09090b;
+  border-right: 1px solid #f4f4f5;
+}
+.tracking-table tbody tr:hover td,
+.tracking-table tbody tr:hover th[scope="row"] {
+  background: #f8fafc;
+}
+.tracking-table tbody tr.tracking-row-active td,
+.tracking-table tbody tr.tracking-row-active th[scope="row"] {
+  background: #eff6ff;
+}
+.tracking-table tbody th,
+.tracking-table tbody td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+@container (max-width: 640px) {
+  .tracking-table {
+    min-inline-size: 0;
+  }
+  .tracking-table,
+  .tracking-table thead,
+  .tracking-table tbody,
+  .tracking-table tr,
+  .tracking-table th,
+  .tracking-table td {
+    display: block;
+  }
+  .tracking-table thead {
+    display: none;
+  }
+  .tracking-table tbody tr {
+    margin: 0.65rem;
+    border: 1px solid #e4e4e7;
+    border-radius: 0.65rem;
+    overflow: hidden;
+    background: #ffffff;
+  }
+  .tracking-table tbody th[scope="row"] {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #f8fafc;
+    border-right: 0;
+    border-bottom: 1px solid #e4e4e7;
+  }
+  .tracking-table tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: right;
+  }
+  .tracking-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: #71717a;
+    text-align: left;
+    flex-shrink: 0;
+  }
+}

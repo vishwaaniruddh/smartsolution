@@ -54,6 +54,18 @@ const INTERVAL_PRESETS = [
   { seconds: 1800, label: '30 min' },
 ];
 
+function formatPingSummary(storedCount: unknown, totalCount: unknown): string {
+  const stored = Math.max(0, Number(storedCount || 0));
+  const total = Math.max(stored, Number(totalCount || 0));
+  return total > stored ? `${stored} (${total}x)` : String(stored);
+}
+
+function getTrailPointDwell(pt: any): { hbCount: number; endTime: string } | null {
+  const hbCount = Math.max(1, Number(pt?.heartbeat_count || 1));
+  if (hbCount <= 1 || !pt?.dwell_until) return null;
+  return { hbCount, endTime: String(pt.dwell_until).slice(11, 19) };
+}
+
 export default function TrackingMapScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
@@ -74,13 +86,16 @@ export default function TrackingMapScreen() {
 
   const [mode, setMode] = useState<'live' | 'trail'>('live');
   const [tileStyle, setTileStyle] = useState<'clean' | 'osm' | 'satellite'>('clean');
+  const [routeMode, setRouteMode] = useState<'road' | 'direct'>('road');
+  const [viewFormat, setViewFormat] = useState<'table' | 'cards'>('table');
   const [date, setDate] = useState(getLocalDateString());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [usersList, setUsersList] = useState<any[]>([]);
-  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
   const [trailPoints, setTrailPoints] = useState<TrailPointItem[]>([]);
   const [trailStops, setTrailStops] = useState<TrailStopItem[]>([]);
+  const [loadingTrail, setLoadingTrail] = useState(false);
   const [trailSummary, setTrailSummary] = useState({
     distance_km: 0,
     ping_count: 0,
@@ -90,6 +105,8 @@ export default function TrackingMapScreen() {
     avg_speed_kmh: 0,
   });
   const [focusPoint, setFocusPoint] = useState<{ latitude: number; longitude: number; zoom?: number } | null>(null);
+  const [recenterSeq, setRecenterSeq] = useState(0);
+  const trailReqIdRef = useRef(0);
 
   // Modals
   const [userPickerOpen, setUserPickerOpen] = useState(false);
@@ -122,13 +139,18 @@ export default function TrackingMapScreen() {
     };
   }, []);
 
+  const rowKeyOf = (u: any) => (u?.row_key ? String(u.row_key) : u?.id ? `${u.id}:${u.device_id || ''}` : '');
+
   const loadLatest = useCallback(async () => {
     setLoading(true);
     try {
       const res = await apiFetch(`/location-tracking?action=latest&date=${encodeURIComponent(date)}`);
       if (res?.success && Array.isArray(res.users)) {
         setUsersList(res.users);
-        setSelectedUserId((prev) => prev || res.users[0]?.id || user?.id || null);
+        setSelectedRowKey((prev) => {
+          if (prev && res.users.some((u: any) => rowKeyOf(u) === prev)) return prev;
+          return rowKeyOf(res.users[0]) || (user?.id ? `${user.id}:` : null);
+        });
       }
     } catch {
       // ignore
@@ -137,10 +159,24 @@ export default function TrackingMapScreen() {
     }
   }, [date, user?.id]);
 
-  const loadTrail = useCallback(async (uid: number | null, d: string) => {
+  const loadTrail = useCallback(async (uid: number | null, devId: string, d: string) => {
     if (!uid) return;
+    const reqId = ++trailReqIdRef.current;
+    setLoadingTrail(true);
+    setTrailPoints([]);
+    setTrailStops([]);
+    setTrailSummary({
+      distance_km: 0,
+      ping_count: 0,
+      travel_minutes: 0,
+      stop_minutes: 0,
+      max_speed_kmh: 0,
+      avg_speed_kmh: 0,
+    });
     try {
-      const res = await apiFetch(`/location-tracking?action=trail&user_id=${uid}&date=${encodeURIComponent(d)}`);
+      const devParam = devId ? `&device_id=${encodeURIComponent(devId)}` : '';
+      const res = await apiFetch(`/location-tracking?action=trail&user_id=${uid}${devParam}&date=${encodeURIComponent(d)}`);
+      if (reqId !== trailReqIdRef.current) return;
       if (res?.success) {
         setTrailPoints(Array.isArray(res.points) ? res.points : []);
         setTrailStops(Array.isArray(res.stops) ? res.stops : []);
@@ -155,8 +191,16 @@ export default function TrackingMapScreen() {
       }
     } catch {
       // ignore
+    } finally {
+      if (reqId === trailReqIdRef.current) {
+        setLoadingTrail(false);
+      }
     }
   }, []);
+
+  const selectedUser = usersList.find((u) => rowKeyOf(u) === selectedRowKey);
+  const selectedUserId = selectedUser?.id ?? null;
+  const selectedDeviceId = selectedUser?.device_id ?? '';
 
   useEffect(() => {
     loadLatest();
@@ -164,9 +208,9 @@ export default function TrackingMapScreen() {
 
   useEffect(() => {
     if (mode === 'trail' && selectedUserId) {
-      loadTrail(selectedUserId, date);
+      loadTrail(selectedUserId, selectedDeviceId, date);
     }
-  }, [mode, selectedUserId, date, loadTrail]);
+  }, [mode, selectedUserId, selectedDeviceId, date, loadTrail]);
 
   const formatInterval = (secs: number) =>
     secs < 60 ? `${secs}s` : secs % 60 === 0 ? `${secs / 60} min` : `${Math.round(secs / 60)}m`;
@@ -175,7 +219,7 @@ export default function TrackingMapScreen() {
     const q = search.trim().toLowerCase();
     if (!q) return usersList;
     return usersList.filter((u) =>
-      `${u.first_name || ''} ${u.last_name || ''} ${u.role || ''} ${u.address || ''}`
+      `${u.first_name || ''} ${u.last_name || ''} ${u.device_name || ''} ${u.device_label || ''} ${u.role || ''} ${u.address || ''}`
         .toLowerCase()
         .includes(q)
     );
@@ -187,7 +231,7 @@ export default function TrackingMapScreen() {
         .filter((u) => u.latitude != null && u.longitude != null)
         .map((u) => ({
           id: u.id,
-          title: `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email,
+          title: `${u.first_name || ''} ${u.last_name || ''}${u.device_label ? ` - ${u.device_label}` : ''}`.trim() || u.email,
           subtitle: u.role,
           latitude: Number(u.latitude),
           longitude: Number(u.longitude),
@@ -201,7 +245,6 @@ export default function TrackingMapScreen() {
     [filteredUsers]
   );
 
-  const selectedUser = usersList.find((u) => Number(u.id) === Number(selectedUserId));
   const liveCount = usersList.filter((u) => u.is_live).length;
   const locatedCount = usersList.filter((u) => u.latitude != null).length;
 
@@ -210,7 +253,7 @@ export default function TrackingMapScreen() {
     if (ok) {
       notify('Location Captured', 'Live GPS coordinates synced cleanly.');
       loadLatest();
-      if (mode === 'trail' && selectedUserId) loadTrail(selectedUserId, date);
+      if (mode === 'trail' && selectedUserId) loadTrail(selectedUserId, selectedDeviceId, date);
     } else {
       notify('Pending Sync', 'GPS recorded offline and queued for automatic upload.');
     }
@@ -221,7 +264,7 @@ export default function TrackingMapScreen() {
     if (pingPollRef.current) clearInterval(pingPollRef.current);
 
     setPingingUid(targetUser.id);
-    setSelectedUserId(targetUser.id);
+    setSelectedRowKey(rowKeyOf(targetUser));
     try {
       const res = await apiFetch('/location-tracking?action=request-ping', {
         method: 'POST',
@@ -256,7 +299,7 @@ export default function TrackingMapScreen() {
               `${targetUser.first_name}: ${poll.point.address || `${Number(poll.point.latitude).toFixed(5)}, ${Number(poll.point.longitude).toFixed(5)}`}`
             );
             loadLatest();
-            if (mode === 'trail') loadTrail(targetUser.id, date);
+            if (mode === 'trail') loadTrail(targetUser.id, targetUser.device_id || '', date);
             return;
           }
         } catch {
@@ -336,7 +379,7 @@ export default function TrackingMapScreen() {
             refreshing={loading}
             onRefresh={() => {
               loadLatest();
-              if (mode === 'trail' && selectedUserId) loadTrail(selectedUserId, date);
+              if (mode === 'trail' && selectedUserId) loadTrail(selectedUserId, selectedDeviceId, date);
             }}
           />
         }
@@ -349,6 +392,7 @@ export default function TrackingMapScreen() {
             </Text>
             <Text style={{ fontSize: 12, color: colors.textMuted }}>
               {t('Schedule')}: {formatInterval(config.tracking_interval_seconds)} • {config.min_distance_meters}m
+              {config.require_background === 0 ? ` • ${t('Foreground Mode OK')}` : ''}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -372,7 +416,7 @@ export default function TrackingMapScreen() {
         </View>
 
         {/* Active Device Telemetry Pill */}
-        <Card style={{ padding: 12, gap: 4, backgroundColor: colors.successBg, borderColor: colors.successBorder }}>
+        <Card accentColor={colors.accent} style={{ padding: 12, gap: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <CheckCircle2 size={15} color={colors.success} />
@@ -410,7 +454,14 @@ export default function TrackingMapScreen() {
           <KpiCard
             label="Distance Today"
             value={`${mode === 'trail' ? trailSummary.distance_km : selectedUser?.distance_today_km ?? 0} km`}
-            subtitle={`${mode === 'trail' ? trailSummary.ping_count : selectedUser?.pings_today ?? 0} ${t('pings')}`}
+            subtitle={
+              mode === 'trail'
+                ? `${formatPingSummary(
+                    trailSummary.ping_count,
+                    trailPoints.reduce((s, pt: any) => s + Math.max(1, Number(pt.heartbeat_count || 1)), 0)
+                  )} ${t('pings')}`
+                : `${formatPingSummary(selectedUser?.pings_today, selectedUser?.heartbeats_today)} ${t('pings')}`
+            }
             tone="info"
             icon={<Route size={15} color={colors.info} />}
           />
@@ -447,17 +498,33 @@ export default function TrackingMapScreen() {
           }}
         />
 
-        {/* Map Tile Layer Switcher */}
+        {/* Map Tile Layer Switcher & Road Route Toggle */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {(['clean', 'osm', 'satellite'] as const).map((k) => (
             <Button
               key={k}
-              title={k === 'clean' ? 'Street Clean' : k === 'osm' ? 'OpenStreetMap' : 'Satellite'}
+              title={k === 'clean' ? 'Street Map' : k === 'osm' ? 'OpenStreetMap' : 'Satellite'}
               variant={tileStyle === k ? 'primary' : 'outline'}
               style={{ height: 30, paddingHorizontal: 10 }}
               onPress={() => setTileStyle(k)}
             />
           ))}
+          {mode === 'trail' ? (
+            <>
+              <Button
+                title="Road Route"
+                variant={routeMode === 'road' ? 'primary' : 'outline'}
+                style={{ height: 30, paddingHorizontal: 10 }}
+                onPress={() => setRouteMode('road')}
+              />
+              <Button
+                title="Direct GPS"
+                variant={routeMode === 'direct' ? 'primary' : 'outline'}
+                style={{ height: 30, paddingHorizontal: 10 }}
+                onPress={() => setRouteMode('direct')}
+              />
+            </>
+          ) : null}
         </ScrollView>
 
         {/* Filters */}
@@ -479,7 +546,9 @@ export default function TrackingMapScreen() {
                   }}
                 >
                   <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }} numberOfLines={1}>
-                    {selectedUser ? `${selectedUser.first_name} ${selectedUser.last_name}` : t('Select Staff Member')}
+                    {selectedUser
+                      ? `${selectedUser.first_name} ${selectedUser.last_name}${selectedUser.device_label ? ` - ${selectedUser.device_label}` : ''}`
+                      : t('Select Staff Member')}
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -493,7 +562,7 @@ export default function TrackingMapScreen() {
                 icon={<RefreshCw size={14} color={colors.text} />}
                 onPress={() => {
                   setFocusPoint(null);
-                  loadTrail(selectedUserId, date);
+                  loadTrail(selectedUserId, selectedDeviceId, date);
                 }}
               />
             </View>
@@ -522,9 +591,81 @@ export default function TrackingMapScreen() {
           trail={trailPoints}
           stops={trailStops}
           tileStyle={tileStyle}
+          routeMode={routeMode}
           focusPoint={focusPoint}
+          loading={mode === 'trail' && loadingTrail}
+          recenterSeq={recenterSeq}
+          activeSubject={
+            selectedUser
+              ? {
+                  name: `${selectedUser.first_name || ''} ${selectedUser.last_name || ''}`.trim() || selectedUser.email,
+                  subtitle:
+                    mode === 'trail'
+                      ? `${trailSummary.distance_km} km • ${trailPoints.length} ${t('pings')}`
+                      : selectedUser.role,
+                  latitude: selectedUser.latitude != null ? Number(selectedUser.latitude) : null,
+                  longitude: selectedUser.longitude != null ? Number(selectedUser.longitude) : null,
+                  isLive: Boolean(selectedUser.is_live),
+                  emptyLabel:
+                    mode === 'trail' && !loadingTrail && trailPoints.length === 0
+                      ? `${t('No travel logged on')} ${date}`
+                      : undefined,
+                }
+              : null
+          }
           height={360}
           isDark={colors.isDark}
+        />
+
+        {/* Active Subject Action Strip */}
+        {selectedUser ? (
+          <Card style={{ padding: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }} numberOfLines={1}>
+                {selectedUser.first_name} {selectedUser.last_name}
+                {selectedUser.device_label ? ` - ${selectedUser.device_label}` : ''}
+              </Text>
+              <Text style={{ fontSize: 11, color: colors.textMuted }} numberOfLines={1}>
+                {selectedUser.address ||
+                  (selectedUser.latitude != null
+                    ? `${Number(selectedUser.latitude).toFixed(5)}, ${Number(selectedUser.longitude).toFixed(5)}`
+                    : t('Awaiting GPS ping'))}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {mode === 'live' ? (
+                <Button
+                  title="Travel"
+                  style={{ height: 32, paddingHorizontal: 10 }}
+                  icon={<Route size={12} color={colors.primaryText} />}
+                  onPress={() => {
+                    setFocusPoint(null);
+                    setMode('trail');
+                  }}
+                />
+              ) : (
+                <Button
+                  title="Fit Route"
+                  variant="outline"
+                  style={{ height: 32, paddingHorizontal: 10 }}
+                  icon={<Crosshair size={12} color={colors.text} />}
+                  onPress={() => {
+                    setFocusPoint(null);
+                    setRecenterSeq((s) => s + 1);
+                  }}
+                />
+              )}
+            </View>
+          </Card>
+        ) : null}
+
+        <SegmentedControl
+          options={[
+            { key: 'table', label: 'Table View' },
+            { key: 'cards', label: 'Cards View' },
+          ]}
+          value={viewFormat}
+          onChange={setViewFormat}
         />
 
         {/* Live Team List OR Travel Stops & Breadcrumbs */}
@@ -535,10 +676,78 @@ export default function TrackingMapScreen() {
             </Text>
             {filteredUsers.length === 0 ? (
               <Text style={{ fontSize: 12, color: colors.textMuted }}>{t('No matching records.')}</Text>
+            ) : viewFormat === 'table' ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator>
+                <View style={{ minWidth: 640 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      paddingVertical: 8,
+                      paddingHorizontal: 8,
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.border,
+                      backgroundColor: colors.cardMuted,
+                    }}
+                  >
+                    <Text style={{ width: 150, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Staff')}</Text>
+                    <Text style={{ width: 72, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Status')}</Text>
+                    <Text style={{ width: 68, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Sched')}</Text>
+                    <Text style={{ width: 70, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Dist')}</Text>
+                    <Text style={{ width: 55, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Pings')}</Text>
+                    <Text style={{ width: 220, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Location')}</Text>
+                  </View>
+                  {filteredUsers.map((u) => (
+                    <TouchableOpacity
+                      key={rowKeyOf(u)}
+                      onPress={() => {
+                        setSelectedRowKey(rowKeyOf(u));
+                        if (u.latitude != null && u.longitude != null) {
+                          setFocusPoint({ latitude: Number(u.latitude), longitude: Number(u.longitude), zoom: 16 });
+                        }
+                      }}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        paddingVertical: 9,
+                        paddingHorizontal: 8,
+                        borderBottomWidth: 1,
+                        borderBottomColor: colors.borderSubtle,
+                      }}
+                    >
+                      <View style={{ width: 150, paddingRight: 6 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+                          {u.first_name} {u.last_name}
+                        </Text>
+                        <Text style={{ fontSize: 10, color: u.device_label ? colors.accent : colors.textSubtle }} numberOfLines={1}>
+                          {u.device_label || u.role}
+                        </Text>
+                      </View>
+                      <View style={{ width: 72 }}>
+                        <Badge
+                          label={u.latitude == null ? 'No GPS' : u.is_live ? 'Live' : 'Recent'}
+                          tone={u.latitude == null ? 'neutral' : u.is_live ? 'success' : 'warning'}
+                        />
+                      </View>
+                      <Text style={{ width: 68, fontSize: 11, color: colors.text }}>
+                        {u.tracking_enabled === 0 ? t('Paused') : formatInterval(Number(u.tracking_interval_seconds || 300))}
+                      </Text>
+                      <Text style={{ width: 70, fontSize: 11.5, fontWeight: '700', color: colors.info }}>
+                        {u.distance_today_km} km
+                      </Text>
+                      <Text style={{ width: 55, fontSize: 11, color: colors.text }}>
+                        {formatPingSummary(u.pings_today, u.heartbeats_today)}
+                      </Text>
+                      <Text style={{ width: 220, fontSize: 11, color: colors.textMuted }} numberOfLines={1}>
+                        {u.address || (u.latitude != null ? `${Number(u.latitude).toFixed(4)}, ${Number(u.longitude).toFixed(4)}` : t('Awaiting GPS'))}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
             ) : (
               filteredUsers.map((u, idx) => (
                 <View
-                  key={String(u.id)}
+                  key={rowKeyOf(u)}
                   style={{
                     paddingTop: idx > 0 ? 12 : 0,
                     borderTopWidth: idx > 0 ? 1 : 0,
@@ -549,9 +758,11 @@ export default function TrackingMapScreen() {
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => {
+                      setSelectedRowKey(rowKeyOf(u));
                       if (u.latitude != null && u.longitude != null) {
-                        setSelectedUserId(u.id);
                         setFocusPoint({ latitude: Number(u.latitude), longitude: Number(u.longitude), zoom: 16 });
+                      } else {
+                        setFocusPoint(null);
                       }
                     }}
                     style={{ gap: 3 }}
@@ -559,8 +770,9 @@ export default function TrackingMapScreen() {
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                         <MapPin size={14} color={u.is_live ? colors.success : colors.warning} />
-                        <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.text }}>
+                        <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.text }} numberOfLines={1}>
                           {u.first_name} {u.last_name}
+                          {u.device_label ? ` - ${u.device_label}` : ''}
                         </Text>
                         <Badge label={u.role} tone="neutral" />
                       </View>
@@ -576,7 +788,7 @@ export default function TrackingMapScreen() {
                           : t('Awaiting first GPS lock'))}
                     </Text>
                     <Text style={{ fontSize: 11, color: colors.textSubtle }}>
-                      {u.distance_today_km} km • {u.pings_today} {t('pings')} •{' '}
+                      {u.distance_today_km} km • {formatPingSummary(u.pings_today, u.heartbeats_today)} {t('pings')} •{' '}
                       {u.tracking_enabled === 0
                         ? t('Paused')
                         : `${t('Every')} ${formatInterval(Number(u.tracking_interval_seconds || 300))}`}
@@ -610,7 +822,7 @@ export default function TrackingMapScreen() {
                       icon={<Route size={12} color={colors.accent} />}
                       onPress={() => {
                         setFocusPoint(null);
-                        setSelectedUserId(u.id);
+                        setSelectedRowKey(rowKeyOf(u));
                         setMode('trail');
                       }}
                     />
@@ -668,34 +880,102 @@ export default function TrackingMapScreen() {
                 <Text style={{ fontSize: 12, color: colors.textMuted }}>
                   {t('No GPS trail points logged on this date.')}
                 </Text>
-              ) : (
-                [...trailPoints].reverse().slice(0, 40).map((pt, idx) => (
-                  <TouchableOpacity
-                    key={idx}
-                    onPress={() => setFocusPoint({ latitude: pt.latitude, longitude: pt.longitude, zoom: 17 })}
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      paddingTop: idx > 0 ? 8 : 0,
-                      borderTopWidth: idx > 0 ? 1 : 0,
-                      borderTopColor: colors.borderSubtle,
-                      gap: 8,
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>
-                        {pt.address || `${pt.latitude.toFixed(5)}, ${pt.longitude.toFixed(5)}`}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                        {pt.captured_at}
-                        {pt.speed_kmh != null ? ` • ${pt.speed_kmh} km/h` : ''}
-                        {pt.accuracy != null ? ` • ±${Math.round(pt.accuracy)}m` : ''}
-                      </Text>
+              ) : viewFormat === 'table' ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator>
+                  <View style={{ minWidth: 560 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        paddingVertical: 8,
+                        paddingHorizontal: 8,
+                        borderBottomWidth: 1,
+                        borderBottomColor: colors.border,
+                        backgroundColor: colors.cardMuted,
+                      }}
+                    >
+                      <Text style={{ width: 42, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>#</Text>
+                      <Text style={{ width: 88, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Time')}</Text>
+                      <Text style={{ width: 74, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Speed')}</Text>
+                      <Text style={{ width: 64, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Acc')}</Text>
+                      <Text style={{ width: 280, fontSize: 11, fontWeight: '800', color: colors.textMuted }}>{t('Location')}</Text>
                     </View>
-                    <Badge label={idx === 0 ? 'Latest' : 'Pin'} tone={idx === 0 ? 'info' : 'neutral'} />
-                  </TouchableOpacity>
-                ))
+                    {[...trailPoints].reverse().slice(0, 60).map((pt: any, idx) => {
+                      const dwell = getTrailPointDwell(pt);
+                      return (
+                        <TouchableOpacity
+                          key={idx}
+                          onPress={() => setFocusPoint({ latitude: pt.latitude, longitude: pt.longitude, zoom: 17 })}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingVertical: 8,
+                            paddingHorizontal: 8,
+                            borderBottomWidth: 1,
+                            borderBottomColor: colors.borderSubtle,
+                          }}
+                        >
+                          <Text style={{ width: 42, fontSize: 11, fontWeight: '700', color: colors.text }}>
+                            #{trailPoints.length - idx}
+                          </Text>
+                          <View style={{ width: 88 }}>
+                            <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                              {String(pt.captured_at).slice(11, 19)}
+                            </Text>
+                            {dwell ? (
+                              <Text style={{ fontSize: 9.5, fontWeight: '700', color: colors.warning }}>
+                                → {dwell.endTime} ({dwell.hbCount}x)
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text style={{ width: 74, fontSize: 11, fontWeight: '600', color: colors.info }}>
+                            {pt.speed_kmh != null ? `${pt.speed_kmh} km/h` : '—'}
+                          </Text>
+                          <Text style={{ width: 64, fontSize: 11, color: colors.textSubtle }}>
+                            {pt.accuracy != null ? `±${Math.round(pt.accuracy)}m` : '—'}
+                          </Text>
+                          <Text style={{ width: 280, fontSize: 11, color: colors.text }} numberOfLines={1}>
+                            {pt.address || `${Number(pt.latitude).toFixed(5)}, ${Number(pt.longitude).toFixed(5)}`}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              ) : (
+                [...trailPoints].reverse().slice(0, 40).map((pt: any, idx) => {
+                  const dwell = getTrailPointDwell(pt);
+                  return (
+                    <TouchableOpacity
+                      key={idx}
+                      onPress={() => setFocusPoint({ latitude: pt.latitude, longitude: pt.longitude, zoom: 17 })}
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        paddingTop: idx > 0 ? 8 : 0,
+                        borderTopWidth: idx > 0 ? 1 : 0,
+                        borderTopColor: colors.borderSubtle,
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>
+                          {pt.address || `${pt.latitude.toFixed(5)}, ${pt.longitude.toFixed(5)}`}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                          {pt.captured_at}
+                          {dwell ? ` → ${dwell.endTime}` : ''}
+                          {pt.speed_kmh != null ? ` • ${pt.speed_kmh} km/h` : ''}
+                          {pt.accuracy != null ? ` • ±${Math.round(pt.accuracy)}m` : ''}
+                        </Text>
+                      </View>
+                      <Badge
+                        label={dwell ? `${dwell.hbCount}x ${t('Stationary')}` : idx === 0 ? 'Latest' : 'Pin'}
+                        tone={dwell ? 'warning' : idx === 0 ? 'info' : 'neutral'}
+                      />
+                    </TouchableOpacity>
+                  );
+                })
               )}
             </Card>
           </>
@@ -715,12 +995,14 @@ export default function TrackingMapScreen() {
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
             {usersList.map((u) => {
-              const active = Number(selectedUserId) === Number(u.id);
+              const rKey = rowKeyOf(u);
+              const active = selectedRowKey === rKey;
               return (
                 <TouchableOpacity
-                  key={u.id}
+                  key={rKey}
                   onPress={() => {
-                    setSelectedUserId(u.id);
+                    setFocusPoint(null);
+                    setSelectedRowKey(rKey);
                     setUserPickerOpen(false);
                   }}
                   style={{
@@ -734,9 +1016,10 @@ export default function TrackingMapScreen() {
                     alignItems: 'center',
                   }}
                 >
-                  <View>
-                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.text }}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.text }} numberOfLines={1}>
                       {u.first_name} {u.last_name}
+                      {u.device_label ? ` - ${u.device_label}` : ''}
                     </Text>
                     <Text style={{ fontSize: 11, color: colors.textMuted }}>{u.role}</Text>
                   </View>

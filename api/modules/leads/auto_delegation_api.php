@@ -19,12 +19,15 @@ try {
         case 'GET':
             $settings = getAutoDelegationSettings($pdo, $tenant_id);
 
-            // Fetch all reps in this tenant for selection
+            // Fetch active CRM reps in this tenant for selection (exclude HR-only Employees & disabled logins)
             $repStmt = $pdo->prepare("
-                SELECT id, first_name, last_name, email, role 
-                FROM users 
-                WHERE tenant_id = ? AND role IN ('Sales Associate', 'Manager', 'Admin')
-                ORDER BY role DESC, first_name ASC
+                SELECT u.id, u.first_name, u.last_name, u.email, u.role 
+                FROM users u
+                WHERE u.tenant_id = ?
+                  AND COALESCE(u.is_active, 1) = 1
+                  AND u.role IN ('Sales Associate', 'Manager', 'Admin')
+                  AND (u.role IN ('Admin', 'Superadmin') OR EXISTS (SELECT 1 FROM user_apps ua WHERE ua.user_id = u.id AND ua.app_id = 'crm'))
+                ORDER BY u.role DESC, u.first_name ASC
             ");
             $repStmt->execute([$tenant_id]);
             $rawUsers = $repStmt->fetchAll(PDO::FETCH_ASSOC);

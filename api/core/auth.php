@@ -4,6 +4,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/jwt.php';
 require_once __DIR__ . '/ua_parser.php';
 require_once __DIR__ . '/mailer.php';
+require_once __DIR__ . '/device_security.php';
 
 header('Content-Type: application/json');
 
@@ -109,6 +110,7 @@ function send_device_alert_email($pdo, $tenantId, $email, $firstName, $deviceInf
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
+ensureUserEmployeeSyncSchema($pdo);
 
 switch ($method) {
     case 'POST':
@@ -214,8 +216,32 @@ switch ($method) {
                 $pdo->prepare("UPDATE user_login_otps SET is_verified = 1 WHERE id = ?")->execute([$row['id']]);
 
                 $user = $row;
+                if (isset($user['is_active']) && intval($user['is_active']) === 0) {
+                    http_response_code(403);
+                    echo json_encode(["success" => false, "error" => "This account has been deactivated. Please contact your administrator."]);
+                    exit();
+                }
                 $tenantId = !empty($user['tenant_id']) ? intval($user['tenant_id']) : 1;
                 $policyTenantId = (($user['role'] ?? '') === 'Superadmin' || empty($user['tenant_id'])) ? 0 : intval($user['tenant_id']);
+
+                $clientIp = get_client_ip();
+                $deviceMeta = extractIncomingDeviceMeta($data);
+                $sessionId = bin2hex(random_bytes(16));
+
+                // Strict Hardware Device Lock check & binding for Mobile App
+                $devCheck = verifyOrBindMobileDevice($pdo, $user, $deviceMeta, $clientIp, $sessionId, false);
+                if (empty($devCheck['allowed'])) {
+                    http_response_code(403);
+                    echo json_encode([
+                        "success" => false,
+                        "code" => $devCheck['code'] ?? 'DEVICE_LOCKED',
+                        "error_code" => $devCheck['code'] ?? 'DEVICE_LOCKED',
+                        "error" => $devCheck['error'] ?? 'Device locked by administrator.',
+                        "bound_device" => $devCheck['bound_device'] ?? null,
+                        "attempted_device" => $devCheck['attempted_device'] ?? null,
+                    ]);
+                    exit();
+                }
 
                 // Load security policies for this tenant (or Superadmin system policy = 0)
                 $polStmt = $pdo->prepare("SELECT * FROM tenant_security_policies WHERE tenant_id = ?");
@@ -224,10 +250,10 @@ switch ($method) {
                 $singleSession = $policy ? (intval($policy['single_session_only']) === 1) : true;
                 $newDeviceAlert = $policy ? (intval($policy['new_device_alert']) === 1) : true;
 
-                // Strict single session: Terminate any previous active sessions
+                // Strict single session per channel ('mobile' vs 'web'): Terminate prior sessions in same channel
                 if ($singleSession) {
-                    $pdo->prepare("UPDATE login_activities SET status = 'revoked' WHERE user_id = ? AND status = 'active'")
-                        ->execute([$user['user_id']]);
+                    $pdo->prepare("UPDATE login_activities SET status = 'revoked' WHERE user_id = ? AND status = 'active' AND COALESCE(client_type, 'web') = ?")
+                        ->execute([$user['user_id'], $deviceMeta['client_type']]);
                 }
 
                 // Create JWT Payload
@@ -237,11 +263,9 @@ switch ($method) {
                     'role' => $user['role']
                 ];
                 $token = jwt_encode($payload);
-                $sessionId = bin2hex(random_bytes(16));
 
                 // Record current login activity
                 $parsedUA = parse_user_agent();
-                $clientIp = get_client_ip();
                 $location = ($clientIp === '127.0.0.1' || $clientIp === '::1') ? 'Local Network / Host' : 'Remote Client';
 
                 // Check if this device is new for this user
@@ -250,8 +274,8 @@ switch ($method) {
                 $isNewDevice = ((int)$knownCheck->fetchColumn() === 0);
 
                 $actStmt = $pdo->prepare("
-                    INSERT INTO login_activities (user_id, tenant_id, session_id, ip_address, user_agent, browser, os, device_type, location, status, login_time, last_active_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NOW(), NOW())
+                    INSERT INTO login_activities (user_id, tenant_id, session_id, ip_address, user_agent, browser, os, device_type, device_id, device_name, client_type, location, status, login_time, last_active_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NOW(), NOW())
                 ");
                 $actStmt->execute([
                     $user['user_id'],
@@ -261,7 +285,10 @@ switch ($method) {
                     $_SERVER['HTTP_USER_AGENT'] ?? '',
                     $parsedUA['browser'],
                     $parsedUA['os'],
-                    $parsedUA['device_type'],
+                    $deviceMeta['client_type'] === 'mobile' ? 'Mobile' : $parsedUA['device_type'],
+                    $deviceMeta['device_id'] ?: null,
+                    $deviceMeta['device_name'] ?: null,
+                    $deviceMeta['client_type'],
                     $location
                 ]);
 
@@ -277,6 +304,7 @@ switch ($method) {
                     "message" => "Two-step verification successful. Welcome back!",
                     "token" => $token,
                     "session_id" => $sessionId,
+                    "device" => $devCheck,
                     "user" => $user
                 ]);
             } catch (PDOException $e) {
@@ -355,6 +383,13 @@ switch ($method) {
             // Reset failed login attempts on valid password
             $pdo->prepare("UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = ?")->execute([$user['id']]);
 
+            // Check if user account is deactivated (e.g. terminated/disabled)
+            if (isset($user['is_active']) && intval($user['is_active']) === 0) {
+                http_response_code(403);
+                echo json_encode(["success" => false, "error" => "This account has been deactivated. Please contact your administrator."]);
+                exit();
+            }
+
             // Check organization suspension
             if ($user['role'] !== 'Superadmin' && isset($user['tenant_deleted']) && intval($user['tenant_deleted']) === 1) {
                 http_response_code(403);
@@ -364,6 +399,24 @@ switch ($method) {
 
             $tenantId = !empty($user['tenant_id']) ? intval($user['tenant_id']) : 1;
             $policyTenantId = (($user['role'] ?? '') === 'Superadmin' || empty($user['tenant_id'])) ? 0 : intval($user['tenant_id']);
+
+            $clientIp = get_client_ip();
+            $deviceMeta = extractIncomingDeviceMeta($data);
+
+            // Check strict hardware device lock immediately after password verification (even before sending 2FA OTP)
+            $preDevCheck = verifyOrBindMobileDevice($pdo, $user, $deviceMeta, $clientIp, null, true);
+            if (empty($preDevCheck['allowed'])) {
+                http_response_code(403);
+                echo json_encode([
+                    "success" => false,
+                    "code" => $preDevCheck['code'] ?? 'DEVICE_LOCKED',
+                    "error_code" => $preDevCheck['code'] ?? 'DEVICE_LOCKED',
+                    "error" => $preDevCheck['error'] ?? 'Device locked by administrator.',
+                    "bound_device" => $preDevCheck['bound_device'] ?? null,
+                    "attempted_device" => $preDevCheck['attempted_device'] ?? null,
+                ]);
+                exit();
+            }
 
             // Load Tenant Security Policy (or Superadmin system policy = 0)
             $polStmt = $pdo->prepare("SELECT * FROM tenant_security_policies WHERE tenant_id = ?");
@@ -415,10 +468,25 @@ switch ($method) {
             // ─────────────────────────────────────────────────────────
             // DIRECT LOGIN (WHEN 2FA IS NOT REQUIRED)
             // ─────────────────────────────────────────────────────────
+            $sessionId = bin2hex(random_bytes(16));
+            $devCheck = verifyOrBindMobileDevice($pdo, $user, $deviceMeta, $clientIp, $sessionId, false);
+            if (empty($devCheck['allowed'])) {
+                http_response_code(403);
+                echo json_encode([
+                    "success" => false,
+                    "code" => $devCheck['code'] ?? 'DEVICE_LOCKED',
+                    "error_code" => $devCheck['code'] ?? 'DEVICE_LOCKED',
+                    "error" => $devCheck['error'] ?? 'Device locked by administrator.',
+                    "bound_device" => $devCheck['bound_device'] ?? null,
+                    "attempted_device" => $devCheck['attempted_device'] ?? null,
+                ]);
+                exit();
+            }
+
             if ($singleSession) {
-                // Strict Single Active Session: Invalidate all previous device logins
-                $pdo->prepare("UPDATE login_activities SET status = 'revoked' WHERE user_id = ? AND status = 'active'")
-                    ->execute([$user['id']]);
+                // Strict Single Active Session per channel ('mobile' vs 'web')
+                $pdo->prepare("UPDATE login_activities SET status = 'revoked' WHERE user_id = ? AND status = 'active' AND COALESCE(client_type, 'web') = ?")
+                    ->execute([$user['id'], $deviceMeta['client_type']]);
             }
 
             $payload = [
@@ -429,10 +497,8 @@ switch ($method) {
             
             unset($user['password']);
             $token = jwt_encode($payload);
-            $sessionId = bin2hex(random_bytes(16));
 
             $parsedUA = parse_user_agent();
-            $clientIp = get_client_ip();
             $location = ($clientIp === '127.0.0.1' || $clientIp === '::1') ? 'Local Network / Host' : 'Remote Client';
 
             // Check if new device
@@ -441,8 +507,8 @@ switch ($method) {
             $isNewDevice = ((int)$knownCheck->fetchColumn() === 0);
 
             $actStmt = $pdo->prepare("
-                INSERT INTO login_activities (user_id, tenant_id, session_id, ip_address, user_agent, browser, os, device_type, location, status, login_time, last_active_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NOW(), NOW())
+                INSERT INTO login_activities (user_id, tenant_id, session_id, ip_address, user_agent, browser, os, device_type, device_id, device_name, client_type, location, status, login_time, last_active_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NOW(), NOW())
             ");
             $actStmt->execute([
                 $user['id'],
@@ -452,7 +518,10 @@ switch ($method) {
                 $_SERVER['HTTP_USER_AGENT'] ?? '',
                 $parsedUA['browser'],
                 $parsedUA['os'],
-                $parsedUA['device_type'],
+                $deviceMeta['client_type'] === 'mobile' ? 'Mobile' : $parsedUA['device_type'],
+                $deviceMeta['device_id'] ?: null,
+                $deviceMeta['device_name'] ?: null,
+                $deviceMeta['client_type'],
                 $location
             ]);
 
@@ -465,6 +534,7 @@ switch ($method) {
                 "message" => "Login successful",
                 "token" => $token,
                 "session_id" => $sessionId,
+                "device" => $devCheck,
                 "user" => $user
             ]);
         } catch (PDOException $e) {

@@ -25,12 +25,14 @@ import {
   Clock,
   Image as ImageIcon,
   MapPin,
+  Download,
 } from 'lucide-react-native';
 import { apiFetch, getDefaultApiBaseUrl } from '../../../src/api/client';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useTheme } from '../../../src/context/ThemeContext';
 import { useI18n } from '../../../src/i18n/I18nContext';
 import { useLocationTracking } from '../../../src/context/LocationTrackingContext';
+import { useAppUpdate } from '../../../src/context/AppUpdateContext';
 import { getStorageItem, setStorageItem } from '../../../src/utils/storage';
 import { Card, Button, Badge, FieldInput } from '../../../src/components/ui/Primitives';
 import { LanguageSwitcher } from '../../../src/components/ui/LanguageSwitcher';
@@ -43,7 +45,29 @@ export default function SettingsScreen() {
   const { user, fetchUser } = useAuth();
   const { colors, mode, setMode } = useTheme();
   const { t: tr } = useI18n();
-  const { servicesEnabled, fgPermission, bgPermission, config: locConfig, lastSyncAt, capturing, captureNow } = useLocationTracking();
+  const {
+    servicesEnabled,
+    fgPermission,
+    bgPermission,
+    config: locConfig,
+    lastSyncAt,
+    offlineQueueCount,
+    capturing,
+    syncing,
+    captureNow,
+    syncNow,
+  } = useLocationTracking();
+  const {
+    installedVersionCode,
+    installedVersionName,
+    canSelfUpdate,
+    latestRelease,
+    updateAvailable,
+    checking: checkingUpdate,
+    lastCheckedAt,
+    checkForUpdates,
+    openUpdateModal,
+  } = useAppUpdate();
 
   const role = user?.role || '';
   const isSuperadmin = role === 'Superadmin';
@@ -459,10 +483,44 @@ export default function SettingsScreen() {
             {lastSyncAt ? (
               <Text style={{ fontSize: 11, color: colors.textSubtle }}>{tr('Last Synced')}: {lastSyncAt}</Text>
             ) : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text style={{ fontSize: 11.5, color: offlineQueueCount > 0 ? colors.warning : colors.textSubtle, fontWeight: '600', flex: 1 }}>
+                {offlineQueueCount > 0
+                  ? `${tr('App DB Queue')}: ${offlineQueueCount} ${tr('pending offline fixes')}`
+                  : tr('App DB Queue: All synced')}
+              </Text>
+              {offlineQueueCount > 0 ? (
+                <Button title={tr('Sync Pending')} variant="outline" loading={syncing} style={{ height: 30, paddingHorizontal: 10 }} onPress={syncNow} />
+              ) : null}
+            </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="Capture Now" variant="outline" loading={capturing} style={{ flex: 1, height: 36 }} onPress={() => captureNow('manual')} />
               <Button title="Open Live Map" style={{ flex: 1, height: 36 }} onPress={() => router.push('/(app)/shared/tracking-map' as any)} />
             </View>
+          </Card>
+
+          <Card style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Download size={16} color={colors.accent} />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{tr('App Version & Updates')}</Text>
+              </View>
+              <Badge
+                label={updateAvailable && latestRelease ? `Update v${latestRelease.version_name}` : `v${installedVersionName}`}
+                tone={updateAvailable ? 'warning' : 'success'}
+              />
+            </View>
+            <Text style={{ fontSize: 12, color: colors.textMuted }}>
+              {tr('Installed Build')}: v{installedVersionName} (#{installedVersionCode})
+              {lastCheckedAt ? ` • ${tr('Checked')}: ${lastCheckedAt}` : ''}
+            </Text>
+            <Button
+              title={updateAvailable && canSelfUpdate ? tr('Install Available Update') : tr('Check for Updates')}
+              variant={updateAvailable && canSelfUpdate ? 'primary' : 'outline'}
+              loading={checkingUpdate}
+              style={{ height: 36 }}
+              onPress={openUpdateModal}
+            />
           </Card>
 
           <Card style={{ gap: 12 }}>

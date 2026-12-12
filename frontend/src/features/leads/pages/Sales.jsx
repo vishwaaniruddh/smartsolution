@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { apiBaseUrl, crmFetch } from '../../../utils/env.js';
 import { useCRM } from '../context/CRMContext';
+import { isStaffRole } from '../../../utils/roles.js';
 import { cn } from '../../../utils/cn';
 import {
   Card,
@@ -94,7 +95,7 @@ const Sales = () => {
           let converted = data.data.filter(l => l.status === 'Closed' || l.status === 'Won');
           
           // Role Based Filtering:
-          if (activeRole === 'Sales Associate') {
+          if (isStaffRole(activeRole)) {
             converted = converted.filter(l => l.agent === activeAgent);
           }
           
@@ -111,7 +112,7 @@ const Sales = () => {
         ];
         
         let filteredMock = mockConverted;
-        if (activeRole === 'Sales Associate') {
+        if (isStaffRole(activeRole)) {
           filteredMock = mockConverted.filter(l => l.agent === activeAgent);
         }
         setLeads(filteredMock);
@@ -162,7 +163,7 @@ const Sales = () => {
     setSavingLog(true);
     const logData = {
       lead_id: logModalLead.id,
-      agent_name: activeRole === 'Sales Associate' ? activeAgent : 'Admin',
+      agent_name: isStaffRole(activeRole) ? activeAgent : 'Admin',
       activity_type: logForm.type,
       details: logForm.details
     };
@@ -187,7 +188,7 @@ const Sales = () => {
               template_key: 'lead_activity_update',
               activity_type: logForm.type,
               details: logForm.details,
-              agent_name: activeRole === 'Sales Associate' ? activeAgent : 'Admin',
+              agent_name: isStaffRole(activeRole) ? activeAgent : 'Admin',
               currency_symbol: currencySymbol
             })
           })
@@ -317,7 +318,7 @@ const Sales = () => {
       transaction_reference: newPayment.transaction_reference,
       payment_date: newPayment.payment_date,
       remarks: newPayment.remarks,
-      agent_name: activeRole === 'Sales Associate' ? activeAgent : 'Admin',
+      agent_name: isStaffRole(activeRole) ? activeAgent : 'Admin',
       currency_symbol: currencySymbol
     };
 
@@ -344,7 +345,7 @@ const Sales = () => {
                 transaction_reference: newPayment.transaction_reference,
                 payment_date: newPayment.payment_date,
                 remarks: newPayment.remarks,
-                agent_name: activeRole === 'Sales Associate' ? activeAgent : 'Admin',
+                agent_name: isStaffRole(activeRole) ? activeAgent : 'Admin',
                 currency_symbol: currencySymbol
               })
             })
@@ -393,7 +394,7 @@ const Sales = () => {
     }
 
     setSavingFinalize(true);
-    crmFetch(`${apiBaseUrl}/payments?id=${paymentId}&agent_name=${activeRole === 'Sales Associate' ? activeAgent : 'Admin'}`, {
+    crmFetch(`${apiBaseUrl}/payments?id=${paymentId}&agent_name=${isStaffRole(activeRole) ? activeAgent : 'Admin'}`, {
       method: 'DELETE'
     })
       .then(res => res.json())
@@ -467,7 +468,7 @@ const Sales = () => {
               template_key: 'sales_fulfillment_update',
               sales_status: finalizeForm.sales_status,
               remarks: finalizeForm.finalization_remarks,
-              agent_name: activeRole === 'Sales Associate' ? activeAgent : 'Admin',
+              agent_name: isStaffRole(activeRole) ? activeAgent : 'Admin',
               currency_symbol: currencySymbol
             })
           })
@@ -609,7 +610,7 @@ const Sales = () => {
                   <th>{_t("Deal Value")}</th>
                   <th>{_t("Payment Status")}</th>
                   <th>{_t("Collected")}</th>
-                  {activeRole !== 'Sales Associate' && <th>{_t("Assigned Agent")}</th>}
+                  {!isStaffRole(activeRole) && <th>{_t("Assigned Agent")}</th>}
                   <th>{_t("Sales Status")}</th>
                   <th>{_t("Remarks / Delivery Notes")}</th>
                   <th>{_t("Actions")}</th>
@@ -662,7 +663,7 @@ const Sales = () => {
                         {currencySymbol}{parseFloat(lead.received_payment || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                         <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '11px' }}> / {currencySymbol}{parseFloat(lead.value || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</span>
                       </td>
-                      {activeRole !== 'Sales Associate' && (
+                      {!isStaffRole(activeRole) && (
                         <td style={{ fontWeight: 500, color: 'var(--text-secondary)' }}>
                           {lead.agent || 'Unassigned'}
                         </td>
@@ -712,18 +713,18 @@ const Sales = () => {
                           </button>
                           <button 
                             className="delegate-link"
-                            disabled={lead.sales_status === 'Sales Done' && activeRole === 'Sales Associate'}
+                            disabled={lead.sales_status === 'Sales Done' && isStaffRole(activeRole)}
                             onClick={() => openFinalizeModal(lead)}
                             style={{ 
                               display: 'flex', 
                               alignItems: 'center', 
                               gap: '4px', 
-                              color: (lead.sales_status === 'Sales Done' && activeRole === 'Sales Associate') ? 'var(--text-muted)' : 'var(--accent-green)',
-                              cursor: (lead.sales_status === 'Sales Done' && activeRole === 'Sales Associate') ? 'not-allowed' : 'pointer',
-                              opacity: (lead.sales_status === 'Sales Done' && activeRole === 'Sales Associate') ? 0.6 : 1
+                              color: (lead.sales_status === 'Sales Done' && isStaffRole(activeRole)) ? 'var(--text-muted)' : 'var(--accent-green)',
+                              cursor: (lead.sales_status === 'Sales Done' && isStaffRole(activeRole)) ? 'not-allowed' : 'pointer',
+                              opacity: (lead.sales_status === 'Sales Done' && isStaffRole(activeRole)) ? 0.6 : 1
                             }}
                           >
-                            <Award size={13} /> {lead.sales_status === 'Sales Done' && activeRole === 'Sales Associate' ? 'Locked' : 'Finalize'}
+                            <Award size={13} /> {lead.sales_status === 'Sales Done' && isStaffRole(activeRole) ? 'Locked' : 'Finalize'}
                           </button>
                         </div>
                       </td>
@@ -731,7 +732,7 @@ const Sales = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={activeRole === 'Sales Associate' ? '9' : '10'} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
+                    <td colSpan={isStaffRole(activeRole) ? '9' : '10'} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-muted)' }}>
                       {_t("No converted sales found.")}
                     </td>
                   </tr>
@@ -808,7 +809,7 @@ const Sales = () => {
               <div style={{ gridColumn: 'span 2', borderTop: '1px solid var(--border)', paddingTop: '10px', marginTop: '4px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{_t("Sales & Payment Details")}</span>
-                  {(!(selectedLogLead.sales_status === 'Sales Done' && activeRole === 'Sales Associate')) ? (
+                  {(!(selectedLogLead.sales_status === 'Sales Done' && isStaffRole(activeRole))) ? (
                     <button 
                       type="button" 
                       onClick={() => openFinalizeModal(selectedLogLead)}

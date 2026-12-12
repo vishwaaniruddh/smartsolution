@@ -14,6 +14,8 @@ import {
   LeadFilterState,
   DEFAULT_LEAD_FILTERS,
   PIPELINE_STAGES,
+  normalizeLeadFilterState,
+  uniqueCleanNames,
 } from '../../constants/leads';
 import { notify } from '../../utils/feedback';
 import { useI18n } from '../../i18n/I18nContext';
@@ -41,10 +43,15 @@ export const AdvancedFilterModal: React.FC<Props> = ({
 }) => {
   const { t: _t } = useI18n();
   const { colors } = useTheme();
-  const [draft, setDraft] = useState<LeadFilterState>(filters);
+  const [draft, setDraft] = useState<LeadFilterState>(() => normalizeLeadFilterState(filters));
   const [presets, setPresets] = useState<any[]>([]);
   const [presetName, setPresetName] = useState('');
   const [savingPreset, setSavingPreset] = useState(false);
+
+  const cleanAgents = React.useMemo(() => uniqueCleanNames(agents, ['All']), [agents]);
+  const cleanSources = React.useMemo(() => uniqueCleanNames(sources, ['All']), [sources]);
+  const cleanTerritories = React.useMemo(() => uniqueCleanNames(territories, ['All']), [territories]);
+  const cleanTags = React.useMemo(() => uniqueCleanNames(tags, ['All']), [tags]);
 
   const loadPresets = async () => {
     try {
@@ -57,7 +64,7 @@ export const AdvancedFilterModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!visible) return;
-    setDraft(filters);
+    setDraft(normalizeLeadFilterState(filters));
     loadPresets();
   }, [visible, filters]);
 
@@ -108,19 +115,22 @@ export const AdvancedFilterModal: React.FC<Props> = ({
         cfg = {};
       }
     }
-    setDraft({ ...DEFAULT_LEAD_FILTERS, ...(cfg || {}) });
+    setDraft(normalizeLeadFilterState(cfg));
   };
 
   const toggleTag = (tg: string) => {
-    setDraft((p) => ({
-      ...p,
-      tags: p.tags.includes(tg) ? p.tags.filter((x) => x !== tg) : [...p.tags, tg],
-    }));
+    setDraft((p) => {
+      const currentTags = Array.isArray(p.tags) ? p.tags : [];
+      return {
+        ...p,
+        tags: currentTags.includes(tg) ? currentTags.filter((x) => x !== tg) : [...currentTags, tg],
+      };
+    });
   };
 
   return (
     <KeyboardModal visible={visible} onRequestClose={onClose}>
-        <Card style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxHeight: '92%', paddingBottom: 24 }}>
+        <Card style={{ width: '100%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxHeight: '92%', paddingBottom: 24 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Filter size={17} color={colors.accent} />
@@ -131,7 +141,7 @@ export const AdvancedFilterModal: React.FC<Props> = ({
             </TouchableOpacity>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 20 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 20 }}>
             {/* Saved Filter Presets */}
             {presets.length > 0 ? (
               <Card style={{ gap: 8, backgroundColor: colors.cardMuted }}>
@@ -139,18 +149,20 @@ export const AdvancedFilterModal: React.FC<Props> = ({
                   {_t("Saved Filter Presets")}
                 </Text>
                 <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {presets.map((p) => (
-                    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  {presets.map((p, idx) => (
+                    <View key={`preset-${String(p?.id ?? idx)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Button
-                        title={p.name || p.filter_name}
+                        title={String(p?.name || p?.filter_name || 'Preset')}
                         variant="outline"
                         style={{ height: 30, paddingHorizontal: 10 }}
                         icon={<Bookmark size={12} color={colors.accent} />}
                         onPress={() => applyPreset(p)}
                       />
-                      <TouchableOpacity onPress={() => handleDeletePreset(p.id)} style={{ padding: 4 }}>
-                        <Trash2 size={13} color={colors.danger} />
-                      </TouchableOpacity>
+                      {p?.id ? (
+                        <TouchableOpacity onPress={() => handleDeletePreset(p.id)} style={{ padding: 4 }}>
+                          <Trash2 size={13} color={colors.danger} />
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
                   ))}
                 </ScrollView>
@@ -177,7 +189,7 @@ export const AdvancedFilterModal: React.FC<Props> = ({
               {(['all', 'Hot', 'Warm', 'Cold'] as const).map((tier) => (
                 <Button
                   key={tier}
-                  title={tier === 'all' ? _t("All Scores") : tier}
+                  title={tier === 'all' ? 'All Scores' : tier}
                   variant={draft.scoreTier === tier ? 'primary' : 'outline'}
                   style={{ flex: 1, height: 30 }}
                   onPress={() => setDraft((p) => ({ ...p, scoreTier: tier }))}
@@ -256,11 +268,11 @@ export const AdvancedFilterModal: React.FC<Props> = ({
             </View>
 
             {/* Agent / Source / Territory */}
-            {agents.length > 0 ? (
+            {cleanAgents.length > 0 ? (
               <>
                 <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>{_t("Sales Representative")}</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {['All', ...agents].map((ag) => (
+                  {['All', ...cleanAgents].map((ag) => (
                     <Button
                       key={ag}
                       title={ag}
@@ -273,11 +285,11 @@ export const AdvancedFilterModal: React.FC<Props> = ({
               </>
             ) : null}
 
-            {sources.length > 0 ? (
+            {cleanSources.length > 0 ? (
               <>
                 <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>{_t("Lead Source")}</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {['All', ...sources].map((s) => (
+                  {['All', ...cleanSources].map((s) => (
                     <Button
                       key={s}
                       title={s}
@@ -290,11 +302,11 @@ export const AdvancedFilterModal: React.FC<Props> = ({
               </>
             ) : null}
 
-            {territories.length > 0 ? (
+            {cleanTerritories.length > 0 ? (
               <>
                 <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>{_t("Territory")}</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {['All', ...territories].map((t) => (
+                  {['All', ...cleanTerritories].map((t) => (
                     <Button
                       key={t}
                       title={t}
@@ -307,11 +319,11 @@ export const AdvancedFilterModal: React.FC<Props> = ({
               </>
             ) : null}
 
-            {tags.length > 0 ? (
+            {cleanTags.length > 0 ? (
               <>
                 <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>{_t("Tags")}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {tags.map((tg) => (
+                  {cleanTags.map((tg) => (
                     <Button
                       key={tg}
                       title={tg}
@@ -335,7 +347,7 @@ export const AdvancedFilterModal: React.FC<Props> = ({
                 />
               </View>
               <Button
-                title={_t("Save")}
+                title="Save"
                 variant="outline"
                 style={{ height: 44 }}
                 loading={savingPreset}
@@ -345,7 +357,7 @@ export const AdvancedFilterModal: React.FC<Props> = ({
 
             <View style={{ flexDirection: 'row', gap: 8, paddingTop: 4 }}>
               <Button
-                title={_t("Reset")}
+                title="Reset"
                 variant="outline"
                 style={{ flex: 1 }}
                 icon={<RotateCcw size={14} color={colors.text} />}
@@ -356,7 +368,7 @@ export const AdvancedFilterModal: React.FC<Props> = ({
                 }}
               />
               <Button
-                title={_t("Apply Filters")}
+                title="Apply Filters"
                 style={{ flex: 2 }}
                 onPress={() => {
                   onApply(draft);

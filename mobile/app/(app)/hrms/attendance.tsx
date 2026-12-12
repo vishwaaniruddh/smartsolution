@@ -155,10 +155,10 @@ export default function HRMSAttendanceScreen() {
   }, [loadData]);
 
   useEffect(() => {
-    if (subTab === 'calendar') {
+    if (!isAdmin || subTab === 'calendar') {
       loadCalendar();
     }
-  }, [subTab, loadCalendar]);
+  }, [isAdmin, subTab, loadCalendar]);
 
   const filteredEmployees = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -271,15 +271,21 @@ export default function HRMSAttendanceScreen() {
             clock_out: timeStr,
             remarks: 'Mobile self-service clock-out',
           };
-    const res = await apiFetch('/hrms/attendance', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    if (res.success) {
-      notify(_t("Punched"), kind === 'in' ? `Clocked in at ${timeStr}` : `Clocked out at ${timeStr}`);
-      loadData();
-    } else {
-      notify(_t("Error"), res.error || 'Could not record punch.');
+    setSaving(true);
+    try {
+      const res = await apiFetch('/hrms/attendance', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (res.success) {
+        notify(_t("Punched"), kind === 'in' ? `${_t("Clocked in at")} ${timeStr}` : `${_t("Clocked out at")} ${timeStr}`);
+        await loadData();
+        await loadCalendar();
+      } else {
+        notify(_t("Error"), res.error || 'Could not record punch.');
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -328,6 +334,10 @@ export default function HRMSAttendanceScreen() {
     summary.total_employees > 0
       ? Math.round(((summary.enrolled_employees || 0) / summary.total_employees) * 100)
       : 0;
+  const monthPresentCount = calRecords.filter((r) => ['Present', 'Late', 'Half-Day'].includes(r.status)).length;
+  const monthLeaveCount = calRecords.filter((r) => r.status === 'On Leave').length;
+  const monthHours = calRecords.reduce((sum, r) => sum + (Number(r.working_hours) || 0), 0);
+  const averageHours = calRecords.length ? (monthHours / calRecords.length).toFixed(1) : '0.0';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -341,7 +351,7 @@ export default function HRMSAttendanceScreen() {
             onPress={() => setSubTab('roster')}
           />
           <Button
-            title={_t("Timesheet Calendar")}
+            title={isAdmin ? _t("Timesheet Calendar") : _t("History")}
             variant={subTab === 'calendar' ? 'primary' : 'outline'}
             style={{ height: 32, paddingHorizontal: 12 }}
             onPress={() => setSubTab('calendar')}
@@ -515,33 +525,74 @@ export default function HRMSAttendanceScreen() {
               })}
             </>
           ) : (
-            /* ESS Personal Attendance Card */
-            <Card style={{ gap: 12 }}>
+            <>
+              <View style={{ gap: 3 }}>
+                <Text style={{ fontSize: 22, fontWeight: '800', letterSpacing: -0.4, color: colors.text }}>{_t("My attendance")}</Text>
+                <Text style={{ fontSize: 12, color: colors.textMuted }}>{_t("Your time and shift details, all together.")}</Text>
+              </View>
+
+              <Card accentColor={colors.accent} style={{ gap: 12, padding: 16 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSubtle }}>{_t("Today's shift")}</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, marginTop: 3 }}>{_t("You're doing great")}</Text>
+                  </View>
+                  <Badge label={myTodayRecord?.status || 'Not Marked'} tone={getStatusTone(myTodayRecord?.status)} />
+                </View>
+                <View style={{ flexDirection: 'row', gap: 9 }}>
+                  <View style={{ flex: 1, padding: 11, borderRadius: 12, backgroundColor: colors.cardMuted }}>
+                    <Text style={{ fontSize: 11, color: colors.textMuted }}>{_t("Clock in")}</Text>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 3 }}>{myTodayRecord?.clock_in || '—'}</Text>
+                  </View>
+                  <View style={{ flex: 1, padding: 11, borderRadius: 12, backgroundColor: colors.cardMuted }}>
+                    <Text style={{ fontSize: 11, color: colors.textMuted }}>{_t("Clock out")}</Text>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 3 }}>{myTodayRecord?.clock_out || '—'}</Text>
+                  </View>
+                </View>
+                {myTodayRecord?.remarks ? <Text style={{ fontSize: 12, color: colors.textSubtle }}>{myTodayRecord.remarks}</Text> : null}
+                {!myTodayRecord?.clock_in ? (
+                  <Button title={_t("Clock in now")} loading={saving} onPress={() => handleEssPunch('in')} />
+                ) : !myTodayRecord?.clock_out ? (
+                  <Button title={_t("Clock out now")} loading={saving} onPress={() => handleEssPunch('out')} />
+                ) : (
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.success }}>{_t("Your shift is complete for today.")}</Text>
+                )}
+              </Card>
+
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{MONTH_NAMES[calMonth - 1]} {_t("summary")}</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {[
+                    { label: 'Days worked', value: monthPresentCount, tone: colors.success },
+                    { label: 'On leave', value: monthLeaveCount, tone: colors.accent },
+                    { label: 'Avg. hours', value: averageHours, tone: colors.warning },
+                  ].map((item) => (
+                    <Card key={item.label} style={{ flex: 1, padding: 11, gap: 3 }}>
+                      <Text style={{ fontSize: 10, color: colors.textMuted }}>{_t(item.label)}</Text>
+                      <Text style={{ fontSize: 18, fontWeight: '800', color: item.tone }}>{item.value}</Text>
+                    </Card>
+                  ))}
+                </View>
+              </View>
+
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
-                  {_t("My Attendance (")}{selectedDate})
-                </Text>
-                <Badge
-                  label={myTodayRecord?.status || 'Not Punched'}
-                  tone={getStatusTone(myTodayRecord?.status)}
-                />
+                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>{_t("Recent days")}</Text>
+                <TouchableOpacity onPress={() => setSubTab('calendar')}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.accent }}>{_t("See month")}</Text>
+                </TouchableOpacity>
               </View>
-              <Text style={{ fontSize: 13, color: colors.textMuted }}>
-                {_t("Clock In:")} {myTodayRecord?.clock_in || '—'} {_t("• Clock Out:")} {myTodayRecord?.clock_out || '—'}
-              </Text>
-              {myTodayRecord?.remarks ? (
-                <Text style={{ fontSize: 12, color: colors.textSubtle }}>{myTodayRecord.remarks}</Text>
-              ) : null}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button title={_t("Clock In Now")} style={{ flex: 1 }} onPress={() => handleEssPunch('in')} />
-                <Button
-                  title={_t("Clock Out Now")}
-                  variant="outline"
-                  style={{ flex: 1 }}
-                  onPress={() => handleEssPunch('out')}
-                />
-              </View>
-            </Card>
+              {calRecords.length === 0 ? (
+                <Card><Text style={{ textAlign: 'center', fontSize: 12, color: colors.textMuted, paddingVertical: 14 }}>{_t("Your attendance history will appear here.")}</Text></Card>
+              ) : calRecords.slice(0, 5).map((rec, i) => (
+                <Card key={String(rec.id || rec.date || i)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{rec.date}</Text>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>{rec.clock_in || '—'} – {rec.clock_out || '—'}{rec.working_hours ? ` · ${rec.working_hours}h` : ''}</Text>
+                  </View>
+                  <Badge label={rec.status || 'Recorded'} tone={getStatusTone(rec.status)} />
+                </Card>
+              ))}
+            </>
           )
         ) : null}
 

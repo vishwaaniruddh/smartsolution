@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dhurandhar ERP",
     "slug": "dhurandhar-erp",
-    "version": "1.0.0",
+    "version": "1.0.5",
     "scheme": "dhurandhar",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,7 +15,9 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow Dhurandhar ERP to capture background location updates so routes stay tracked reliably.",
         "UIBackgroundModes": [
           "location"
-        ]
+        ],
+        "NSSpeechRecognitionUsageDescription": "Allow Dhurandhar ERP to transcribe your voice into text fields and search inputs.",
+        "NSMicrophoneUsageDescription": "Allow Dhurandhar ERP to use your microphone for speech-to-text input and meetings."
       }
     },
     "android": {
@@ -25,7 +27,9 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION"
+        "FOREGROUND_SERVICE_LOCATION",
+        "RECORD_AUDIO",
+        "REQUEST_INSTALL_PACKAGES"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#FAF7F0",
@@ -42,6 +46,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-sqlite",
       "expo-local-authentication",
       [
         "expo-location",
@@ -52,6 +57,17 @@
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Dhurandhar ERP to access the microphone for voice typing.",
+          "speechRecognitionPermission": "Allow Dhurandhar ERP to convert speech to text inside input fields.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
         }
       ]
     ],

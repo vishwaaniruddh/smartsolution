@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Linking,
   Platform,
+  Switch,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import {
@@ -118,6 +119,8 @@ export default function HRMSRecruitmentScreen() {
 
   const [onboardModalOpen, setOnboardModalOpen] = useState(false);
   const [onboardPhone, setOnboardPhone] = useState('');
+  const [onboardCreateLogin, setOnboardCreateLogin] = useState(true);
+  const [onboardRole, setOnboardRole] = useState('Employee');
   const [saving, setSaving] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -449,6 +452,9 @@ export default function HRMSRecruitmentScreen() {
           date_of_joining: getLocalDateString(),
           employment_type: 'Full-time',
           status: 'Active',
+          create_login: onboardCreateLogin,
+          user_role: onboardRole,
+          assigned_apps: onboardRole === 'Sales Associate' ? ['crm', 'hrms'] : ['hrms'],
         }),
       });
       if (res.success) {
@@ -456,7 +462,11 @@ export default function HRMSRecruitmentScreen() {
           method: 'PUT',
           body: JSON.stringify({ id: selectedCand.id, stage: 'Hired' }),
         });
-        notify(_t("Hired!"), `${selectedCand.first_name} onboarded as ${res.emp_code || 'Employee'}.`);
+        const ua = res.user_account;
+        const loginNote = ua?.created
+          ? ` Login active (${ua.role})${ua.generated_password ? ` • Temp password: ${ua.generated_password}` : ''}`
+          : '';
+        notify(_t("Hired!"), `${selectedCand.first_name} onboarded as ${res.emp_code || 'Employee'}.${loginNote}`);
         setOnboardModalOpen(false);
         setSelectedCand(null);
         loadAll();
@@ -1059,6 +1069,46 @@ export default function HRMSRecruitmentScreen() {
                 onChangeText={setOnboardPhone}
                 keyboardType="phone-pad"
               />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: 10,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.cardMuted,
+                }}
+              >
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+                    {_t("Grant System Login Access")}
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.textMuted }}>
+                    {_t("Creates User account and sends credentials.")}
+                  </Text>
+                </View>
+                <Switch value={onboardCreateLogin} onValueChange={setOnboardCreateLogin} />
+              </View>
+              {onboardCreateLogin ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
+                    {_t("Login Role")}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                    {['Employee', 'Sales Associate', 'Manager', 'Admin'].map((r) => (
+                      <Button
+                        key={r}
+                        title={r}
+                        variant={onboardRole === r ? 'primary' : 'outline'}
+                        style={{ height: 30, paddingHorizontal: 10 }}
+                        onPress={() => setOnboardRole(r)}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ) : null}
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Button title={_t("Cancel")} variant="outline" onPress={() => setOnboardModalOpen(false)} style={{ flex: 1 }} />
                 <Button title={_t("Complete Hire")} loading={saving} onPress={handleHireAndOnboard} style={{ flex: 1 }} />

@@ -15,6 +15,18 @@ import { LEAVE_STATUSES, getLocalDateString, getStatusTone } from '../../../src/
 import { confirmAction, notify } from '../../../src/utils/feedback';
 import { useI18n } from '../../../src/i18n/I18nContext';
 
+function countLeaveDays(fromDate: string, toDate: string): number | null {
+  const from = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromDate.trim());
+  const to = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toDate.trim());
+  if (!from || !to) return null;
+  const start = Date.UTC(Number(from[1]), Number(from[2]) - 1, Number(from[3]));
+  const end = Date.UTC(Number(to[1]), Number(to[2]) - 1, Number(to[3]));
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  if (startDate.getUTCMonth() !== Number(from[2]) - 1 || endDate.getUTCMonth() !== Number(to[2]) - 1 || end < start) return null;
+  return Math.floor((end - start) / 86400000) + 1;
+}
+
 export default function HRMSLeavesScreen() {
   const { t: _t } = useI18n();
   const { colors } = useTheme();
@@ -136,6 +148,10 @@ export default function HRMSLeavesScreen() {
       notify(_t("Validation"), _t("From Date and To Date are required."));
       return;
     }
+    if (countLeaveDays(applyForm.from_date, applyForm.to_date) === null) {
+      notify(_t("Check your dates"), _t("Enter dates as YYYY-MM-DD and make sure the end date is not before the start date."));
+      return;
+    }
     setSaving(true);
     try {
       const res = await apiFetch('/hrms/leaves', {
@@ -208,7 +224,10 @@ export default function HRMSLeavesScreen() {
       >
         {/* Header Row */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{_t("Leave Management")}</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 20, fontWeight: '800', color: colors.text }}>{isAdmin ? _t("Leave Management") : _t("My leave")}</Text>
+            {!isAdmin ? <Text style={{ fontSize: 12, color: colors.textMuted }}>{_t("Check your balance and manage time off.")}</Text> : null}
+          </View>
           {tab === 'requests' ? (
             <Button
               title={_t("Apply Leave")}
@@ -262,6 +281,11 @@ export default function HRMSLeavesScreen() {
               </Card>
             ))}
           </ScrollView>
+        ) : !isAdmin ? (
+          <Card style={{ gap: 4 }}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>{_t("Your leave balance")}</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted }}>{_t("Balances will appear here when your leave policy is set up.")}</Text>
+          </Card>
         ) : null}
 
         {tab === 'requests' ? (
@@ -278,7 +302,7 @@ export default function HRMSLeavesScreen() {
               ))}
             </ScrollView>
 
-            {leaveTypes.length > 0 ? (
+            {isAdmin && leaveTypes.length > 0 ? (
               <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 <Button
                   title={_t("All Types")}
@@ -298,7 +322,7 @@ export default function HRMSLeavesScreen() {
               </ScrollView>
             ) : null}
 
-            <FieldInput value={search} onChangeText={setSearch} placeholder={_t("Search employee, code, reason...")} />
+            {isAdmin ? <FieldInput value={search} onChangeText={setSearch} placeholder={_t("Search employee, code, reason...")} /> : null}
 
             {filteredLeaves.length === 0 ? (
               <Card>
@@ -312,12 +336,12 @@ export default function HRMSLeavesScreen() {
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>
-                        {lv.employee_name || 'Leave Request'}
+                        {isAdmin ? (lv.employee_name || _t("Leave Request")) : (lv.leave_type_name || _t("Leave request"))}
                       </Text>
                       <Text style={{ fontSize: 11, color: colors.textMuted }}>
-                        {lv.leave_type_name || 'Leave'} • {lv.from_date} → {lv.to_date} ({lv.days || 1}d)
+                        {isAdmin ? `${lv.leave_type_name || _t("Leave")} • ` : ''}{lv.from_date} → {lv.to_date} ({lv.days || 1} {_t("days")})
                       </Text>
-                      {lv.department_name ? (
+                      {isAdmin && lv.department_name ? (
                         <Text style={{ fontSize: 10, color: colors.textSubtle }}>
                           {lv.emp_code} • {lv.department_name}
                         </Text>
@@ -387,9 +411,14 @@ export default function HRMSLeavesScreen() {
       <KeyboardModal visible={applyOpen} onRequestClose={() => setApplyOpen(false)}>
           <Card style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxHeight: '88%', paddingBottom: 24, gap: 10 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Calendar size={16} color={colors.primary} />
-                <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{_t("Apply for Leave")}</Text>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentBg }}>
+                  <Calendar size={17} color={colors.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{_t("Request time off")}</Text>
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>{_t("Choose dates and add a short note.")}</Text>
+                </View>
               </View>
               <TouchableOpacity onPress={() => setApplyOpen(false)}>
                 <X size={20} color={colors.textMuted} />
@@ -413,7 +442,7 @@ export default function HRMSLeavesScreen() {
                 </>
               ) : null}
 
-              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>{_t("LEAVE TYPE *")}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{_t("Leave type")}</Text>
               <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {leaveTypes.map((lt) => (
                   <Button
@@ -426,28 +455,41 @@ export default function HRMSLeavesScreen() {
                 ))}
               </ScrollView>
 
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{_t("Dates")}</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <FieldInput
-                    label={_t("From Date (YYYY-MM-DD)")}
+                    label={_t("Start date")}
                     value={applyForm.from_date}
                     onChangeText={(v) => setApplyForm((p) => ({ ...p, from_date: v }))}
+                    placeholder="YYYY-MM-DD"
+                    keyboardType="numbers-and-punctuation"
                   />
                 </View>
                 <View style={{ flex: 1 }}>
                   <FieldInput
-                    label={_t("To Date (YYYY-MM-DD)")}
+                    label={_t("End date")}
                     value={applyForm.to_date}
                     onChangeText={(v) => setApplyForm((p) => ({ ...p, to_date: v }))}
+                    placeholder="YYYY-MM-DD"
+                    keyboardType="numbers-and-punctuation"
                   />
                 </View>
               </View>
+                <Text style={{ fontSize: 11, color: colors.textMuted }}>
+                  {countLeaveDays(applyForm.from_date, applyForm.to_date)
+                    ? `${countLeaveDays(applyForm.from_date, applyForm.to_date)} ${_t("calendar days requested")}`
+                    : _t("Use YYYY-MM-DD, for example 2026-12-18.")}
+                </Text>
+              </View>
 
               <FieldInput
-                label={_t("Reason / Coverage Note")}
+                label={_t("Reason (optional)")}
                 value={applyForm.reason}
                 onChangeText={(v) => setApplyForm((p) => ({ ...p, reason: v }))}
                 multiline
+                placeholder={_t("Add context for your manager")}
               />
 
               <Button title={_t("Submit Leave Request")} loading={saving} onPress={handleApplyLeave} />

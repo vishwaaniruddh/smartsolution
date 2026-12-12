@@ -17,6 +17,8 @@ export function getAppBasePath() {
     'contacts',
     'users',
     'settings',
+    'tracking',
+    'tracking2',
     'help',
     'chat',
     'meetings',
@@ -34,10 +36,10 @@ export function getAppBasePath() {
     return baseSegments.join('/');
   }
   
-  if (path === '/') {
-    return '';
+  if (path === '/lead' || path.startsWith('/lead/')) {
+    return '/lead';
   }
-  return path;
+  return '';
 }
 
 export const basePath = getAppBasePath();

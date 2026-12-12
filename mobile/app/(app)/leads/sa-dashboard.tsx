@@ -37,7 +37,10 @@ import {
   normalizeStage,
   getLeadValue,
   getDaysSinceUpdate,
+  uniqueCleanNames,
+  extractAgentNames,
   formatMoney,
+  subscribeLeadSaved,
 } from '../../../src/constants/leads';
 import { confirmAction, notify } from '../../../src/utils/feedback';
 import { useI18n } from '../../../src/i18n/I18nContext';
@@ -97,15 +100,11 @@ export default function SADashboardScreen() {
       if (tRes?.success && Array.isArray(tRes.data)) setTasks(tRes.data);
       if (aRes?.success && Array.isArray(aRes.data)) setActivities(aRes.data);
       if (stRes?.success && stRes.data) setStaleSummary(stRes.data);
-      if (sRes?.success && Array.isArray(sRes.data)) setSources(sRes.data.map((s: any) => s.name));
+      if (sRes?.success && Array.isArray(sRes.data)) setSources(uniqueCleanNames(sRes.data.map((s: any) => s?.name), ['All']));
       if (trRes?.success && Array.isArray(trRes.data)) setTerritories(trRes.data);
       if (tgRes?.success && Array.isArray(tgRes.data)) setTagsList(tgRes.data);
       if (uRes?.success && Array.isArray(uRes.data)) {
-        setAgents(
-          uRes.data
-            .filter((u: any) => ['Sales Associate', 'Manager', 'Admin'].includes(u.role))
-            .map((u: any) => `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email)
-        );
+        setAgents(extractAgentNames(uRes.data));
       }
       if (cfRes?.success && Array.isArray(cfRes.data)) setCustomFields(cfRes.data);
     } finally {
@@ -116,6 +115,8 @@ export default function SADashboardScreen() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => subscribeLeadSaved(loadAll), [loadAll]);
 
   const metrics = useMemo(() => {
     const active = leads.filter((l) => {
@@ -239,7 +240,7 @@ export default function SADashboardScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 36 }}
+        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 88 }}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={loadAll} />}
       >
         {/* Welcome Header */}
